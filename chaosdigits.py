@@ -2276,37 +2276,53 @@ def diagnostic(lang=None):
 
 
 PAGE_WEB = r"""<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>ChaosDigits</title>
 <style>
 /*THEME*/
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--fond);color:var(--texte);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
-.mono,input.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
+html,body{margin:0;min-height:100%;background:var(--fond);color:var(--texte);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Noto Sans","Noto Sans Arabic","Noto Sans Devanagari","Noto Sans CJK SC",sans-serif}
+.mono,input.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;direction:ltr;unicode-bidi:isolate}
 #aquarium{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
-main{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:30px 16px 48px}
-h1{font:700 30px/1.1 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;margin:0 0 4px;letter-spacing:.5px}
+main{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:22px 16px 48px;transition:opacity .2s ease-out}
+main.change{opacity:.35;transition:none}
+.tete{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+h1{font:700 30px/1.1 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;margin:0;letter-spacing:.5px;direction:ltr}
 h1 b{color:var(--primaire)}
-.sous{color:var(--texte-doux);margin:0 0 18px}
+.sous{color:var(--texte-doux);margin:2px 0 0}
+.langue{position:relative;flex:none}
+#btn-langue{display:flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 9px;border-radius:20px;background:var(--carte);border:1px solid var(--bordure);font-weight:700;letter-spacing:.5px;transition:border-color .12s,transform .12s}
+#btn-langue:hover{border-color:var(--primaire);transform:translateY(-1px)}
+#btn-langue svg{width:22px;height:22px;display:block}
+#menu-langue{position:absolute;top:46px;inset-inline-start:0;z-index:6;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:6px;min-width:170px;box-shadow:0 12px 30px #0008;display:none}
+#menu-langue.ouvert{display:block;animation:apparait .12s ease-out}
+@keyframes apparait{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+#menu-langue button{display:flex;justify-content:space-between;gap:16px;width:100%;background:none;border:0;border-radius:8px;padding:7px 10px;text-align:start}
+#menu-langue button:hover,#menu-langue button.actif{background:#16213A;color:var(--primaire-survol)}
+#menu-langue small{color:var(--texte-doux);font-family:ui-monospace,Consolas,monospace}
 .carte{background:var(--carte);border:1px solid var(--bordure);border-radius:14px;padding:16px;margin-bottom:14px}
-.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.presets{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-bottom:14px}
 button{font:inherit;color:inherit;cursor:pointer}
-.preset{background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:14px 6px;font-weight:600;transition:transform .12s,border-color .12s,background .12s}
+.preset{background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:12px 4px;font-weight:600;font-size:14px;line-height:1.2;transition:transform .12s,border-color .12s,background .12s}
 .preset:hover{transform:translateY(-2px);border-color:var(--primaire)}
 .preset.actif{background:#0E2633;border-color:var(--primaire);color:var(--primaire-survol)}
 .ligne{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin:8px 0}
-.ligne>span{color:var(--texte-doux)}
+.ligne>span:first-child{color:var(--texte-doux)}
 input,select{background:var(--champ);border:1px solid var(--bordure);color:var(--texte);border-radius:9px;padding:9px 11px;font:inherit;min-width:0}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--primaire);outline-offset:2px}
-.motif{display:flex;gap:12px;align-items:center}
-.motif input{flex:1;font-size:17px}
-.apercu{min-width:190px;color:var(--texte-doux)}
-.apercu.erreur{color:var(--erreur)}
+.champs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.champs label{display:flex;flex-direction:column;gap:4px;color:var(--texte-doux);font-size:13px}
+#prefixe{width:150px;font-size:16px}
+#motif{width:260px;font-size:16px}
+.exemple{flex:1;min-width:190px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--texte-doux)}
+.exemple output{font-style:italic;color:#7D8DA6;font-size:17px;padding:8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exemple output.erreur{color:var(--erreur);font-style:normal;font-size:14px;white-space:normal}
 .segments{display:inline-flex;border:1px solid var(--bordure);border-radius:9px;overflow:hidden;width:max-content}
 .segments button{background:var(--champ);border:0;padding:8px 14px;transition:background .12s}
-.segments button+button{border-left:1px solid var(--bordure)}
+.segments button+button{border-inline-start:1px solid var(--bordure)}
 .segments button:hover{background:#16213A}
 .segments button.actif{background:var(--secondaire);color:#fff}
+.segments button:disabled{opacity:.45;cursor:default}
 .nombre{display:flex;gap:12px;align-items:center}
 .nombre input[type=number]{width:90px;text-align:center}
 .nombre input[type=range]{flex:1;accent-color:var(--primaire);padding:0;border:0;background:none}
@@ -2319,69 +2335,133 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .resultats-tete .info{flex:1;color:var(--texte-doux);min-width:160px}
 .bouton{background:var(--champ);border:1px solid var(--bordure);border-radius:9px;padding:8px 13px;transition:border-color .12s,color .12s}
 .bouton:hover{border-color:var(--primaire);color:var(--primaire-survol)}
-#codes{list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
-#codes button{width:100%;text-align:left;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;padding:7px 10px;font-size:15px;transition:border-color .1s,color .1s}
-#codes button:hover{border-color:var(--primaire)}
+a.bouton{display:inline-block;text-decoration:none;color:inherit;margin-top:4px}
+.deroulant{position:relative}
+.sous-menu{position:absolute;top:40px;inset-inline-end:0;z-index:6;background:var(--carte);border:1px solid var(--bordure);border-radius:10px;padding:5px;min-width:200px;box-shadow:0 12px 30px #0008;display:none}
+.sous-menu.ouvert{display:block;animation:apparait .12s ease-out}
+.sous-menu button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:7px;padding:7px 10px}
+.sous-menu button:hover{background:#16213A;color:var(--primaire-survol)}
+.zone-codes{display:flex;gap:12px}
+#codes{flex:1;list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;align-content:start}
+#codes li{display:flex;gap:4px}
+#codes button.code{flex:1;min-width:0;text-align:start;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;padding:7px 10px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:border-color .1s,color .1s}
+#codes button.qr{flex:none;width:38px;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;color:var(--texte-doux);font-size:11px;font-weight:700;transition:border-color .1s,color .1s}
+#codes button:hover{border-color:var(--primaire);color:var(--primaire-survol)}
 #codes button.copie{border-color:var(--succes);color:var(--succes)}
 #codes li.cascade{animation:entree 90ms ease-out both}
 @keyframes entree{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+#billet{display:none;flex:none;width:210px;text-align:center}
+#billet.visible{display:block}
+#billet img{width:200px;height:200px;image-rendering:pixelated;border-radius:8px;background:#fff}
+#billet p{margin:6px 0;word-break:break-all}
 .vide{color:var(--texte-doux);padding:8px 2px}
-#details{overflow:hidden;max-height:0;transition:max-height .15s ease-out;padding:0 16px;margin-top:-6px}
-#details.ouvert{padding:6px 16px 16px}
-#details:not(.ouvert){border-color:transparent;background:none}
-#details h3{font-size:14px;margin:14px 0 6px;color:var(--texte-doux);font-weight:600}
+.repli{overflow:hidden;max-height:0;transition:max-height .15s ease-out;padding:0 16px;margin-top:-6px}
+.repli.ouvert{padding:6px 16px 16px}
+.repli:not(.ouvert){border-color:transparent;background:none}
+.repli h3{font-size:14px;margin:14px 0 6px;color:var(--texte-doux);font-weight:600}
+.option{display:flex;align-items:center;gap:9px;margin:9px 0}
+.option input[type=checkbox]{width:18px;height:18px;accent-color:var(--primaire)}
+.option input[type=number]{width:90px}
+#verifier{width:230px}
+#resultat-verif{font-weight:600}
+.lien{background:none;border:0;color:var(--primaire);padding:0;text-decoration:underline;text-underline-offset:3px}
 #sources{width:100%;border-collapse:collapse;font-size:13px}
 #sources td{padding:3px 6px;border-top:1px solid var(--bordure);vertical-align:top}
 #sources td.ok{color:var(--succes);white-space:nowrap}#sources td.echec{color:var(--erreur);white-space:nowrap}
 #sources td.cat{color:var(--secondaire);font-weight:600;padding-top:9px}
 .note{color:var(--texte-doux);font-size:13px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 40px));background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:10px;z-index:5;transition:transform .15s ease-out;pointer-events:none}
+#fenetre-qr{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center}
+#fenetre-qr.ouvert{display:flex;animation:apparait .12s ease-out}
+#fenetre-qr .carte{text-align:center;min-width:320px}
+#fenetre-qr img{width:300px;height:300px;image-rendering:pixelated;border-radius:8px;background:#fff;display:block;margin:6px auto 10px}
+#fenetre-qr .actions{display:flex;gap:8px;justify-content:center}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 40px));background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:10px;z-index:9;transition:transform .15s ease-out;pointer-events:none}
 .toast.visible{transform:translate(-50%,0)}
 .toast.erreur{border-color:var(--erreur);color:var(--erreur)}
+[hidden]{display:none!important}
 body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media (max-width:640px){.presets{grid-template-columns:repeat(2,1fr)}.ligne{grid-template-columns:1fr}.motif{flex-wrap:wrap}}
+@media (max-width:700px){.presets{grid-template-columns:repeat(2,1fr)}.ligne{grid-template-columns:1fr}.zone-codes{flex-direction:column}}
 </style></head>
 <body>
 <canvas id="aquarium" aria-hidden="true"></canvas>
-<main>
-<h1>Chaos<b>Digits</b></h1>
-<p class="sous">Des codes uniques, vraiment aléatoires. Tout reste sur cet ordinateur.</p>
+<main id="principal">
+<div class="tete">
+<div class="langue"><button id="btn-langue" type="button" aria-haspopup="true" aria-expanded="false"><span id="globe"></span><span id="code-langue">EN</span></button>
+<div id="menu-langue" role="menu"></div></div>
+<div><h1>Chaos<b>Digits</b></h1><p class="sous" data-t="app_sous"></p></div>
+</div>
 <div class="presets" id="presets"></div>
 <section class="carte">
-<label class="ligne"><span>Motif</span><span class="motif"><input id="motif" class="mono" spellcheck="false" autocomplete="off"><span id="apercu" class="apercu mono"></span></span></label>
-<div class="ligne"><span>Caractères</span><div class="segments" id="types"></div></div>
-<label class="ligne"><span>Combien</span><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10" aria-label="Combien"></span></label>
+<div class="champs" id="champs-simples">
+<label><span data-t="prefix"></span><input id="prefixe" class="mono" spellcheck="false" autocomplete="off" maxlength="40"></label>
+<label><span data-t="separator"></span><select id="separateur"></select></label>
+<label id="bloc-longueur"><span data-t="length"></span><select id="longueur"></select></label>
+<label id="bloc-mots" hidden><span data-t="words"></span><select id="mots"><option>2</option><option>3</option></select></label>
+<div class="exemple"><span data-t="example"></span><output id="exemple" class="mono"></output></div>
+</div>
+<div class="champs" id="champs-motif" hidden>
+<label><span data-t="pattern"></span><input id="motif" class="mono" spellcheck="false" autocomplete="off" maxlength="200"></label>
+<div class="exemple"><span data-t="example"></span><output id="exemple-motif" class="mono"></output></div>
+</div>
+<p class="note" id="aide-motif" data-t="custom_hint" hidden></p>
+<div class="ligne" id="ligne-types"><span data-t="characters"></span><div class="segments" id="types"></div></div>
+<label class="ligne"><span data-t="how_many"></span><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10"></span></label>
 </section>
-<button id="generer">Générer</button>
+<button id="generer" data-t="generate"></button>
 <section class="carte">
-<div class="resultats-tete"><span class="info" id="info">Clique sur Générer.</span>
-<button class="bouton" id="tout">Tout copier</button><button class="bouton" id="enregistrer">Enregistrer .txt</button><button class="bouton" id="btn-details" aria-expanded="false">Détails ▸</button></div>
-<ul id="codes"></ul>
+<div class="resultats-tete"><span class="info" id="info"></span>
+<button class="bouton" id="tout" data-t="copy_all"></button>
+<div class="deroulant"><button class="bouton" id="btn-enregistrer" aria-haspopup="true"></button>
+<div class="sous-menu" id="menu-enregistrer"><button data-t="save_txt" data-format="txt"></button><button data-t="save_csv" data-format="csv"></button><button data-t="save_zip" data-format="zip"></button></div></div>
+<button class="bouton" id="btn-options" aria-expanded="false"></button>
+<button class="bouton" id="btn-details" aria-expanded="false"></button></div>
+<div class="zone-codes"><ul id="codes"></ul>
+<div id="billet"><img id="billet-img" alt=""><p class="mono" id="billet-code"></p><a class="bouton" id="billet-png" data-t="save_png" download></a></div></div>
 </section>
-<section class="carte" id="details" aria-hidden="true">
-<h3>Effets</h3>
+<section class="carte repli" id="options" aria-hidden="true">
+<label class="option"><input type="checkbox" id="opt-filtre" checked><span data-t="opt_filter"></span></label>
+<label class="option"><input type="checkbox" id="opt-controle"><span data-t="opt_check"></span></label>
+<div class="option"><input type="checkbox" id="opt-unique"><label for="opt-unique" data-t="opt_unique"></label><button class="bouton" id="vider" data-t="clear_registry"></button></div>
+<label class="option"><span data-t="start_at"></span><input type="number" id="debut" min="0" value="1"></label>
+<div class="option"><span data-t="verify"></span><input id="verifier" class="mono" spellcheck="false" autocomplete="off"><output id="resultat-verif"></output></div>
+<div class="option"><button class="lien" id="lien-motif"></button></div>
+</section>
+<section class="carte repli" id="details" aria-hidden="true">
+<h3 data-t="effects"></h3>
 <div class="segments" id="effets"></div>
 <p class="note" id="note-effets"></p>
-<h3>Sources de hasard</h3>
-<p class="note" id="bilan">Récolte en cours…</p>
+<h3 data-t="sources"></h3>
+<p class="note" id="bilan"></p>
 <table id="sources"></table>
 </section>
 </main>
+<div id="fenetre-qr" role="dialog" aria-modal="true"><div class="carte"><h3 data-t="qr_title"></h3><img id="qr-img" alt=""><p class="mono" id="qr-code"></p>
+<div class="actions"><a class="bouton" id="qr-png" data-t="save_png" download></a><button class="bouton" id="qr-fermer" data-t="close"></button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 const C = /*CONFIG*/null;
 const $ = s => document.querySelector(s);
-const TYPES = [["Chiffres", "chiffres"], ["Lettres", "lettres"], ["Lettres + chiffres", "alnum"]];
-const NOMS_EFFETS = [["Complets", "complets"], ["Légers", "legers"], ["Aucun", "aucun"]];
-let alphabet = "alnum", liste = [], minuteurApercu = 0, minuteurToast = 0, numeroApercu = 0;
+const TYPES = [["type_digits", "chiffres"], ["type_letters", "lettres"], ["type_alnum", "alnum"]];
+const EFFETS = [["eff_full", "complets"], ["eff_light", "legers"], ["eff_none", "aucun"]];
+let lang = "en", alphabet = "alnum", genre = "simple", personnalise = false, liste = [], selection = 0;
+let minuteurExemple = 0, minuteurToast = 0, minuteurVerif = 0, numeroExemple = 0;
+const t = (cle, v) => { let s = (C.textes[lang] || C.textes.en)[cle] ?? C.textes.en[cle] ?? cle; for (const k in v || {}) s = s.split("{" + k + "}").join(v[k]); return s; };
 
+function globe() {
+  const e = document.createElement("span");
+  e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>' +
+    '<path d="M2.8 8.5h18.4M2.8 15.5h18.4M12 2.5v19"/></svg>';
+  e.firstChild.style.color = C.theme.primaire;
+  return e.firstChild;
+}
 function segments(conteneur, options, rappel) {
   conteneur.textContent = "";
-  for (const [nom, valeur] of options) {
+  for (const [cle, valeur] of options) {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = nom; b.dataset.valeur = valeur;
+    b.type = "button"; b.dataset.t = cle; b.dataset.valeur = valeur;
     b.addEventListener("click", () => rappel(valeur));
     conteneur.appendChild(b);
   }
@@ -2390,29 +2470,79 @@ function activer(conteneur, valeur) {
   for (const b of conteneur.children) b.classList.toggle("actif", b.dataset.valeur === valeur);
 }
 function toast(texte, erreur) {
-  const t = $("#toast");
-  t.textContent = texte; t.classList.toggle("erreur", !!erreur); t.classList.add("visible");
+  const e = $("#toast");
+  e.textContent = texte; e.classList.toggle("erreur", !!erreur); e.classList.add("visible");
   clearTimeout(minuteurToast);
-  minuteurToast = setTimeout(() => t.classList.remove("visible"), erreur ? 3500 : 1500);
+  minuteurToast = setTimeout(() => e.classList.remove("visible"), erreur ? 3500 : 1500);
 }
-async function demander(n) {
-  const r = await fetch("/api/codes", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({motif: $("#motif").value, n: n, alphabet: alphabet})});
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.erreur || "Erreur inconnue.");
-  return d.codes;
+async function poster(chemin, corps, brut) {
+  const r = await fetch(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(Object.assign({lang}, corps))});
+  if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).erreur || m; } catch (e) { } throw new Error(m); }
+  return brut ? r.blob() : r.json();
+}
+function reglages() {
+  const o = {check: $("#opt-controle").checked, start: Math.max(0, parseInt($("#debut").value, 10) || 0)};
+  if (genre === "memorable") return Object.assign(o, {memorable: true, motif: $("#prefixe").value, sep: $("#separateur").value, words: +$("#mots").value});
+  if (personnalise) return Object.assign(o, {motif: $("#motif").value, alphabet});
+  return Object.assign(o, {prefixe: $("#prefixe").value, sep: $("#separateur").value, longueur: +$("#longueur").value, alphabet});
+}
+function alphabetVerif() { return genre === "memorable" ? "chiffres" : alphabet; }
+function traduire() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = C.rtl.includes(lang) ? "rtl" : "ltr";
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  $("#code-langue").textContent = lang.toUpperCase();
+  for (const b of $("#menu-langue").children) b.classList.toggle("actif", b.dataset.valeur === lang);
+  [...$("#presets").children].forEach((b, i) => { b.textContent = t("preset_" + C.presets[i][0]); });
+  const sep = $("#separateur"), choix = sep.value;
+  sep.textContent = "";
+  for (const s of C.separateurs) sep.add(new Option(s === "" ? t("sep_none") : s === " " ? t("sep_space") : s, s));
+  sep.value = choix;
+  $("#btn-enregistrer").textContent = t("save") + " ▾";
+  $("#btn-options").textContent = t("options") + ($("#options").classList.contains("ouvert") ? " ▾" : " ▸");
+  $("#btn-details").textContent = t("details") + ($("#details").classList.contains("ouvert") ? " ▾" : " ▸");
+  $("#lien-motif").textContent = personnalise ? t("simple_fields") : t("custom_pattern");
+  $("#info").textContent = liste.length ? t(liste.length > 1 ? "ready_many" : "ready_one", {n: liste.length}) : t("click_generate");
+  $("#nombre").title = $("#curseur").title = t("how_many");
+  $("#btn-langue").title = t("language");
+  if (Aquarium.mode() === "aucun" && C.effets === "aucun") $("#note-effets").textContent = t("effects_forced");
+  verifier(); reglageChange();
+  if ($("#details").classList.contains("ouvert")) chargerEtat();
+}
+function choisirLangue(l, anime) {
+  lang = l;
+  try { localStorage.setItem("chaosdigits.langue", l); } catch (e) { }
+  $("#menu-langue").classList.remove("ouvert");
+  $("#btn-langue").setAttribute("aria-expanded", "false");
+  if (anime && Aquarium.mode() !== "aucun") { const m = $("#principal"); m.classList.add("change"); void m.offsetWidth; requestAnimationFrame(() => m.classList.remove("change")); }
+  traduire();
+}
+function appliquerPreset(p) {
+  genre = p[5]; personnalise = false;
+  $("#prefixe").value = p[1]; $("#separateur").value = p[2];
+  if (genre === "memorable") $("#mots").value = String(p[3]); else { $("#longueur").value = String(p[3]); alphabet = p[4]; }
+  reglageChange();
 }
 function reglageChange() {
-  const motif = $("#motif").value;
-  for (const [i, b] of [...$("#presets").children].entries())
-    b.classList.toggle("actif", C.presets[i][1] === motif && C.presets[i][2] === alphabet);
-  activer($("#types"), alphabet);
-  clearTimeout(minuteurApercu);
-  minuteurApercu = setTimeout(async () => {
-    const numero = ++numeroApercu, a = $("#apercu");
-    try { const c = await demander(1); if (numero === numeroApercu) { a.textContent = "→ " + c[0]; a.classList.remove("erreur"); } }
-    catch (e) { if (numero === numeroApercu) { a.textContent = e.message; a.classList.add("erreur"); } }
-  }, 120);
+  const memo = genre === "memorable";
+  $("#champs-simples").hidden = personnalise; $("#champs-motif").hidden = !personnalise; $("#aide-motif").hidden = !personnalise;
+  $("#bloc-longueur").hidden = memo; $("#bloc-mots").hidden = !memo;
+  for (const b of $("#types").children) b.disabled = memo;
+  activer($("#types"), memo ? "" : alphabet);
+  $("#lien-motif").textContent = personnalise ? t("simple_fields") : t("custom_pattern");
+  $("#billet").classList.toggle("visible", genre === "ticket" && liste.length > 0);
+  [...$("#presets").children].forEach((b, i) => {
+    const p = C.presets[i], memoP = p[5] === "memorable";
+    b.classList.toggle("actif", !personnalise && p[5] === genre && $("#prefixe").value === p[1] && $("#separateur").value === p[2]
+      && (memoP ? $("#mots").value === String(p[3]) : $("#longueur").value === String(p[3]) && alphabet === p[4]));
+  });
+  clearTimeout(minuteurExemple);
+  minuteurExemple = setTimeout(async () => {
+    const numero = ++numeroExemple, sortie = personnalise ? $("#exemple-motif") : $("#exemple");
+    try { const d = await poster("/api/exemple", reglages()); if (numero === numeroExemple) { sortie.textContent = d.exemple; sortie.classList.remove("erreur"); } }
+    catch (e) { if (numero === numeroExemple) { sortie.textContent = e.message; sortie.classList.add("erreur"); } }
+  }, 60);
 }
 function lireNombre() {
   const v = $("#nombre").value.trim();
@@ -2424,57 +2554,93 @@ async function copier(texte) {
   zone.value = texte; zone.style.position = "fixed"; zone.style.opacity = "0";
   document.body.appendChild(zone); zone.select(); document.execCommand("copy"); zone.remove();
 }
+const urlQr = c => "/api/qr?code=" + encodeURIComponent(c);
+const nomQr = c => (c.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+|[._]+$/g, "") || "code") + ".png";
+function montrerBillet(i) {
+  selection = i;
+  if (genre !== "ticket" || !liste.length) { $("#billet").classList.remove("visible"); return; }
+  const c = liste[i];
+  $("#billet-img").src = urlQr(c); $("#billet-code").textContent = c;
+  $("#billet-png").href = urlQr(c); $("#billet-png").download = nomQr(c);
+  $("#billet").classList.add("visible");
+}
 function afficher(codes) {
   const ul = $("#codes"), morceau = document.createDocumentFragment();
   const cascade = Aquarium.mode() !== "aucun";
   ul.textContent = "";
   codes.forEach((c, i) => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.className = "mono"; b.textContent = c;
+    const li = document.createElement("li"), b = document.createElement("button"), q = document.createElement("button");
+    b.type = q.type = "button"; b.className = "code mono"; b.textContent = c; b.dataset.i = q.dataset.i = i;
+    q.className = "qr"; q.textContent = t("qr"); q.title = t("qr_title");
     if (cascade && i < 40) { li.className = "cascade"; li.style.animationDelay = Math.min(i, 15) * 3 + "ms"; }
-    li.appendChild(b); morceau.appendChild(li);
+    li.append(b, q); morceau.appendChild(li);
   });
   ul.appendChild(morceau);
+  montrerBillet(0);
 }
 async function generer() {
   const n = lireNombre();
-  if (n === null) { toast("Combien de codes : écris un nombre entre 1 et " + C.max + ".", true); return; }
-  try { liste = await demander(n); } catch (e) { toast(e.message, true); return; }
+  if (n === null) { toast(t("count_error", {max: C.max}), true); return; }
+  const corps = Object.assign(reglages(), {n, safe: $("#opt-filtre").checked, unique: $("#opt-unique").checked});
+  try { liste = (await poster("/api/codes", corps)).codes; } catch (e) { toast(e.message, true); return; }
   afficher(liste);
-  $("#info").textContent = n + (n > 1 ? " codes prêts" : " code prêt") + ". Clique sur un code pour le copier.";
+  $("#info").textContent = t(n > 1 ? "ready_many" : "ready_one", {n});
   if ($("#details").classList.contains("ouvert")) setTimeout(chargerEtat, 400);
 }
-function enregistrer() {
-  if (!liste.length) { toast("Rien à enregistrer : clique d'abord sur Générer.", true); return; }
+function telecharger(blob, nom) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([liste.join("\n") + "\n"], {type: "text/plain"}));
-  a.download = "codes.txt"; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast("Enregistré : codes.txt");
+  a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t("saved", {file: nom}));
+}
+async function enregistrer(format) {
+  $("#menu-enregistrer").classList.remove("ouvert");
+  if (!liste.length) { toast(t("nothing_save"), true); return; }
+  try {
+    if (format === "txt") telecharger(new Blob([liste.join("\n") + "\n"], {type: "text/plain"}), "codes.txt");
+    else if (format === "csv") telecharger(await poster("/api/csv", {codes: liste}, true), "codes.csv");
+    else telecharger(await poster("/api/zip", {codes: liste}, true), "qr-codes.zip");
+  } catch (e) { toast(e.message, true); }
+}
+function ouvrirQr(i) {
+  const c = liste[i];
+  $("#qr-img").src = urlQr(c); $("#qr-code").textContent = c;
+  $("#qr-png").href = urlQr(c); $("#qr-png").download = nomQr(c);
+  $("#fenetre-qr").classList.add("ouvert"); $("#qr-fermer").focus();
+}
+function verifier() {
+  clearTimeout(minuteurVerif);
+  const v = $("#verifier").value.trim(), sortie = $("#resultat-verif");
+  if (!v) { sortie.textContent = ""; return; }
+  minuteurVerif = setTimeout(async () => {
+    try { const d = await poster("/api/verifier", {code: v, alphabet: alphabetVerif()}); sortie.textContent = t(d.valide ? "valid" : "invalid"); sortie.style.color = d.valide ? C.theme.succes : C.theme.erreur; }
+    catch (e) { sortie.textContent = ""; }
+  }, 120);
 }
 async function chargerEtat() {
   try {
     const d = await (await fetch("/api/etat")).json();
-    if (!d.pret) { setTimeout(chargerEtat, 500); return; }
-    $("#bilan").textContent = d.systeme + " : " + d.ok + " OK / " + (d.total - d.ok) + " échec(s) sur " + d.total +
-      " sources, graine de " + d.octets + " octets ASCII + os.urandom.";
-    const t = $("#sources"); t.textContent = ""; let cat = "";
-    for (const [libelle, categorie, statut, resume] of d.sources) {
-      if (categorie !== cat) { cat = categorie; const r = t.insertRow(), c = r.insertCell(); c.colSpan = 3; c.className = "cat"; c.textContent = cat; }
-      const r = t.insertRow(), a = r.insertCell(), b = r.insertCell(), c = r.insertCell();
-      a.textContent = libelle; b.textContent = statut === "ok" ? "OK" : "Échec"; b.className = statut; c.textContent = resume; c.className = "note";
+    if (!d.pret) { $("#bilan").textContent = t("harvesting"); setTimeout(chargerEtat, 500); return; }
+    $("#bilan").textContent = t("web_summary", {system: d.systeme, ok: d.ok, fail: d.total - d.ok, total: d.total, bytes: d.octets});
+    const table = $("#sources"); table.textContent = ""; let cat = "";
+    for (const [cle, categorie, statut, resume] of d.sources) {
+      if (categorie !== cat) { cat = categorie; const r = table.insertRow(), c = r.insertCell(); c.colSpan = 3; c.className = "cat"; c.textContent = t("cat_" + cat); }
+      const r = table.insertRow(), a = r.insertCell(), b = r.insertCell(), c = r.insertCell();
+      a.textContent = t("src_" + cle); b.textContent = t(statut === "ok" ? "status_ok" : "status_fail"); b.className = statut; c.textContent = resume; c.className = "note mono";
     }
-    if ($("#details").classList.contains("ouvert")) $("#details").style.maxHeight = $("#details").scrollHeight + "px";
-  } catch (e) { $("#bilan").textContent = "Serveur arrêté : relance python chaosdigits.py --web."; }
+    for (const id of ["#details", "#options"]) if ($(id).classList.contains("ouvert")) $(id).style.maxHeight = $(id).scrollHeight + "px";
+  } catch (e) { $("#bilan").textContent = t("server_stopped"); }
 }
-function basculerDetails() {
-  const d = $("#details"), ouvrir = !d.classList.contains("ouvert");
+function basculer(id, bouton, cle) {
+  const d = $(id), ouvrir = !d.classList.contains("ouvert");
+  for (const [autre, b, k] of [["#options", "#btn-options", "options"], ["#details", "#btn-details", "details"]])
+    if (autre !== id && $(autre).classList.contains("ouvert")) { $(autre).classList.remove("ouvert"); $(autre).style.maxHeight = "0"; $(autre).setAttribute("aria-hidden", "true"); $(b).textContent = t(k) + " ▸"; $(b).setAttribute("aria-expanded", "false"); }
   d.classList.toggle("ouvert", ouvrir);
   d.style.maxHeight = ouvrir ? d.scrollHeight + "px" : "0";
   d.setAttribute("aria-hidden", String(!ouvrir));
-  $("#btn-details").textContent = ouvrir ? "Détails ▾" : "Détails ▸";
-  $("#btn-details").setAttribute("aria-expanded", String(ouvrir));
-  if (ouvrir) chargerEtat();
+  $(bouton).textContent = t(cle) + (ouvrir ? " ▾" : " ▸");
+  $(bouton).setAttribute("aria-expanded", String(ouvrir));
+  if (ouvrir && id === "#details") chargerEtat();
 }
 
 const Aquarium = (() => {
@@ -2613,7 +2779,7 @@ const Aquarium = (() => {
     rendu(dt);
     const cout = performance.now() - maintenant;
     if (cout > 40) {
-      if (++lents >= 3 && mode === "complets") { lents = 0; appliquer("legers"); toast("Effets passés en Légers pour rester fluide."); return; }
+      if (++lents >= 3 && mode === "complets") { lents = 0; appliquer("legers"); toast(t("effects_auto_light")); return; }
     } else lents = 0;
     ident = setTimeout(image, Math.max(1, periode - cout));
   }
@@ -2641,43 +2807,82 @@ const Aquarium = (() => {
   return {appliquer, mode: () => mode};
 })();
 
+$("#globe").appendChild(globe());
+for (const l of C.langues) {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.valeur = l; b.setAttribute("role", "menuitem"); b.lang = l;
+  b.dir = C.rtl.includes(l) ? "rtl" : "ltr";
+  const nom = document.createElement("span"), code = document.createElement("small");
+  nom.textContent = C.noms[l]; code.textContent = l.toUpperCase();
+  b.append(nom, code);
+  b.addEventListener("click", () => choisirLangue(l, true));
+  $("#menu-langue").appendChild(b);
+}
+$("#btn-langue").addEventListener("click", e => {
+  e.stopPropagation();
+  const ouvert = $("#menu-langue").classList.toggle("ouvert");
+  $("#btn-langue").setAttribute("aria-expanded", String(ouvert));
+});
+$("#btn-enregistrer").addEventListener("click", e => { e.stopPropagation(); $("#menu-enregistrer").classList.toggle("ouvert"); });
+for (const b of $("#menu-enregistrer").children) b.addEventListener("click", () => enregistrer(b.dataset.format));
+document.addEventListener("click", () => { $("#menu-langue").classList.remove("ouvert"); $("#menu-enregistrer").classList.remove("ouvert"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $("#fenetre-qr").classList.remove("ouvert"); $("#menu-langue").classList.remove("ouvert"); $("#menu-enregistrer").classList.remove("ouvert"); } });
+for (const v of C.longueurs) $("#longueur").add(new Option(String(v), String(v)));
+for (const s of C.separateurs) $("#separateur").add(new Option(s, s));
 segments($("#types"), TYPES, v => { alphabet = v; reglageChange(); });
 for (const p of C.presets) {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "preset"; b.textContent = p[0];
-  b.addEventListener("click", () => { $("#motif").value = p[1]; alphabet = p[2]; reglageChange(); });
+  b.type = "button"; b.className = "preset";
+  b.addEventListener("click", () => appliquerPreset(p));
   $("#presets").appendChild(b);
 }
-segments($("#effets"), NOMS_EFFETS, v => { try { localStorage.setItem("chaosdigits.effets", v); } catch (e) { } Aquarium.appliquer(v); });
+segments($("#effets"), EFFETS, v => { try { localStorage.setItem("chaosdigits.effets", v); } catch (e) { } Aquarium.appliquer(v); });
 $("#nombre").max = $("#curseur").max = C.max;
-$("#motif").addEventListener("input", reglageChange);
+for (const id of ["#prefixe", "#motif"]) $(id).addEventListener("input", reglageChange);
+for (const id of ["#separateur", "#longueur", "#mots", "#opt-controle", "#debut"]) $(id).addEventListener("change", reglageChange);
+$("#debut").addEventListener("input", reglageChange);
 $("#nombre").addEventListener("input", () => { const n = lireNombre(); if (n) $("#curseur").value = n; });
 $("#curseur").addEventListener("input", () => { $("#nombre").value = $("#curseur").value; });
-for (const id of ["#motif", "#nombre"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") generer(); });
+for (const id of ["#prefixe", "#motif", "#nombre"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") generer(); });
 $("#generer").addEventListener("click", generer);
 $("#codes").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
-  await copier(b.textContent);
+  const i = +b.dataset.i;
+  if (b.classList.contains("qr")) { ouvrirQr(i); return; }
+  await copier(liste[i]);
   for (const x of document.querySelectorAll("#codes .copie")) x.classList.remove("copie");
-  b.classList.add("copie"); toast("Copié ! " + b.textContent);
+  b.classList.add("copie"); toast(t("copied", {code: liste[i]}));
+  montrerBillet(i);
 });
 $("#tout").addEventListener("click", async () => {
-  if (!liste.length) { toast("Rien à copier : clique d'abord sur Générer.", true); return; }
-  await copier(liste.join("\n")); toast("Copié ! (" + liste.length + " codes)");
+  if (!liste.length) { toast(t("nothing_copy"), true); return; }
+  await copier(liste.join("\n")); toast(t("copied_all", {n: liste.length}));
 });
-$("#enregistrer").addEventListener("click", enregistrer);
-$("#btn-details").addEventListener("click", basculerDetails);
-$("#motif").value = C.presets[1][1]; alphabet = C.presets[1][2];
-reglageChange();
-let choix = null;
-try { choix = localStorage.getItem("chaosdigits.effets"); } catch (e) { }
+$("#btn-options").addEventListener("click", () => basculer("#options", "#btn-options", "options"));
+$("#btn-details").addEventListener("click", () => basculer("#details", "#btn-details", "details"));
+$("#lien-motif").addEventListener("click", () => {
+  if (!personnalise) { const r = reglages(); $("#motif").value = genre === "memorable" ? "XXXX-XXXX" : (r.prefixe ? r.prefixe + r.sep : "") + "X".repeat(r.longueur || 8); if (genre === "memorable") genre = "simple"; }
+  personnalise = !personnalise; reglageChange();
+  if (personnalise) $("#motif").focus();
+});
+$("#verifier").addEventListener("input", verifier);
+$("#vider").addEventListener("click", async () => {
+  if (!confirm(t("confirm_clear"))) return;
+  try { await poster("/api/vider", {}); toast(t("registry_cleared")); } catch (e) { toast(e.message, true); }
+});
+$("#qr-fermer").addEventListener("click", () => $("#fenetre-qr").classList.remove("ouvert"));
+$("#fenetre-qr").addEventListener("click", e => { if (e.target === $("#fenetre-qr")) $("#fenetre-qr").classList.remove("ouvert"); });
+let choixLangue = null, choix = null;
+try { choixLangue = localStorage.getItem("chaosdigits.langue"); choix = localStorage.getItem("chaosdigits.effets"); } catch (e) { }
+const demande = new URLSearchParams(location.search).get("lang");
+const navigateur = (navigator.languages || [navigator.language || "en"]).map(l => l.slice(0, 2).toLowerCase()).find(l => C.langues.includes(l));
+lang = [demande, choixLangue, navigateur].find(l => C.langues.includes(l)) || "en";
+appliquerPreset(C.presets[C.defaut]);
 const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
-if (C.effets === "aucun") {
-  $("#note-effets").textContent = "Désactivés par --no-effects ou CHAOSDIGITS_EFFECTS=off.";
-  for (const b of $("#effets").children) b.disabled = true;
-}
+if (C.effets === "aucun") for (const b of $("#effets").children) b.disabled = true;
 Aquarium.appliquer(C.effets || (C.effets_valides.includes(choix) ? choix : reduit ? "aucun" : "complets"));
-if (reduit && !choix) $("#note-effets").textContent = "Animations réduites : ton système demande moins de mouvement.";
+traduire();
+if (reduit && !choix && C.effets !== "aucun") $("#note-effets").textContent = t("effects_reduced");
 </script>
 </body></html>
 """
@@ -2754,6 +2959,11 @@ def _options_demande(demande, lang):
     memorable = bool(demande.get("memorable"))
     if memorable and motif == "":
         motif = None
+    if not memorable and "prefixe" in demande:
+        prefixe, sep, longueur = demande.get("prefixe"), demande.get("sep", "-"), demande.get("longueur", 5)
+        if not isinstance(prefixe, str) or not isinstance(sep, str) or longueur not in LONGUEURS:
+            raise TypeError(texte("err_motif_type", lang))
+        motif = motif_simple(prefixe[:40], sep[:3], longueur)
     return dict(motif=motif, alphabet=demande.get("alphabet", "alnum"), check=bool(demande.get("check")),
                 start=demande.get("start", 1), memorable=memorable, words=demande.get("words", 2),
                 sep=demande.get("sep", "-"), lang=lang)
