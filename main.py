@@ -1297,9 +1297,9 @@ class App(ctk.CTk):
         self.dernier_resultat = ""
 
         self._construire()
-        self.bind_all("<KeyPress>", self._touche_pressee)
-        self.bind_all("<KeyRelease>", self._touche_relachee)
-        self.bind_all("<MouseWheel>", self._molette)
+        self.bind_all("<KeyPress>", self._touche_pressee, add="+")
+        self.bind_all("<KeyRelease>", self._touche_relachee, add="+")
+        self.bind_all("<MouseWheel>", self._molette, add="+")
         self._suivi_passif()               # enregistre en continu les 5 dernières secondes
         self._maj_jauge()
 
