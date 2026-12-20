@@ -141,7 +141,9 @@ python tests/test_v3.py
 
 La CI (GitHub Actions) teste Windows, Ubuntu et macOS, un conteneur Python 3.8 sans tkinter, prend les captures de cette page (fenêtre sous xvfb, page `--web` dans Chrome sans écran, fenêtre Windows) et construit `ChaosDigits.exe` et `ChaosDigits-linux` avec leur empreinte SHA-256.
 
-![Après « Code promo » puis « Générer »](docs/captures/code-promo-linux.png)
+| Linux (xvfb) | Windows |
+|---|---|
+| ![Après « Code promo » puis « Générer », Linux](docs/captures/code-promo-linux.png) | ![Après « Code promo » puis « Générer », Windows](docs/captures/code-promo-windows.png) |
 
 ---
 
