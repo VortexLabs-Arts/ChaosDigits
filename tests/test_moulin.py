@@ -30,7 +30,12 @@ def cli(*args):
 
 
 def test_formules_et_sources():
-    assert len(cd.FORMULES) == 27 and len(cd.SOURCES) == 33
+    assert len(cd.FORMULES) == 27 and len(cd.SOURCES) == 33 and len(cd.SOURCES_LINUX) == 17
+    assert len(cd.sources_du_systeme("win32")) == 33
+    assert len(cd.sources_du_systeme("linux")) == 24 and len(cd.sources_du_systeme("darwin")) == 7
+    for plateforme in ("win32", "linux", "darwin"):
+        cles = {s[0] for s in cd.sources_du_systeme(plateforme)}
+        assert set(cd.profil_recommande(plateforme)) <= cles and set(cd.profil_rapide(plateforme)) <= cles
     for nom, f in cd.FORMULES:
         for x in (0, 1, cd.M64, 0x8000000000000000, int.from_bytes(os.urandom(8), "little")):
             y = f(x)
@@ -40,16 +45,20 @@ def test_formules_et_sources():
 def test_ascii():
     for v in (123, -5, 3.14, "héllo ° é", b"\xff\x00", (1, "à"), None):
         assert all(b < 128 for b in cd.vers_ascii(v)), v
-    graine, resultats = cd.recolter(cd.PROFIL_RAPIDE)
-    assert len(resultats) == len(cd.PROFIL_RAPIDE)
+    graine, resultats = cd.recolter(cd.profil_rapide())
+    assert len(resultats) == len(cd.profil_rapide())
     assert all(b < 128 for b in graine)
 
 
 def test_echec_sans_plantage():
-    graine, resultats = cd.recolter([s[0] for s in cd.SOURCES if s[0] != "micro"])
-    assert len(resultats) == 32 and all(b < 128 for b in graine)
-    for statut, _valeurs, resume, _duree in resultats.values():
-        assert statut in ("ok", "echec") and isinstance(resume, str)
+    graine, resultats = cd.recolter([s[0] for s in cd.sources_du_systeme() if s[0] != "micro"])
+    assert len(resultats) == len(cd.sources_du_systeme()) - (sys.platform == "win32")
+    assert all(b < 128 for b in graine)
+    ctx = cd.Contexte(ps=cd.PowerShellCache())
+    for source in cd.SOURCES + cd.SOURCES_LINUX:
+        if source[0] != "micro":
+            statut, _valeurs, resume, _duree = cd.executer_source(source, ctx)
+            assert statut in ("ok", "echec") and isinstance(resume, str), source[0]
 
 
 def test_etat_jamais_fige():
