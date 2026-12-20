@@ -23,6 +23,7 @@ def main():
     os.makedirs(dossier, exist_ok=True)
     app = fenetre.App()
     app.attributes("-topmost", True)
+    fenetre.tk.Tk.wm_geometry(app, "+0+0")
     mesures = {}
 
     def capture(nom):

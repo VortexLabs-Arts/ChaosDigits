@@ -443,7 +443,7 @@ class App(ctk.CTk):
         self.grid_columnconfigure(0, weight=1, minsize=24)
         self.grid_columnconfigure(2, weight=1, minsize=24)
         self.grid_rowconfigure(0, minsize=78)
-        self.grid_rowconfigure(5, weight=1)
+        self.grid_rowconfigure(5, weight=1, minsize=150)
 
         self.toile.create_text(0, 0, text="Chaos", anchor="nw", fill=T["texte"], font=(MONO, 22, "bold"),
                                tags=("titre", "titre_a"))
@@ -584,7 +584,7 @@ class App(ctk.CTk):
             self._bouton(ligne, texte, action, width=110, height=28).pack(side="right", padx=(6, 0))
         self.bilan = ctk.CTkLabel(self.details, text="", text_color=T["texte_doux"], anchor="w", justify="left")
         self.bilan.grid(row=1, column=0, sticky="ew", padx=18)
-        corps = ctk.CTkScrollableFrame(self.details, height=240, fg_color=T["champ"], corner_radius=10,
+        corps = ctk.CTkScrollableFrame(self.details, height=240 if self.winfo_screenheight() >= 1000 else 90, fg_color=T["champ"], corner_radius=10,
                                        scrollbar_button_color=T["bordure"],
                                        scrollbar_button_hover_color=T["secondaire"])
         corps.grid(row=2, column=0, sticky="ew", padx=14, pady=(4, 14))
@@ -772,10 +772,10 @@ class App(ctk.CTk):
 
     def _cascade(self, etape, visibles):
         for i in range(visibles):
-            niveau = max(0, min(len(CASCADE) - 1, etape - i // 6))
+            niveau = max(0, min(len(CASCADE) - 1, etape - i // 8))
             self.liste.itemconfigure(i, fg=CASCADE[niveau])
-        if etape < len(CASCADE) - 1 + visibles // 6:
-            self.after(20, self._cascade, etape + 1, visibles)
+        if etape < len(CASCADE) - 1 + (visibles - 1) // 8:
+            self.after(15, self._cascade, etape + 1, visibles)
 
     def _afficher(self, texte, couleur):
         self._afficher_toast(texte, couleur)

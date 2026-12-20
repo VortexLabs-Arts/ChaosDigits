@@ -2151,13 +2151,21 @@ def _ecran_disponible():
 
 
 def servir_web(hote="127.0.0.1", port=None, navigateur=True, effets=None, sortie=None):
+    import socketserver
     from http.server import ThreadingHTTPServer
     sortie = sortie or sys.stdout
     local = _hote_local(hote)
 
     class Serveur(ThreadingHTTPServer):
         daemon_threads = True
+        allow_reuse_address = sys.platform != "win32"
         address_family = socket.AF_INET6 if ":" in hote else socket.AF_INET
+
+        def server_bind(self):
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = "chaosdigits", self.server_address[1]
 
     etat = EtatWeb()
     gestionnaire = _gestionnaire(page_web(effets), etat, local)
