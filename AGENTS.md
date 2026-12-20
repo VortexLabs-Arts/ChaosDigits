@@ -1,6 +1,6 @@
 # ChaosDigits : guide pour assistants IA
 
-ChaosDigits génère des **codes uniques** à partir d'un **motif** : chaque `X` majuscule devient un caractère aléatoire, le reste est recopié tel quel. Un seul fichier, `chaosdigits.py` (Python 3.9+) : aucune dépendance, aucune fenêtre, aucune question, pas d'internet.
+ChaosDigits génère des **codes uniques** à partir d'un **motif** : chaque `X` majuscule devient un caractère aléatoire, le reste est recopié tel quel. Un seul fichier, `chaosdigits.py` (Python 3.8+, Windows, Linux, macOS) : aucune dépendance, aucune fenêtre, aucune question, pas d'internet.
 
 ## Python (2 fonctions)
 ```python
@@ -17,7 +17,8 @@ python chaosdigits.py "EKL-XXXX" -n 50          # un code par ligne, rien d'autr
 python chaosdigits.py "EKL-XXXX" -n 50 --json   # liste JSON (--csv aussi possible)
 python chaosdigits.py "XXXXXX" -n 10 --alphabet chiffres -o codes.txt
 ```
-Installé avec `pip install git+https://github.com/VortexLabs-Arts/ChaosDigits`, la commande s'appelle `chaosdigits`.
+Installé avec `pip install git+https://github.com/VortexLabs-Arts/ChaosDigits` (ou `pipx install ...`), la commande s'appelle `chaosdigits`.
+`python chaosdigits.py --web` ouvre la même interface dans le navigateur (serveur local sur 127.0.0.1, s'arrête avec Ctrl+C) ; `--diagnostic` affiche l'état des sources de hasard.
 Code de sortie 0 = succès, 1 = erreur (message d'une phrase sur la sortie d'erreur). Jamais d'invite interactive.
 
 ## Exemples de motifs

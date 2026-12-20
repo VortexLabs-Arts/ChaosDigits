@@ -1,0 +1,248 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  moteur:
+    name: Moteur et CLI (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Tests (sans customtkinter)
+        run: |
+          python tests/test_moulin.py
+          python tests/test_v3.py
+
+      - name: Diagnostic
+        run: |
+          python chaosdigits.py --diagnostic
+          python main.py --diagnostic
+
+      - name: Ligne de commande et vitesse
+        shell: python
+        run: |
+          import re, subprocess, sys, time
+          sortie = subprocess.run([sys.executable, "chaosdigits.py", "EKL-XXXX", "-n", "5"], capture_output=True,
+                                  text=True, check=True).stdout.splitlines()
+          print("\n".join(sortie))
+          assert len(sortie) == 5 and all(re.fullmatch(r"EKL-[2-9A-HJ-NP-Z]{4}", c) for c in sortie), sortie
+          sys.path.insert(0, ".")
+          import chaosdigits as cd
+          cd.code("X")
+          for motif in ("EKL-XXXX", "XXXXX-XXXXX-XXXXX-XXXXX", "X" * 16):
+              t0 = time.perf_counter()
+              liste = cd.codes(motif, 1000)
+              duree = time.perf_counter() - t0
+              print(f"1000 codes {motif} : {duree * 1000:.1f} ms")
+              assert duree < 0.5 and len(set(liste)) == 1000
+
+  sans-tkinter:
+    name: Conteneur python:3.8-slim sans tkinter
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: python:3.8-slim
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: tkinter est bien absent
+        run: python -c "import tkinter" && exit 1 || echo "tkinter absent, comme prévu"
+
+      - name: Tests sous Python 3.8
+        run: |
+          python --version
+          python tests/test_moulin.py
+          python tests/test_v3.py
+
+      - name: CLI et diagnostic
+        run: |
+          python chaosdigits.py "EKL-XXXX" -n 5
+          python chaosdigits.py --diagnostic
+
+      - name: Mode --web (requête sur 127.0.0.1)
+        shell: python
+        run: |
+          import json, subprocess, sys, urllib.request
+          p = subprocess.Popen([sys.executable, "chaosdigits.py", "--web", "--port", "8765"], stdout=subprocess.PIPE,
+                               text=True)
+          try:
+              ligne = p.stdout.readline().strip()
+              print(ligne)
+              assert ligne == "ChaosDigits Web : http://127.0.0.1:8765/", ligne
+              page = urllib.request.urlopen("http://127.0.0.1:8765/", timeout=10).read()
+              assert b"aquarium" in page
+              req = urllib.request.Request("http://127.0.0.1:8765/api/codes", method="POST",
+                                           data=json.dumps({"motif": "EKL-XXXX", "n": 5}).encode(),
+                                           headers={"Content-Type": "application/json"})
+              codes = json.loads(urllib.request.urlopen(req, timeout=10).read())["codes"]
+              print(codes)
+              assert len(set(codes)) == 5
+          finally:
+              p.terminate()
+
+      - name: main.py affiche l'aide au lieu de planter
+        shell: bash
+        run: |
+          set +e
+          python main.py 2> erreur.txt; code=$?
+          DISPLAY=:0 python main.py 2>> erreur.txt; code2=$?
+          set -e
+          cat erreur.txt
+          test "$code" = 1 && test "$code2" = 1
+          grep -q "sudo apt install python3-tk" erreur.txt
+          grep -q "chaosdigits.py --web" erreur.txt
+          ! grep -q Traceback erreur.txt
+
+  linux:
+    name: Fenêtre Linux (xvfb), captures et binaire
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installer python3-tk, xvfb et ImageMagick
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q python3-tk python3-venv xvfb imagemagick
+          python3 -m venv .venv
+          .venv/bin/pip install -q customtkinter pyinstaller
+
+      - name: Fenêtre sous xvfb (captures, démarrage, CPU)
+        run: |
+          xvfb-run -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
+          .venv/bin/python - <<'PY'
+          import json
+          m = json.load(open("captures/mesures-fenetre.json"))
+          print(json.dumps(m, indent=2))
+          assert m["demarrage_s"] < 2, "lancement trop lent"
+          assert m["effets_complets"]["images_par_s"] <= 15.5
+          PY
+
+      - name: Capture de la page --web (Chrome sans écran)
+        run: |
+          .venv/bin/python chaosdigits.py --web --no-browser --port 8765 &
+          serveur=$!
+          sleep 3
+          google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1100,900 \
+            --virtual-time-budget=4000 --screenshot="$PWD/captures/web.png" http://127.0.0.1:8765/
+          kill $serveur
+          ls -l captures
+
+      - name: Captures en base64 dans le journal
+        run: |
+          for f in captures/*.png; do
+            echo "::group::$f"; echo "DEBUT $f"; base64 -w0 "$f"; echo; echo "FIN $f"; echo "::endgroup::"
+          done
+
+      - name: Construire ChaosDigits-linux (et la version master pour comparer)
+        run: |
+          . .venv/bin/activate
+          grep -v "pip install" build.sh > build-ci.sh
+          sh build-ci.sh
+          git fetch -q --depth 1 origin master
+          git worktree add -q avant FETCH_HEAD
+          (cd avant && pyinstaller --noconsole --onefile --collect-data customtkinter \
+            --add-data "assets/icon.ico:assets" --name avant main.py > /dev/null 2>&1)
+          avant=$(stat -c %s avant/dist/avant); apres=$(stat -c %s dist/ChaosDigits-linux)
+          echo "Taille avant (master) : $avant octets"
+          echo "Taille après (v3)     : $apres octets"
+          echo "Écart                 : $((apres - avant)) octets"
+          sha256sum dist/ChaosDigits-linux
+          test $((apres - avant)) -le 307200
+          env -u DISPLAY ./dist/ChaosDigits-linux 2>&1 | grep -q "aucun écran"
+          timeout 5 xvfb-run -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: captures-linux
+          path: captures/
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ChaosDigits-linux
+          path: dist/ChaosDigits-linux
+          retention-days: 14
+          if-no-files-found: error
+
+  windows:
+    name: Fenêtre Windows, captures et ChaosDigits.exe
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Installer customtkinter
+        run: python -m pip install customtkinter
+
+      - name: Fenêtre (captures PowerShell + System.Drawing)
+        run: |
+          python .github/scripts/fenetre_ci.py captures
+          Get-Content captures/mesures-fenetre.json
+
+      - name: Captures en base64 dans le journal
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem captures/*.png) {
+            Write-Host "::group::$($f.Name)"; Write-Host "DEBUT $($f.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)))
+            Write-Host "FIN $($f.Name)"; Write-Host "::endgroup::"
+          }
+
+      - name: Construire l'exécutable (build.bat)
+        shell: cmd
+        run: call build.bat < NUL
+
+      - name: Construire la version master pour comparer
+        shell: cmd
+        run: |
+          git fetch -q --depth 1 origin master
+          git worktree add -q avant FETCH_HEAD
+          cd avant && call build.bat < NUL
+
+      - name: Taille et SHA-256
+        shell: pwsh
+        run: |
+          $avant = (Get-Item avant/dist/ChaosDigits.exe).Length
+          $apres = (Get-Item dist/ChaosDigits.exe).Length
+          Write-Host "Taille avant (master) : $avant octets"
+          Write-Host "Taille après (v3)     : $apres octets"
+          Write-Host "Écart                 : $($apres - $avant) octets"
+          Write-Host "SHA-256 : $((Get-FileHash dist/ChaosDigits.exe -Algorithm SHA256).Hash)"
+          if ($apres - $avant -gt 307200) { throw "l'exécutable grossit de plus de 300 Ko" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: captures-windows
+          path: captures/
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ChaosDigits-exe
+          path: dist/ChaosDigits.exe
+          retention-days: 14
+          if-no-files-found: error
