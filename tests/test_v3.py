@@ -158,10 +158,12 @@ def test_python_38():
 def test_diagnostic():
     r = lancer(SCRIPT, "--diagnostic")
     assert r.returncode == 0 and "Traceback" not in r.stdout + r.stderr, r.stderr
+    assert "Summary:" in r.stdout and "ASCII seed" in r.stdout and "Examples:" in r.stdout
+    r = lancer(SCRIPT, "--diagnostic", "--lang", "fr")
     assert "Bilan :" in r.stdout and "Graine ASCII" in r.stdout and "Exemples :" in r.stdout
     code = ("import sys, runpy; sys.modules['customtkinter'] = None; sys.modules['tkinter'] = None; "
             "sys.argv = ['main.py', '--diagnostic']; runpy.run_path(r'%s', run_name='__main__')" % MAIN)
-    r = lancer(code=code)
+    r = lancer(code=code, env={"CHAOSDIGITS_LANG": "fr"})
     assert r.returncode == 0 and "Bilan :" in r.stdout and "Traceback" not in r.stderr, r.stderr
 
 
@@ -169,7 +171,7 @@ def test_main_sans_tkinter_ni_ecran():
     for bloque in ("tkinter", "customtkinter"):
         code = ("import sys, runpy; sys.modules[%r] = None; sys.argv = ['main.py']; "
                 "runpy.run_path(r'%s', run_name='__main__')" % (bloque, MAIN))
-        r = lancer(code=code, env={"DISPLAY": ":99"})
+        r = lancer(code=code, env={"DISPLAY": ":99", "CHAOSDIGITS_LANG": "fr"})
         assert r.returncode == 1 and "Traceback" not in r.stderr, r.stderr
         lignes = r.stderr.strip().splitlines()
         assert len(lignes) == 3 and "n'est pas installé" in lignes[0], lignes
@@ -177,9 +179,10 @@ def test_main_sans_tkinter_ni_ecran():
         assert "--web" in lignes[2] and "chaosdigits.py" in lignes[2]
     if sys.platform.startswith("linux"):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        env["CHAOSDIGITS_LANG"] = "en"
         r = subprocess.run([sys.executable, MAIN], capture_output=True, text=True, encoding="utf-8", env=env,
                            timeout=60)
-        assert r.returncode == 1 and "aucun écran" in r.stderr and "Traceback" not in r.stderr, r.stderr
+        assert r.returncode == 1 and "no screen detected" in r.stderr and "Traceback" not in r.stderr, r.stderr
 
 
 def test_effets():
@@ -212,8 +215,8 @@ def _demarrer_web(*args):
     p = subprocess.Popen([sys.executable, SCRIPT, "--web", "--no-browser", "--port", "0", *args],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env)
     ligne = p.stdout.readline()
-    assert ligne.startswith("ChaosDigits Web : http://"), (ligne, p.stderr.read() if p.poll() is not None else "")
-    return p, ligne.split(" : ", 1)[1].strip()
+    assert ligne.startswith("ChaosDigits Web: http://"), (ligne, p.stderr.read() if p.poll() is not None else "")
+    return p, ligne.split(": ", 1)[1].strip()
 
 
 def _requete(url, donnees=None, entetes=None, methode=None):
@@ -240,10 +243,11 @@ def test_web():
         assert len(liste) == 1000 and len(set(liste)) == 1000 and all(c.startswith("EKL-") for c in liste)
         statut, corps, _ = _requete(url + "api/codes", {"motif": "XXXXXX", "n": 5, "alphabet": "chiffres"}, json_)
         assert statut == 200 and all(c.isdigit() for c in json.loads(corps)["codes"])
-        for demande, attendu in (({"motif": "EKL", "n": 1}, "ajoute au moins un X"),
-                                 ({"motif": "X", "n": 1, "alphabet": "grec"}, "Alphabet inconnu"),
-                                 ({"motif": "EKL-XXXX", "n": 1001}, "Au maximum 1000"),
-                                 ({"motif": "XX", "n": 500, "alphabet": "chiffres"}, "ajoute des X")):
+        for demande, attendu in (({"motif": "EKL", "n": 1}, "add at least one X"),
+                                 ({"motif": "X", "n": 1, "alphabet": "grec"}, "Unknown alphabet"),
+                                 ({"motif": "EKL-XXXX", "n": 1001}, "At most 1000"),
+                                 ({"motif": "XX", "n": 500, "alphabet": "chiffres"}, "add more X"),
+                                 ({"motif": "XX", "n": 500, "alphabet": "chiffres", "lang": "fr"}, "ajoute des X")):
             statut, corps, _ = _requete(url + "api/codes", demande, json_)
             assert statut == 400 and attendu in json.loads(corps)["erreur"], (demande, corps)
         assert _requete(url + "api/codes", b"motif=X", {"Content-Type": "application/x-www-form-urlencoded"})[0] == 415
@@ -275,7 +279,7 @@ def test_web_host_avertit():
         erreur = p.stderr.read()
         p.stdout.close()
         p.stderr.close()
-    assert erreur.startswith("Attention : avec --host 0.0.0.0"), erreur
+    assert erreur.startswith("Warning: with --host 0.0.0.0"), erreur
 
 
 def test_web_port_occupe():
@@ -283,7 +287,7 @@ def test_web_port_occupe():
     try:
         port = url.rstrip("/").rsplit(":", 1)[1]
         r = lancer(SCRIPT, "--web", "--no-browser", "--port", port)
-        assert r.returncode == 1 and r.stderr.startswith("Erreur : Impossible d'écouter"), r.stderr
+        assert r.returncode == 1 and r.stderr.startswith("Error: Cannot listen"), r.stderr
         assert "Traceback" not in r.stderr
     finally:
         p.terminate()

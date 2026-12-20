@@ -24,7 +24,7 @@ try:
 except ImportError:
     winreg = None
 
-__all__ = ["code", "codes"]
+__all__ = ["code", "codes", "verify", "qr_png", "exemple", "motif_simple"]
 
 THEME = {
     "fond": "#070B14",
@@ -49,12 +49,15 @@ THEME = {
 EFFETS = ("complets", "legers", "aucun")
 MAX_CODES_INTERFACE = 1000
 PRESETS = [
-    ("Chiffres", "X" * 16, "chiffres"),
-    ("Code promo", "PROMO-XXXX", "alnum"),
-    ("Clé de licence", "XXXXX-XXXXX-XXXXX-XXXXX", "alnum"),
-    ("Code PIN", "XXXXXX", "chiffres"),
-    ("Lettres + chiffres", "X" * 12, "alnum"),
+    ("digits", "", "", 16, "chiffres", "simple"),
+    ("promo", "PROMO", "-", 5, "alnum", "simple"),
+    ("licence", "", "-", 20, "alnum", "simple"),
+    ("pin", "", "", 6, "chiffres", "simple"),
+    ("alnum", "", "", 12, "alnum", "simple"),
+    ("memorable", "", "-", 2, "chiffres", "memorable"),
+    ("ticket", "TICKET", "-", 10, "alnum", "ticket"),
 ]
+PRESET_DEFAUT = 1
 POISSONS = {
     "bleu": (["#0B1E3F", "#102A5C", "#16397D", "#1E4FA8", "#16397D"],
              ["#3B82F6", "#60A5FA", "#93C5FD", "#DBEAFE", "#F8FAFC"]),
@@ -1323,71 +1326,71 @@ def lire_materiel_linux(ctx):
         f"{len(frequences)} fréquences de cœurs")
 
 
-CAT_CPU = "Processeur & Système"
-CAT_MEM = "Processus & Mémoire"
-CAT_HOR = "Horloges"
-CAT_AFF = "Fenêtres & Affichage"
-CAT_PER = "Clavier, Souris & Périphériques"
-CAT_FIC = "Fichiers & Environnement"
-CAT_RES = "Réseau & Matériel"
+CAT_CPU = "cpu"
+CAT_MEM = "mem"
+CAT_HOR = "hor"
+CAT_AFF = "aff"
+CAT_PER = "per"
+CAT_FIC = "fic"
+CAT_RES = "res"
 CATEGORIES = [CAT_CPU, CAT_MEM, CAT_HOR, CAT_AFF, CAT_PER, CAT_FIC, CAT_RES]
 
 SOURCES = [
-    ("cpu_temp", CAT_CPU, "Température du CPU", lire_cpu_temp),
-    ("interruptions", CAT_CPU, "Interruptions matérielles", lire_interruptions),
-    ("uptime", CAT_CPU, "Uptime Windows", lire_uptime),
-    ("evenements", CAT_CPU, "Observateur d'événements", lire_evenements),
-    ("jitter", CAT_CPU, "CPU Jitter", lire_jitter),
-    ("systeme", CAT_CPU, "Disque/RAM/Batterie", lire_systeme),
-    ("processus_threads", CAT_MEM, "Processus et threads actifs", lire_processus_threads),
-    ("fautes_page", CAT_MEM, "Fautes de page (RAM)", lire_fautes_page),
-    ("session_adresses", CAT_MEM, "ID de session + adresses Python", lire_session_adresses),
-    ("collisions_threads", CAT_MEM, "Collisions de threads Python", lire_collisions_threads),
-    ("pile_gc", CAT_MEM, "Pile d'appels + ramasse-miettes", lire_pile_gc),
-    ("hpet", CAT_HOR, "Compteur haute fréquence (HPET)", lire_hpet),
-    ("drift", CAT_HOR, "Dérive des horloges (Clock Drift)", lire_drift),
-    ("fenetres", CAT_AFF, "Position/taille des fenêtres", lire_fenetres),
-    ("couleurs_fond", CAT_AFF, "Couleurs système + fond d'écran", lire_couleurs_fond),
-    ("pixel_curseur", CAT_AFF, "Pixels sous le curseur (ombre/transparence)", lire_pixel_curseur),
-    ("pixels", CAT_AFF, "Pixels écran", lire_pixels),
-    ("luminosite", CAT_AFF, "Luminosité", lire_luminosite),
-    ("souris", CAT_PER, "Souris (historique 5 s)", lire_souris),
-    ("clavier", CAT_PER, "Clavier (Verr Maj/Num, inactivité)", lire_clavier),
-    ("precision_molette", CAT_PER, "Précision curseur + molette", lire_precision_molette),
-    ("usb", CAT_PER, "Périphériques USB", lire_usb),
-    ("bt_batterie", CAT_PER, "Batterie Bluetooth (souris/casque)", lire_bt_batterie),
-    ("micro", CAT_PER, "Bruit électrique du micro", lire_micro),
-    ("audio", CAT_PER, "Audio Windows", lire_audio),
-    ("presse_papier", CAT_FIC, "Presse-papier (métadonnées seules)", lire_presse_papier),
-    ("temp_fichiers", CAT_FIC, "Fichiers du dossier Temp", lire_temp_fichiers),
-    ("env_bruit", CAT_FIC, "Variables d'environnement", lire_env_bruit),
-    ("disque_latence", CAT_FIC, "Latence d'écriture du disque", lire_disque_latence),
-    ("reseau", CAT_RES, "Réseau/Wi-Fi", lire_reseau),
-    ("nic_meteo", CAT_RES, "Micro-météo carte réseau", lire_nic_meteo),
-    ("ip_arp", CAT_RES, "IP locale + table ARP", lire_ip_arp),
-    ("materiel", CAT_RES, "Marques et modèles du matériel", lire_materiel),
+    ("cpu_temp", CAT_CPU, "src_cpu_temp", lire_cpu_temp),
+    ("interruptions", CAT_CPU, "src_interruptions", lire_interruptions),
+    ("uptime", CAT_CPU, "src_uptime", lire_uptime),
+    ("evenements", CAT_CPU, "src_evenements", lire_evenements),
+    ("jitter", CAT_CPU, "src_jitter", lire_jitter),
+    ("systeme", CAT_CPU, "src_systeme", lire_systeme),
+    ("processus_threads", CAT_MEM, "src_processus_threads", lire_processus_threads),
+    ("fautes_page", CAT_MEM, "src_fautes_page", lire_fautes_page),
+    ("session_adresses", CAT_MEM, "src_session_adresses", lire_session_adresses),
+    ("collisions_threads", CAT_MEM, "src_collisions_threads", lire_collisions_threads),
+    ("pile_gc", CAT_MEM, "src_pile_gc", lire_pile_gc),
+    ("hpet", CAT_HOR, "src_hpet", lire_hpet),
+    ("drift", CAT_HOR, "src_drift", lire_drift),
+    ("fenetres", CAT_AFF, "src_fenetres", lire_fenetres),
+    ("couleurs_fond", CAT_AFF, "src_couleurs_fond", lire_couleurs_fond),
+    ("pixel_curseur", CAT_AFF, "src_pixel_curseur", lire_pixel_curseur),
+    ("pixels", CAT_AFF, "src_pixels", lire_pixels),
+    ("luminosite", CAT_AFF, "src_luminosite", lire_luminosite),
+    ("souris", CAT_PER, "src_souris", lire_souris),
+    ("clavier", CAT_PER, "src_clavier", lire_clavier),
+    ("precision_molette", CAT_PER, "src_precision_molette", lire_precision_molette),
+    ("usb", CAT_PER, "src_usb", lire_usb),
+    ("bt_batterie", CAT_PER, "src_bt_batterie", lire_bt_batterie),
+    ("micro", CAT_PER, "src_micro", lire_micro),
+    ("audio", CAT_PER, "src_audio", lire_audio),
+    ("presse_papier", CAT_FIC, "src_presse_papier", lire_presse_papier),
+    ("temp_fichiers", CAT_FIC, "src_temp_fichiers", lire_temp_fichiers),
+    ("env_bruit", CAT_FIC, "src_env_bruit", lire_env_bruit),
+    ("disque_latence", CAT_FIC, "src_disque_latence", lire_disque_latence),
+    ("reseau", CAT_RES, "src_reseau", lire_reseau),
+    ("nic_meteo", CAT_RES, "src_nic_meteo", lire_nic_meteo),
+    ("ip_arp", CAT_RES, "src_ip_arp", lire_ip_arp),
+    ("materiel", CAT_RES, "src_materiel", lire_materiel),
 ]
 _PAR_CLE = {s[0]: s for s in SOURCES}
 SOURCES_COMMUNES = [_PAR_CLE[c] for c in ("jitter", "collisions_threads", "pile_gc", "drift",
                                          "temp_fichiers", "env_bruit", "disque_latence")]
 SOURCES_LINUX = [
-    ("proc_stat", CAT_CPU, "Interruptions et contextes (/proc/stat)", lire_proc_stat),
-    ("proc_interrupts", CAT_CPU, "Interruptions par ligne (/proc/interrupts)", lire_proc_interrupts),
-    ("loadavg", CAT_CPU, "Charge moyenne (/proc/loadavg)", lire_loadavg),
-    ("uptime_linux", CAT_CPU, "Temps allumé (/proc/uptime)", lire_uptime_linux),
-    ("schedstat", CAT_CPU, "Ordonnanceur (/proc/schedstat)", lire_schedstat),
-    ("pression", CAT_CPU, "Pression CPU/RAM/disque (/proc/pressure)", lire_pression),
-    ("thermique", CAT_CPU, "Température (/sys/class/thermal)", lire_thermique),
-    ("entropie_noyau", CAT_CPU, "Entropie du noyau (entropy_avail)", lire_entropie_noyau),
-    ("meminfo", CAT_MEM, "Mémoire (/proc/meminfo)", lire_meminfo),
-    ("vmstat", CAT_MEM, "Fautes de page (/proc/vmstat)", lire_vmstat),
+    ("proc_stat", CAT_CPU, "src_proc_stat", lire_proc_stat),
+    ("proc_interrupts", CAT_CPU, "src_proc_interrupts", lire_proc_interrupts),
+    ("loadavg", CAT_CPU, "src_loadavg", lire_loadavg),
+    ("uptime_linux", CAT_CPU, "src_uptime_linux", lire_uptime_linux),
+    ("schedstat", CAT_CPU, "src_schedstat", lire_schedstat),
+    ("pression", CAT_CPU, "src_pression", lire_pression),
+    ("thermique", CAT_CPU, "src_thermique", lire_thermique),
+    ("entropie_noyau", CAT_CPU, "src_entropie_noyau", lire_entropie_noyau),
+    ("meminfo", CAT_MEM, "src_meminfo", lire_meminfo),
+    ("vmstat", CAT_MEM, "src_vmstat", lire_vmstat),
     _PAR_CLE["souris"],
-    ("usb_linux", CAT_PER, "Périphériques USB (/sys/bus/usb)", lire_usb_linux),
-    ("alimentation", CAT_PER, "Batterie et secteur (/sys/class/power_supply)", lire_alimentation),
-    ("diskstats", CAT_FIC, "Activité des disques (/proc/diskstats)", lire_diskstats),
-    ("net_dev", CAT_RES, "Octets, pertes et erreurs réseau (/proc/net/dev)", lire_net_dev),
-    ("arp_linux", CAT_RES, "IP locale + table ARP (/proc/net/arp)", lire_arp_linux),
-    ("materiel_linux", CAT_RES, "Matériel (/sys/class/dmi/id, /proc/cpuinfo)", lire_materiel_linux),
+    ("usb_linux", CAT_PER, "src_usb_linux", lire_usb_linux),
+    ("alimentation", CAT_PER, "src_alimentation", lire_alimentation),
+    ("diskstats", CAT_FIC, "src_diskstats", lire_diskstats),
+    ("net_dev", CAT_RES, "src_net_dev", lire_net_dev),
+    ("arp_linux", CAT_RES, "src_arp_linux", lire_arp_linux),
+    ("materiel_linux", CAT_RES, "src_materiel_linux", lire_materiel_linux),
 ]
 SOURCES_PS = {"cpu_temp", "interruptions", "fautes_page", "luminosite", "usb", "bt_batterie", "materiel"}
 PROFILS = {
@@ -1451,6 +1454,13 @@ ALPHABETS = {
     "lettres": "ABCDEFGHJKLMNPQRSTUVWXYZ",
     "alnum": "23456789ABCDEFGHJKLMNPQRSTUVWXYZ",
 }
+ALIAS_ALPHABETS = {"digits": "chiffres", "letters": "lettres"}
+REMPLISSAGE = {"chiffres": "4821937560", "lettres": "KPMQRHTWNFCJVBZDLGSAYEXU",
+               "alnum": "7K3P9QM4C2HXR6TWNF8JV5BZDLGSAYEU"}
+SEPARATEURS = ("-", "", " ", "_", ".")
+LONGUEURS = tuple(range(2, 25))
+EXEMPLE_MOTS = {"en": ("blue", "tiger", "river"), "fr": ("bleu", "tigre", "riviere")}
+EXEMPLE_NOMBRE = "4821"
 TOURS_CHAUFFE = 1500
 
 
@@ -1473,6 +1483,288 @@ def recolter(cles=None, ctx=None, rappel=None):
     return construire_graine(horloges + horloges_de_base(), resultats), resultats
 
 
+def langue(lang=None):
+    if lang is None:
+        return "en"
+    if not isinstance(lang, str) or lang.lower() not in LANGUES:
+        raise ValueError(texte("err_lang", "en", langues=", ".join(LANGUES)))
+    return lang.lower()
+
+
+def texte(cle, lang=None, **valeurs):
+    table = TEXTES.get(lang) or TEXTES["en"]
+    modele = table.get(cle)
+    if modele is None:
+        modele = TEXTES["en"][cle]
+    return modele.format(**valeurs) if valeurs else modele
+
+
+def langue_systeme():
+    force = os.environ.get("CHAOSDIGITS_LANG", "").strip().lower()
+    if force in LANGUES:
+        return force
+    if sys.platform == "win32":
+        try:
+            ident = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+            return CODES_WINDOWS.get(ident, "en")
+        except (AttributeError, OSError):
+            return "en"
+    for variable in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        for morceau in os.environ.get(variable, "").split(":"):
+            code_langue = morceau[:2].lower()
+            if code_langue in TEXTES:
+                return code_langue
+    if sys.platform == "darwin":
+        try:
+            sortie = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True,
+                                    timeout=2).stdout
+            if sortie[:2].lower() in TEXTES:
+                return sortie[:2].lower()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "en"
+
+
+def _alphabet_valide(alphabet, lang):
+    if isinstance(alphabet, str):
+        alphabet = ALIAS_ALPHABETS.get(alphabet, alphabet)
+        if alphabet in ALPHABETS:
+            return alphabet
+    raise ValueError(texte("err_alphabet", lang))
+
+
+def _nombre_valide(n, lang):
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise TypeError(texte("err_n_type", lang))
+    if n < 1:
+        raise ValueError(texte("err_n_min", lang))
+
+
+def _analyser(motif):
+    modele, forme, nb_x, numero, i = [], [], 0, False, 0
+    while i < len(motif):
+        c = motif[i]
+        if c == "\\" and motif[i + 1:i + 2] in ("X", "#", "\\"):
+            c = motif[i + 1]
+            modele.append(c)
+            forme.append(c)
+            i += 2
+            continue
+        if c == "X":
+            modele.append("{%d}" % nb_x)
+            forme.append("\x01")
+            nb_x += 1
+        elif c == "#":
+            j = i
+            while j < len(motif) and motif[j] == "#":
+                j += 1
+            modele.append("{N:0%dd}" % (j - i))
+            forme.append("\x02" * (j - i))
+            numero = True
+            i = j
+            continue
+        else:
+            modele.append("{{" if c == "{" else "}}" if c == "}" else c)
+            forme.append(c)
+        i += 1
+    return "".join(modele), nb_x, numero, "".join(forme)
+
+
+def motif_simple(prefixe="", separateur="-", longueur=5):
+    """Construit un motif à partir des 3 champs simples : motif_simple("PROMO", "-", 5) -> "PROMO-XXXXX"."""
+    if longueur <= 6 or not separateur:
+        taille = max(1, longueur)
+    else:
+        taille = next((t for t in (5, 4, 3) if longueur % t == 0), 5)
+    groupes = [taille] * (longueur // taille) + ([longueur % taille] if longueur % taille else [])
+    corps = separateur.join("X" * g for g in groupes)
+    prefixe = prefixe.replace("\\", "\\\\").replace("X", "\\X").replace("#", "\\#")
+    return prefixe + separateur + corps if prefixe else corps
+
+
+def _separateur_controle(motif):
+    for c in reversed(motif):
+        if not c.isalnum() and c not in "#\\":
+            return c
+    return "-"
+
+
+def _remplissage(alphabet, nb_x):
+    modele = REMPLISSAGE[alphabet]
+    return (modele * (nb_x // len(modele) + 1))[:nb_x]
+
+
+_DAMM10 = ("0317598642", "7092154863", "4206871359", "1750983426", "6123045978",
+           "3674209581", "5869720134", "8945362017", "9438617205", "2581436790")
+_TABLES = {}
+
+
+def _fois_deux(x, bits, poly):
+    x <<= 1
+    return x ^ poly if x >> bits else x
+
+
+def _table_controle(alphabet):
+    table = _TABLES.get(alphabet)
+    if table is None:
+        if alphabet == "chiffres":
+            table = [[int(c) for c in ligne] for ligne in _DAMM10]
+        elif alphabet == "alnum":
+            table = [[_fois_deux(x ^ y, 5, 0b100101) for y in range(32)] for x in range(32)]
+        else:
+            table = [[_fois_deux((x // 3) ^ (y // 3), 3, 0b1011) * 3 + (2 * (x % 3 - y % 3)) % 3
+                      for y in range(24)] for x in range(24)]
+        _TABLES[alphabet] = table
+    return table
+
+
+def _reste_controle(texte_code, alphabet):
+    table, index, r = _table_controle(alphabet), _INDEX[alphabet], 0
+    for c in texte_code:
+        i = index.get(c)
+        if i is not None:
+            r = table[r][i]
+    return r
+
+
+_INDEX = {nom: {c: i for i, c in enumerate(s)} for nom, s in ALPHABETS.items()}
+
+
+def caractere_controle(texte_code, alphabet="alnum"):
+    alphabet = _alphabet_valide(alphabet, None)
+    return ALPHABETS[alphabet][_reste_controle(texte_code, alphabet)]
+
+
+def verify(code_a_verifier, alphabet="alnum"):
+    """Vérifie le caractère de contrôle d'un code : verify("EKL-7K3P-Q") -> True ou False.
+
+    alphabet : celui utilisé pour créer le code ("alnum" par défaut, "chiffres" pour les codes mémorisables).
+    """
+    alphabet = _alphabet_valide(alphabet, None)
+    if not isinstance(code_a_verifier, str):
+        return False
+    code_a_verifier = code_a_verifier.strip()
+    utiles = sum(1 for c in code_a_verifier if c in _INDEX[alphabet])
+    return utiles >= 2 and _reste_controle(code_a_verifier, alphabet) == 0
+
+
+_MOTS_GENANTS = (
+    "QU5VUyxBUlNDSCxBUlNFLEFTUyxBU1NIT0xFLEJBU1RBUkQsQklUQ0gsQklURSxCT0xMT0NLUyxCT09CUyxCT1VHTk9VTCxCUkFOTEUsQlJB"
+    "TkxFVVIsQ0FCUk9OLENBWlpPLENIQVRURSxDSElOR0FEQSxDSElOR0FSLENPQ0ssQ09HTElPTkUsQ09KT05FUyxDT04sQ09OTkFSRCxDT05O"
+    "QVNTRSxDT05ORSxDT05PLENSQVAsQ1VMLENVTE8sQ1VNLENVTlQsRElDSyxESUxETyxFTkNVTEUsRU5DVUxFUixGQUcsRkFHR09ULEZJQ0ss"
+    "RklDS0VOLEZJR0EsRk9UWkUsRk9VVFJFLEZST0NJTyxGVUNLLEZVQ0tFUixGVUNLSU5HLEdJTElQT0xMQVMsSElUTEVSLEhVUkUsSklaWixK"
+    "T0RFUixKT0RJRE8sS0tLLE1BUklDT04sTUVSREEsTUVSREUsTUlFUkRBLE1JTkNISUEsTU9FU0UsTU9USEVSRlVDS0VSLE5BWkksTkVHUkUs"
+    "TklHR0EsTklHR0VSLE5JUVVFLE5JUVVFUixOVVRURSxQRURFLFBFRE8sUEVOREVKTyxQRU5JUyxQSU1NRUwsUElOQ0hFLFBJU1MsUE9MTEEs"
+    "UE9STixQVVNTWSxQVVRBLFBVVEFJTixQVVRFLFBVVE8sUFVUVEFOQSxSQVBFLFJBUElTVCxSRVRBUkQsU0FMQVVELFNBTE9QRSxTQ0hFSVNT"
+    "LFNDSEVJU1NFLFNDSExBTVBFLFNDSFdVQ0hURUwsU0VYLFNFWFksU0hJVCxTTFVULFNQRVJNLFNUUk9OWk8sU1VDSyxUQVBFVFRFLFRFVFRF"
+    "LFRFVUIsVElUUyxUUk9JQSxUV0FULFZBRkZBTkNVTE8sVkVSR0EsV0FOSyxXQU5LRVIsV0hPUkUsV0lDSFNFUixaT0IsWk9SUkE="
+)
+_LEET = str.maketrans("01345", "OIEAS")
+_NON_ALNUM = re.compile(r"[^A-Z0-9]+")
+_FILTRE = []
+
+
+def mots_genants():
+    return base64.b64decode(_MOTS_GENANTS).decode("ascii").split(",")
+
+
+def _regex_trie(mots):
+    arbre = {}
+    for mot in mots:
+        noeud = arbre
+        for c in mot:
+            noeud = noeud.setdefault(c, {})
+        noeud[""] = {}
+
+    def motif(noeud):
+        branches = [re.escape(c) + motif(suite) for c, suite in sorted(noeud.items()) if c]
+        if "" in noeud:
+            return "(?:" + "|".join(branches) + ")?" if branches else ""
+        return branches[0] if len(branches) == 1 else "(?:" + "|".join(branches) + ")"
+    return motif(arbre)
+
+
+def _filtre():
+    if not _FILTRE:
+        _FILTRE.append(re.compile("(?=(" + _regex_trie(mots_genants()) + "))"))
+    return _FILTRE[0]
+
+
+def _masque(forme):
+    return [c in "\x01\x02" for c in forme.upper() if c in "\x01\x02" or ("A" <= c <= "Z" or "0" <= c <= "9")]
+
+
+def contient_mot_genant(texte_code, masque=None):
+    brut = _NON_ALNUM.sub("", texte_code.upper())
+    if brut.isdigit():
+        return False
+    if masque is not None and len(masque) != len(brut):
+        masque = None
+    for m in _filtre().finditer(brut.translate(_LEET)):
+        if masque is None or any(masque[m.start():m.start() + len(m.group(1))]):
+            return True
+    return False
+
+
+def dossier_donnees():
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "ChaosDigits")
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/Library/Application Support/ChaosDigits")
+    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(base, "chaosdigits")
+
+
+def registre_par_defaut():
+    return os.path.join(dossier_donnees(), "registre.db")
+
+
+class Registre:
+
+    def __init__(self, chemin=None):
+        import sqlite3
+        self.chemin = os.fspath(chemin) if chemin not in (None, True) else registre_par_defaut()
+        dossier = os.path.dirname(os.path.abspath(self.chemin))
+        os.makedirs(dossier, exist_ok=True)
+        self.base = sqlite3.connect(self.chemin, timeout=10)
+        self.base.execute("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, motif TEXT, date TEXT)")
+        self.base.execute("CREATE INDEX IF NOT EXISTS codes_motif ON codes (motif)")
+
+    def compter(self, motif=None):
+        if motif is None:
+            return self.base.execute("SELECT COUNT(*) FROM codes").fetchone()[0]
+        return self.base.execute("SELECT COUNT(*) FROM codes WHERE motif = ?", (motif,)).fetchone()[0]
+
+    def deja_donnes(self, liste):
+        trouves = set()
+        for i in range(0, len(liste), 500):
+            lot = liste[i:i + 500]
+            requete = "SELECT code FROM codes WHERE code IN (%s)" % ",".join("?" * len(lot))
+            trouves.update(r[0] for r in self.base.execute(requete, lot))
+        return trouves
+
+    def ajouter(self, liste, motif):
+        date = time.strftime("%Y-%m-%d %H:%M:%S")
+        with self.base:
+            self.base.executemany("INSERT OR IGNORE INTO codes VALUES (?, ?, ?)", [(c, motif, date) for c in liste])
+
+    def vider(self):
+        with self.base:
+            self.base.execute("DELETE FROM codes")
+
+    def fermer(self):
+        self.base.close()
+
+
+def vider_registre(chemin=None):
+    registre = Registre(chemin)
+    try:
+        registre.vider()
+    finally:
+        registre.fermer()
+
+
 class Generateur:
 
     def __init__(self):
@@ -1490,43 +1782,156 @@ class Generateur:
             for _ in range(TOURS_CHAUFFE):
                 self._moulin.tour()
 
-    def codes(self, motif, n, alphabet="alnum"):
-        symboles, nb_x = _verifier(motif, n, alphabet)
+    def pret(self):
+        return self._moulin is not None
+
+    def codes(self, motif, n, alphabet="alnum", safe=True, check=False, registre=None, start=1,
+              memorable=False, mots=2, sep="-", lang=None):
+        lang = langue(lang) if lang is not None else "en"
+        _nombre_valide(n, lang)
+        if isinstance(start, bool) or not isinstance(start, int) or start < 0:
+            raise ValueError(texte("err_start", lang))
+        if memorable:
+            if mots not in (2, 3):
+                raise ValueError(texte("err_words", lang))
+            if motif is not None and not isinstance(motif, str) or not isinstance(sep, str):
+                raise TypeError(texte("err_motif_type", lang))
+            alphabet = "chiffres"
+            cle = "memorable:" + (motif or "") + sep + str(mots) + (":C" if check else "")
+        else:
+            alphabet = _alphabet_valide(alphabet, lang)
+            if not isinstance(motif, str):
+                raise TypeError(texte("err_motif_type", lang))
+            modele, nb_x, numero, forme = _analyser(motif)
+            if nb_x == 0:
+                raise ValueError(texte("err_no_x", lang))
+            total = len(ALPHABETS[alphabet]) ** nb_x
+            if not numero and n > total - 1:
+                raise ValueError(texte("err_short", lang))
+            cle = alphabet + ":" + motif + (":C" if check else "")
+        base = None
+        if registre not in (None, False):
+            try:
+                base = Registre(registre)
+            except Exception as e:
+                chemin = registre_par_defaut() if registre is True else registre
+                raise ValueError(texte("err_registry", lang, chemin=chemin, erreur=e)) from None
         if self._moulin is None:
             self.ensemencer(recolter(profil_rapide())[0])
-        modele = motif.replace("{", "{{").replace("}", "}}").replace("X", "{}")
-        with self._verrou:
-            m = self._moulin
-            m.absorber(os.urandom(16).hex().encode("ascii") + vers_ascii(time.perf_counter_ns()))
-            if 2 * n > len(symboles) ** nb_x:
-                return [modele.format(*c) for c in _tirage_dense(m, symboles, nb_x, n)]
-            vus, sortie = set(), []
-            while len(sortie) < n:
-                flux = m.symboles(symboles, (n - len(sortie)) * nb_x)
-                for i in range(0, len(flux), nb_x):
-                    c = modele.format(*flux[i:i + nb_x])
-                    if c not in vus:
-                        vus.add(c)
-                        sortie.append(c)
+        try:
+            with self._verrou:
+                m = self._moulin
+                m.absorber(os.urandom(16).hex().encode("ascii") + vers_ascii(time.perf_counter_ns()))
+                if memorable:
+                    sortie = self._memorables(m, motif, n, mots, sep, check, base, lang)
+                elif numero:
+                    sortie = self._numerotes(m, modele, nb_x, forme, motif, n, alphabet, safe, check, base, start,
+                                             lang)
+                else:
+                    utilises = base.compter(cle) if base else 0
+                    if n > total - 1 - utilises:
+                        raise ValueError(texte("err_full", lang))
+                    sortie = self._uniques(m, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total,
+                                           utilises, lang)
+            if base:
+                base.ajouter(sortie, cle)
             return sortie
+        finally:
+            if base:
+                base.fermer()
 
+    @staticmethod
+    def _uniques(m, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total, utilises, lang):
+        symboles = ALPHABETS[alphabet]
+        interdit = _remplissage(alphabet, nb_x)
+        sep_c = _separateur_controle(motif) if check else ""
+        masque = _masque(forme + sep_c + "\x01" if check else forme) if safe else None
 
-def _verifier(motif, n, alphabet):
-    if not isinstance(motif, str):
-        raise TypeError('Le motif doit être un texte, par exemple "EKL-XXXX".')
-    if alphabet not in ALPHABETS:
-        raise ValueError('Alphabet inconnu : choisis "chiffres", "lettres" ou "alnum".')
-    nb_x = motif.count("X")
-    if nb_x == 0:
-        raise ValueError("Motif sans X : ajoute au moins un X.")
-    if isinstance(n, bool) or not isinstance(n, int):
-        raise TypeError("Le nombre de codes doit être un entier, par exemple 50.")
-    if n < 1:
-        raise ValueError("Le nombre de codes doit être au moins 1.")
-    symboles = ALPHABETS[alphabet]
-    if n > len(symboles) ** nb_x:
-        raise ValueError("Motif trop court pour autant de codes : ajoute des X.")
-    return symboles, nb_x
+        def aleatoire():
+            while True:
+                flux = m.symboles(symboles, max(16, n) * nb_x)
+                for i in range(0, len(flux), nb_x):
+                    yield flux[i:i + nb_x]
+
+        dense = 2 * (n + utilises + 1) > total
+        source = _tirage_dense(m, symboles, nb_x, total) if dense else aleatoire()
+        sortie, vus, attente, essais = [], set(), [], 0
+        while len(sortie) < n:
+            try:
+                chars = next(source)
+            except StopIteration:
+                raise ValueError(texte("err_full" if utilises or safe else "err_short", lang)) from None
+            essais += 1
+            if not dense and essais > 50 * n + 20000:
+                dense, essais = True, 0
+                source = _tirage_dense(m, symboles, nb_x, total)
+                continue
+            if "".join(chars) == interdit:
+                continue
+            c = modele.format(*chars)
+            if check:
+                c += sep_c + symboles[_reste_controle(c, alphabet)]
+            if c in vus:
+                continue
+            vus.add(c)
+            if safe and contient_mot_genant(c, masque):
+                continue
+            if base is None:
+                sortie.append(c)
+                continue
+            attente.append(c)
+            if len(attente) >= n - len(sortie) or dense:
+                deja = base.deja_donnes(attente)
+                sortie.extend(x for x in attente if x not in deja)
+                attente = []
+        return sortie[:n]
+
+    @staticmethod
+    def _numerotes(m, modele, nb_x, forme, motif, n, alphabet, safe, check, base, start, lang):
+        symboles = ALPHABETS[alphabet]
+        interdit = list(_remplissage(alphabet, nb_x))
+        sep_c = _separateur_controle(motif) if check else ""
+        masque = _masque(forme + sep_c + "\x01" if check else forme) if safe else None
+        sortie = []
+        for i in range(n):
+            for _ in range(2000):
+                chars = m.symboles(symboles, nb_x)
+                if chars == interdit:
+                    continue
+                c = modele.format(*chars, N=start + i)
+                if check:
+                    c += sep_c + symboles[_reste_controle(c, alphabet)]
+                if safe and contient_mot_genant(c, masque):
+                    continue
+                if base is not None and base.deja_donnes([c]):
+                    continue
+                sortie.append(c)
+                break
+            else:
+                raise ValueError(texte("err_full", lang))
+        return sortie
+
+    @staticmethod
+    def _memorables(m, prefixe, n, mots, sep, check, base, lang):
+        liste = MOTS.get(lang, MOTS["en"]).split()
+        exemple_interdit = exemple(prefixe, memorable=True, words=mots, sep=sep, check=check, lang=lang)
+        debut = prefixe + sep if prefixe else ""
+        sep_c = sep or "-"
+        sortie, vus = [], set()
+        while len(sortie) < n:
+            attente = []
+            for _ in range(n - len(sortie)):
+                morceaux = [liste[m.entier_sous(len(liste))] for _ in range(mots)]
+                c = debut + sep.join(morceaux + ["%04d" % m.entier_sous(10000)])
+                if check:
+                    c += sep_c + ALPHABETS["chiffres"][_reste_controle(c, "chiffres")]
+                if c in vus or c == exemple_interdit:
+                    continue
+                vus.add(c)
+                attente.append(c)
+            deja = base.deja_donnes(attente) if base is not None else ()
+            sortie.extend(c for c in attente if c not in deja)
+        return sortie
 
 
 def _tirage_dense(moulin, symboles, nb_x, n):
@@ -1544,24 +1949,296 @@ def _tirage_dense(moulin, symboles, nb_x, n):
 _GENERATEUR = Generateur()
 
 
-def code(motif, alphabet="alnum"):
+def code(motif, alphabet="alnum", **options):
     """Renvoie un code : chaque X du motif devient un caractère aléatoire.
 
-    code("EKL-XXXX") -> "EKL-7K3P". alphabet : "chiffres", "lettres" ou "alnum" (défaut).
+    code("EKL-XXXX") -> "EKL-7K3P". Mêmes options que codes().
     """
-    return _GENERATEUR.codes(motif, 1, alphabet)[0]
+    return codes(motif, 1, alphabet, **options)[0]
 
 
-def codes(motif, n, alphabet="alnum"):
+def codes(motif=None, n=1, alphabet="alnum", *, safe=True, check=False, registry=None, start=1, memorable=False,
+          words=2, sep="-", lang=None):
     """Renvoie une liste de n codes tous différents construits sur le motif.
 
-    codes("EKL-XXXX", 50) -> 50 codes uniques. alphabet : "chiffres", "lettres" ou "alnum" (défaut).
+    codes("EKL-XXXX", 50) -> 50 codes uniques. alphabet : "chiffres" (ou "digits"), "lettres" (ou "letters")
+    ou "alnum" (défaut). # devient un numéro (start=1 par défaut). safe=True écarte les mots gênants,
+    check=True ajoute un caractère de contrôle (voir verify), registry="codes.db" ne redonne jamais un code
+    déjà donné, memorable=True donne des codes comme blue-tiger-4821 (words=2 ou 3, motif = préfixe).
+    lang choisit la langue des messages d'erreur et des mots ("en" par défaut).
     """
-    return _GENERATEUR.codes(motif, n, alphabet)
+    return _GENERATEUR.codes(motif, n, alphabet, safe, check, registry, start, memorable, words, sep, lang)
+
+
+def exemple(motif=None, alphabet="alnum", *, check=False, start=1, memorable=False, words=2, sep="-", lang=None):
+    """Renvoie le code d'exemple, toujours le même pour un même motif : codes() ne le produit jamais."""
+    lang = langue(lang) if lang is not None else "en"
+    if memorable:
+        mots = EXEMPLE_MOTS.get(lang, EXEMPLE_MOTS["en"])[:words]
+        c = (motif + sep if motif else "") + sep.join(list(mots) + [EXEMPLE_NOMBRE])
+        return c + (sep or "-") + caractere_controle(c, "chiffres") if check else c
+    alphabet = _alphabet_valide(alphabet, lang)
+    if not isinstance(motif, str):
+        raise TypeError(texte("err_motif_type", lang))
+    modele, nb_x, _numero, _forme = _analyser(motif)
+    if nb_x == 0:
+        raise ValueError(texte("err_no_x", lang))
+    c = modele.format(*_remplissage(alphabet, nb_x), N=start)
+    return c + _separateur_controle(motif) + caractere_controle(c, alphabet) if check else c
 
 
 def ensemencer(graine):
     _GENERATEUR.ensemencer(graine)
+
+
+def csv_texte(liste, lang=None, delimiteur=None):
+    lang = lang if lang in TEXTES else "en"
+    delimiteur = delimiteur or (";" if lang in ("fr", "de", "it", "es") else ",")
+    tampon = io.StringIO()
+    ecrivain = csv.writer(tampon, delimiter=delimiteur, lineterminator="\r\n")
+    ecrivain.writerow([texte("csv_numero", lang), texte("csv_code", lang), texte("csv_date", lang)])
+    date = time.strftime("%Y-%m-%d %H:%M:%S")
+    ecrivain.writerows((i, c, date) for i, c in enumerate(liste, 1))
+    return tampon.getvalue()
+
+
+def ecrire_csv(liste, chemin, lang=None):
+    with open(chemin, "w", encoding="utf-8-sig", newline="") as fichier:
+        fichier.write(csv_texte(liste, lang))
+
+
+_QR_M = {1: (10, ((1, 16),)), 2: (16, ((1, 28),)), 3: (26, ((1, 44),)), 4: (18, ((2, 32),)),
+         5: (24, ((2, 43),)), 6: (16, ((4, 27),)), 7: (18, ((4, 31),)), 8: (22, ((2, 38), (2, 39))),
+         9: (22, ((3, 36), (2, 37))), 10: (26, ((4, 43), (1, 44)))}
+_QR_ALIGNEMENT = {1: (), 2: (6, 18), 3: (6, 22), 4: (6, 26), 5: (6, 30), 6: (6, 34), 7: (6, 22, 38),
+                  8: (6, 24, 42), 9: (6, 26, 46), 10: (6, 28, 50)}
+_GF_EXP, _GF_LOG = [0] * 512, [0] * 256
+
+
+def _gf_init():
+    x = 1
+    for i in range(255):
+        _GF_EXP[i] = x
+        _GF_LOG[x] = i
+        x <<= 1
+        if x & 0x100:
+            x ^= 0x11D
+    for i in range(255, 512):
+        _GF_EXP[i] = _GF_EXP[i - 255]
+
+
+_gf_init()
+
+
+def _rs_reste(donnees, degre):
+    generateur = [1]
+    for i in range(degre):
+        suivant = [0] * (len(generateur) + 1)
+        for j, g in enumerate(generateur):
+            suivant[j] ^= g
+            if g:
+                suivant[j + 1] ^= _GF_EXP[_GF_LOG[g] + i]
+        generateur = suivant
+    reste = [0] * degre
+    for octet in donnees:
+        facteur = octet ^ reste[0]
+        reste = reste[1:] + [0]
+        if facteur:
+            lf = _GF_LOG[facteur]
+            for j in range(degre):
+                if generateur[j + 1]:
+                    reste[j] ^= _GF_EXP[lf + _GF_LOG[generateur[j + 1]]]
+    return reste
+
+
+def _qr_mots(octets):
+    for version in range(1, 11):
+        ec, blocs = _QR_M[version]
+        capacite = sum(nb * d for nb, d in blocs)
+        bits_compte = 8 if version < 10 else 16
+        if 4 + bits_compte + 8 * len(octets) <= capacite * 8:
+            break
+    else:
+        raise ValueError(texte("err_qr_long", None))
+    bits = "0100" + format(len(octets), "0%db" % bits_compte) + "".join(format(o, "08b") for o in octets)
+    bits += "0" * min(4, capacite * 8 - len(bits))
+    bits += "0" * (-len(bits) % 8)
+    donnees = [int(bits[i:i + 8], 2) for i in range(0, len(bits), 8)]
+    donnees += [0xEC, 0x11] * ((capacite - len(donnees)) // 2 + 1)
+    donnees = donnees[:capacite]
+    morceaux, corrections, i = [], [], 0
+    for nb, taille in blocs:
+        for _ in range(nb):
+            morceaux.append(donnees[i:i + taille])
+            corrections.append(_rs_reste(donnees[i:i + taille], ec))
+            i += taille
+    sortie = []
+    for k in range(max(len(b) for b in morceaux)):
+        sortie.extend(b[k] for b in morceaux if k < len(b))
+    for k in range(ec):
+        sortie.extend(b[k] for b in corrections)
+    return version, sortie
+
+
+def _qr_penalite(m):
+    n, total = len(m), 0
+    lignes = ["".join("1" if v else "0" for v in ligne) for ligne in m]
+    colonnes = ["".join(ligne[x] for ligne in lignes) for x in range(n)]
+    for chaine in lignes + colonnes:
+        for serie in re.findall(r"0{5,}|1{5,}", chaine):
+            total += len(serie) - 2
+        total += 40 * (chaine.count("10111010000") + chaine.count("00001011101"))
+    for y in range(n - 1):
+        a, b = lignes[y], lignes[y + 1]
+        for x in range(n - 1):
+            if a[x] == a[x + 1] == b[x] == b[x + 1]:
+                total += 3
+    sombres = sum(ligne.count("1") for ligne in lignes)
+    total += 10 * (abs(sombres * 20 - n * n * 10) // (n * n))
+    return total
+
+
+def qr_matrice(texte_code):
+    """Renvoie le QR code (niveau M, versions 1 à 10) sous forme de lignes de booléens, True = noir."""
+    version, mots = _qr_mots(texte_code.encode("utf-8"))
+    n = 17 + 4 * version
+    m = [[False] * n for _ in range(n)]
+    fonction = [[False] * n for _ in range(n)]
+
+    def poser(x, y, sombre):
+        m[y][x] = sombre
+        fonction[y][x] = True
+
+    for i in range(n):
+        poser(6, i, i % 2 == 0)
+        poser(i, 6, i % 2 == 0)
+    for cx, cy in ((3, 3), (n - 4, 3), (3, n - 4)):
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                if 0 <= cx + dx < n and 0 <= cy + dy < n:
+                    poser(cx + dx, cy + dy, max(abs(dx), abs(dy)) not in (2, 4))
+    positions = _QR_ALIGNEMENT[version]
+    for ax in positions:
+        for ay in positions:
+            if (ax, ay) in ((6, 6), (6, positions[-1]), (positions[-1], 6)):
+                continue
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    poser(ax + dx, ay + dy, max(abs(dx), abs(dy)) != 1)
+
+    def format_bits(masque):
+        reste = masque
+        for _ in range(10):
+            reste = (reste << 1) ^ ((reste >> 9) * 0x537)
+        bits = (masque << 10 | reste) ^ 0x5412
+        for i in range(6):
+            poser(8, i, bits >> i & 1)
+        poser(8, 7, bits >> 6 & 1)
+        poser(8, 8, bits >> 7 & 1)
+        poser(7, 8, bits >> 8 & 1)
+        for i in range(9, 15):
+            poser(14 - i, 8, bits >> i & 1)
+        for i in range(8):
+            poser(n - 1 - i, 8, bits >> i & 1)
+        for i in range(8, 15):
+            poser(8, n - 15 + i, bits >> i & 1)
+        poser(8, n - 8, True)
+
+    format_bits(0)
+    if version >= 7:
+        reste = version
+        for _ in range(12):
+            reste = (reste << 1) ^ ((reste >> 11) * 0x1F25)
+        bits = version << 12 | reste
+        for i in range(18):
+            a, b = n - 11 + i % 3, i // 3
+            poser(a, b, bits >> i & 1)
+            poser(b, a, bits >> i & 1)
+    i, total_bits = 0, len(mots) * 8
+    droite = n - 1
+    while droite >= 1:
+        if droite == 6:
+            droite = 5
+        for vert in range(n):
+            for j in range(2):
+                x = droite - j
+                y = n - 1 - vert if (droite + 1) & 2 == 0 else vert
+                if not fonction[y][x] and i < total_bits:
+                    m[y][x] = bool(mots[i >> 3] >> (7 - (i & 7)) & 1)
+                    i += 1
+        droite -= 2
+    conditions = (lambda x, y: (x + y) % 2 == 0, lambda x, y: y % 2 == 0, lambda x, y: x % 3 == 0,
+                  lambda x, y: (x + y) % 3 == 0, lambda x, y: (x // 3 + y // 2) % 2 == 0,
+                  lambda x, y: x * y % 2 + x * y % 3 == 0, lambda x, y: (x * y % 2 + x * y % 3) % 2 == 0,
+                  lambda x, y: ((x + y) % 2 + x * y % 3) % 2 == 0)
+    meilleur = None
+    for numero, condition in enumerate(conditions):
+        format_bits(numero)
+        essai = [[m[y][x] ^ (not fonction[y][x] and condition(x, y)) for x in range(n)] for y in range(n)]
+        score = _qr_penalite(essai)
+        if meilleur is None or score < meilleur[0]:
+            meilleur = (score, numero, essai)
+    format_bits(meilleur[1])
+    essai = meilleur[2]
+    for y in range(n):
+        for x in range(n):
+            if fonction[y][x]:
+                essai[y][x] = m[y][x]
+    return essai
+
+
+def png_noir_blanc(matrice, echelle=8, marge=4):
+    import struct
+    import zlib
+    n = len(matrice)
+    cote = (n + 2 * marge) * echelle
+    lignes = bytearray()
+    vide = [False] * marge
+    for ligne in [[False] * (n + 2 * marge)] * marge + [vide + r + vide for r in matrice] + \
+            [[False] * (n + 2 * marge)] * marge:
+        bits = "".join("0" * echelle if v else "1" * echelle for v in ligne)
+        bits += "1" * (-len(bits) % 8)
+        octets = b"\x00" + int(bits, 2).to_bytes(len(bits) // 8, "big")
+        lignes += octets * echelle
+
+    def bloc(type_bloc, donnees):
+        return (struct.pack(">I", len(donnees)) + type_bloc + donnees
+                + struct.pack(">I", zlib.crc32(type_bloc + donnees) & 0xFFFFFFFF))
+    return (b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", struct.pack(">IIBBBBB", cote, cote, 1, 0, 0, 0, 0))
+            + bloc(b"IDAT", zlib.compress(bytes(lignes), 9)) + bloc(b"IEND", b""))
+
+
+def qr_png(texte_code, fichier=None, echelle=8):
+    """Crée l'image PNG du QR code d'un texte : qr_png("EKL-7K3P", "fichier.png"). Renvoie les octets PNG."""
+    donnees = png_noir_blanc(qr_matrice(texte_code), echelle)
+    if fichier is not None:
+        with open(fichier, "wb") as f:
+            f.write(donnees)
+    return donnees
+
+
+def nom_fichier_qr(texte_code, pris=None):
+    nom = re.sub(r"[^A-Za-z0-9._-]+", "_", texte_code).strip("._") or "code"
+    if pris is not None:
+        base, i = nom, 2
+        while nom.lower() in pris:
+            nom, i = f"{base}-{i}", i + 1
+        pris.add(nom.lower())
+    return nom + ".png"
+
+
+def qr_zip(liste, fichier=None):
+    import zipfile
+    tampon = io.BytesIO()
+    pris = set()
+    with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as archive:
+        for c in liste:
+            archive.writestr(nom_fichier_qr(c, pris), qr_png(c))
+    donnees = tampon.getvalue()
+    if fichier is not None:
+        with open(fichier, "wb") as f:
+            f.write(donnees)
+    return donnees
 
 
 def effets_forces(sans_effets=False):
@@ -1569,7 +2246,7 @@ def effets_forces(sans_effets=False):
     return "aucun" if sans_effets or valeur in ("off", "0", "non", "no", "none", "aucun", "false") else None
 
 
-def diagnostic():
+def diagnostic(lang=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     ctx = Contexte(ps=PowerShellCache())
@@ -1577,24 +2254,25 @@ def diagnostic():
     sources = sources_du_systeme()
     systeme = {"windows": "Windows", "linux": "Linux", "autre": sys.platform}[famille()]
     resultats, t0 = {}, time.perf_counter()
-    print(f"ChaosDigits — diagnostic des {len(sources)} sources ({systeme})\n")
+    print(texte("diag_title", lang, n=len(sources), system=systeme) + "\n")
     for cat in CATEGORIES:
         liste = [s for s in sources if s[1] == cat]
         if not liste:
             continue
-        print(f"[{cat}]")
+        print(f"[{texte('cat_' + cat, lang)}]")
         for s in liste:
             res = executer_source(s, ctx)
             resultats[s[0]] = res
-            marque = "OK    " if res[0] == "ok" else "ÉCHEC "
-            print(f"  {marque} {s[2]:<50} {res[3]:7.0f} ms  {res[2][:90]}", flush=True)
+            marque = texte("status_ok", lang) if res[0] == "ok" else texte("diag_failed", lang)
+            print(f"  {marque:<7}{texte(s[2], lang):<50} {res[3]:7.0f} ms  {res[2][:90]}", flush=True)
     ok = sum(1 for r in resultats.values() if r[0] == "ok")
     graine = construire_graine(horloges_de_base(), resultats)
     ensemencer(graine)
-    print(f"\nBilan : {ok} OK / {len(resultats) - ok} échec(s) sur {len(resultats)} sources "
-          f"en {time.perf_counter() - t0:.1f} s (os.urandom est toujours ajouté)")
-    print(f"Graine ASCII : {len(graine)} octets, tous < 128 : {all(b < 128 for b in graine)}")
-    print(f"Exemples : {', '.join(codes('EKL-XXXX', 3))} ; {code('X' * 32, 'chiffres')}")
+    oui = texte("yes" if all(b < 128 for b in graine) else "no", lang)
+    print("\n" + texte("diag_summary", lang, ok=ok, fail=len(resultats) - ok, total=len(resultats),
+                       s=f"{time.perf_counter() - t0:.1f}"))
+    print(texte("diag_seed", lang, n=len(graine), ascii=oui))
+    print(texte("diag_examples", lang), ", ".join(codes("EKL-XXXX", 3)) + " ; " + code("X" * 32, "chiffres"))
 
 
 PAGE_WEB = r"""<!DOCTYPE html>
@@ -2005,10 +2683,17 @@ if (reduit && !choix) $("#note-effets").textContent = "Animations réduites : to
 """
 
 
+def _textes_interface():
+    exclus = ("cli_", "diag_", "launcher_", "reason_", "err_")
+    return {lang: {k: v for k, v in table.items() if not k.startswith(exclus)} for lang, table in TEXTES.items()}
+
+
 def page_web(effets=None):
     css = ":root{" + "".join(f"--{k.replace('_', '-')}:{v};" for k, v in THEME.items()) + "}"
-    config = {"theme": THEME, "presets": PRESETS, "max": MAX_CODES_INTERFACE, "effets": effets,
-              "effets_valides": list(EFFETS), "poissons": POISSONS, "glyphes": GLYPHES_POISSON}
+    config = {"theme": THEME, "presets": PRESETS, "defaut": PRESET_DEFAUT, "max": MAX_CODES_INTERFACE,
+              "effets": effets, "effets_valides": list(EFFETS), "poissons": POISSONS, "glyphes": GLYPHES_POISSON,
+              "textes": _textes_interface(), "langues": list(LANGUES), "noms": NOMS_LANGUES, "rtl": list(LANGUES_RTL),
+              "separateurs": list(SEPARATEURS), "longueurs": list(LONGUEURS)}
     donnees = json.dumps(config, ensure_ascii=False).replace("</", "<\\/")
     return PAGE_WEB.replace("/*THEME*/", css).replace("/*CONFIG*/null", donnees).encode("utf-8")
 
@@ -2055,7 +2740,7 @@ class EtatWeb:
                 "ok": sum(1 for r in resultats.values() if r[0] == "ok"),
                 "total": len(resultats),
                 "octets": len(graine),
-                "sources": [[par_cle[c][2], par_cle[c][1], r[0], r[2][:120]]
+                "sources": [[c, par_cle[c][1], r[0], r[2][:120]]
                             for c, r in sorted(resultats.items(), key=lambda e: CATEGORIES.index(par_cle[e[0]][1]))],
             }
         except Exception:
@@ -2064,17 +2749,29 @@ class EtatWeb:
             self.en_cours = False
 
 
+def _options_demande(demande, lang):
+    motif = demande.get("motif")
+    memorable = bool(demande.get("memorable"))
+    if memorable and motif == "":
+        motif = None
+    return dict(motif=motif, alphabet=demande.get("alphabet", "alnum"), check=bool(demande.get("check")),
+                start=demande.get("start", 1), memorable=memorable, words=demande.get("words", 2),
+                sep=demande.get("sep", "-"), lang=lang)
+
+
 def _gestionnaire(page, etat, local):
     from http.server import BaseHTTPRequestHandler
+    from urllib.parse import parse_qs
 
     class Gestionnaire(BaseHTTPRequestHandler):
         server_version = "ChaosDigits"
         sys_version = ""
+        lang = "en"
 
         def log_message(self, *_args):
             pass
 
-        def _envoyer(self, statut, corps, type_contenu="application/json; charset=utf-8"):
+        def _envoyer(self, statut, corps, type_contenu="application/json; charset=utf-8", nom=None):
             if not isinstance(corps, bytes):
                 corps = json.dumps(corps, ensure_ascii=False).encode("utf-8")
             self.send_response(statut)
@@ -2083,6 +2780,8 @@ def _gestionnaire(page, etat, local):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            if nom:
+                self.send_header("Content-Disposition", f'attachment; filename="{nom}"')
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
                              "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; "
                              "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -2090,59 +2789,110 @@ def _gestionnaire(page, etat, local):
             if self.command != "HEAD":
                 self.wfile.write(corps)
 
+        def _erreur(self, statut, cle, **valeurs):
+            self._envoyer(statut, {"erreur": texte(cle, self.lang, **valeurs)})
+
         def _hote_accepte(self):
             hote = (self.headers.get("Host") or "").strip().lower()
             hote = hote[1:hote.find("]")] if hote.startswith("[") else hote.rsplit(":", 1)[0]
             ok = _hote_local(hote) if local else (hote == "localhost" or _est_ip(hote))
             if not ok:
-                self._envoyer(421, {"erreur": "Adresse refusée : ouvre ChaosDigits avec l'adresse affichée."})
+                self._erreur(421, "web_bad_host")
             return ok
 
         def do_GET(self):
             if not self._hote_accepte():
                 return
-            chemin = self.path.split("?", 1)[0]
+            chemin, _, requete = self.path.partition("?")
             if chemin in ("/", "/index.html"):
                 self._envoyer(200, page, "text/html; charset=utf-8")
             elif chemin == "/api/etat":
                 self._envoyer(200, etat.resume)
+            elif chemin == "/api/qr":
+                valeur = parse_qs(requete).get("code", [""])[0]
+                try:
+                    self._envoyer(200, qr_png(valeur[:300], echelle=10), "image/png")
+                except ValueError as e:
+                    self._envoyer(400, {"erreur": str(e)})
             elif chemin == "/favicon.ico":
                 self._envoyer(204, b"", "image/x-icon")
             else:
-                self._envoyer(404, {"erreur": "Page introuvable."})
+                self._erreur(404, "web_not_found")
 
         do_HEAD = do_GET
 
-        def do_POST(self):
-            if not self._hote_accepte():
-                return
-            if self.path.split("?", 1)[0] != "/api/codes":
-                return self._envoyer(404, {"erreur": "Page introuvable."})
+        def _lire_json(self, limite):
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
-                return self._envoyer(415, {"erreur": "Envoie du JSON (Content-Type: application/json)."})
+                self._erreur(415, "web_json_type")
+                return None
             try:
                 taille = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 taille = -1
-            if not 0 < taille <= 4096:
-                return self._envoyer(413, {"erreur": "Requête vide ou trop grande."})
+            if not 0 < taille <= limite:
+                self._erreur(413, "web_too_big")
+                return None
             try:
                 demande = json.loads(self.rfile.read(taille).decode("utf-8"))
                 if not isinstance(demande, dict):
                     raise ValueError
             except ValueError:
-                return self._envoyer(400, {"erreur": "JSON invalide."})
+                self._erreur(400, "web_bad_json")
+                return None
+            if demande.get("lang") in TEXTES:
+                self.lang = demande["lang"]
+            return demande
+
+        def do_POST(self):
+            if not self._hote_accepte():
+                return
+            chemin = self.path.split("?", 1)[0]
+            actions = {"/api/codes": self._codes, "/api/exemple": self._exemple, "/api/verifier": self._verifier,
+                       "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv}
+            if chemin not in actions:
+                return self._erreur(404, "web_not_found")
+            demande = self._lire_json(131072 if chemin in ("/api/zip", "/api/csv") else 4096)
+            if demande is not None:
+                try:
+                    actions[chemin](demande)
+                except (TypeError, ValueError) as e:
+                    self._envoyer(400, {"erreur": str(e)})
+
+        def _codes(self, demande):
             n = demande.get("n", 1)
             if isinstance(n, int) and not isinstance(n, bool) and n > MAX_CODES_INTERFACE:
-                return self._envoyer(400, {"erreur": f"Au maximum {MAX_CODES_INTERFACE} codes à la fois ici "
-                                                    "(la ligne de commande n'a pas de limite)."})
-            try:
-                liste = codes(demande.get("motif"), n, demande.get("alphabet", "alnum"))
-            except (TypeError, ValueError) as e:
-                return self._envoyer(400, {"erreur": str(e)})
+                return self._erreur(400, "web_max", max=MAX_CODES_INTERFACE)
+            options = _options_demande(demande, self.lang)
+            options.update(safe=demande.get("safe", True) is not False,
+                           registry=True if demande.get("unique") else None)
+            liste = codes(options.pop("motif"), n, **options)
             self._envoyer(200, {"codes": liste})
             if n > 1:
                 etat.recolter()
+
+        def _exemple(self, demande):
+            options = _options_demande(demande, self.lang)
+            self._envoyer(200, {"exemple": exemple(options.pop("motif"), **options)})
+
+        def _verifier(self, demande):
+            self._envoyer(200, {"valide": verify(demande.get("code"), demande.get("alphabet", "alnum"))})
+
+        def _vider(self, _demande):
+            vider_registre()
+            self._envoyer(200, {"ok": True})
+
+        def _liste(self, demande):
+            liste = demande.get("codes")
+            if not isinstance(liste, list) or not all(isinstance(c, str) for c in liste):
+                raise TypeError(texte("web_bad_json", self.lang))
+            return liste[:MAX_CODES_INTERFACE]
+
+        def _zip(self, demande):
+            self._envoyer(200, qr_zip(self._liste(demande)), "application/zip", "qr-codes.zip")
+
+        def _csv(self, demande):
+            donnees = ("\ufeff" + csv_texte(self._liste(demande), self.lang)).encode("utf-8")
+            self._envoyer(200, donnees, "text/csv; charset=utf-8", "codes.csv")
 
     return Gestionnaire
 
@@ -2151,7 +2901,7 @@ def _ecran_disponible():
     return sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def servir_web(hote="127.0.0.1", port=None, navigateur=True, effets=None, sortie=None):
+def servir_web(hote="127.0.0.1", port=None, navigateur=True, effets=None, sortie=None, lang=None):
     import socketserver
     from http.server import ThreadingHTTPServer
     sortie = sortie or sys.stdout
@@ -2178,14 +2928,13 @@ def servir_web(hote="127.0.0.1", port=None, navigateur=True, effets=None, sortie
         except OSError as e:
             erreur = e
     if serveur is None:
-        raise ValueError(f"Impossible d'écouter sur {hote}:{port} ({erreur.strerror or erreur}) : "
-                         "choisis un autre port avec --port.")
+        raise ValueError(texte("web_listen", lang, host=hote, port=port, error=erreur.strerror or erreur))
     etat.recolter()
     port_reel = serveur.server_address[1]
     affiche = "127.0.0.1" if hote in ("", "0.0.0.0") else "[::1]" if hote == "::" else (
         f"[{hote}]" if ":" in hote else hote)
     url = f"http://{affiche}:{port_reel}/"
-    print(f"ChaosDigits Web : {url}", file=sortie)
+    print(texte("web_url", lang, url=url), file=sortie)
     ouvert = False
     if navigateur and _ecran_disponible():
         import webbrowser
@@ -2193,59 +2942,62 @@ def servir_web(hote="127.0.0.1", port=None, navigateur=True, effets=None, sortie
             ouvert = webbrowser.open(url)
         except Exception:
             ouvert = False
-    print("Navigateur ouvert. " if ouvert else "Copie cette adresse dans ton navigateur. ", end="", file=sortie)
-    print("Ctrl+C pour arrêter.", file=sortie, flush=True)
+    print(texte("web_opened" if ouvert else "web_copy", lang), texte("web_stop", lang), file=sortie, flush=True)
     try:
         serveur.serve_forever(poll_interval=0.3)
     except KeyboardInterrupt:
-        print("\nServeur arrêté.", file=sortie)
+        print("\n" + texte("web_stopped", lang), file=sortie)
     finally:
         serveur.server_close()
     return 0
 
 
-AIDE = """Exemples :
-  chaosdigits "EKL-XXXX" -n 50
-  chaosdigits "XXXXXX" -n 10 --alphabet chiffres
-  chaosdigits "PROMO-XXXX-XXXX" -n 1000 --json -o codes.json
-  chaosdigits --web                 page locale dans le navigateur (127.0.0.1)
-  chaosdigits --diagnostic          état de chaque source de hasard
+USAGE = ('chaosdigits "PATTERN" [-n N] [--alphabet chiffres|lettres|alnum] [--check] [--start N] [--no-filter]\n'
+         '                   [--registry [FILE]] [--json | --csv] [-o FILE] [--qr FOLDER] [--lang LANG]\n'
+         '       chaosdigits --memorable [PREFIX] [-n N] [--words 2|3]\n'
+         '       chaosdigits --verify CODE [--alphabet ...]\n'
+         '       chaosdigits --web [--port PORT] [--host ADDRESS] [--no-browser] [--no-effects]\n'
+         '       chaosdigits --diagnostic')
 
-Sans installation : python chaosdigits.py au lieu de chaosdigits."""
+
+def _aide(lang):
+    return "\n".join([
+        texte("cli_examples", lang),
+        '  chaosdigits "EKL-XXXX" -n 50',
+        '  chaosdigits "XXXXXX" -n 10 --alphabet chiffres',
+        '  chaosdigits "PROMO-XXXX-XXXX" -n 1000 --json -o codes.json',
+        '  chaosdigits "LOT-####-XXXX" -n 100 --start 1 --check',
+        '  chaosdigits --memorable -n 10',
+        '  chaosdigits "TICKET-XXXXX" -n 20 --qr qr/',
+        "  chaosdigits --web                 " + texte("cli_ex_web", lang),
+        "  chaosdigits --diagnostic          " + texte("cli_ex_diagnostic", lang),
+        "",
+        texte("cli_no_install", lang)])
 
 
 class _Analyseur(argparse.ArgumentParser):
+    lang = "en"
 
     def error(self, message):
-        self.exit(1, f"Erreur : {message}\nAide : chaosdigits --help\n")
+        self.exit(1, texte("cli_error", self.lang, message=message) + "\n" + texte("cli_help_hint", self.lang) + "\n")
 
 
-def _nombre(texte):
+def _lang_argv(argv):
+    for i, a in enumerate(argv):
+        if a == "--lang" and i + 1 < len(argv):
+            return argv[i + 1].lower() if argv[i + 1].lower() in TEXTES else "en"
+        if a.startswith("--lang="):
+            valeur = a.split("=", 1)[1].lower()
+            return valeur if valeur in TEXTES else "en"
+    return "en"
+
+
+def _ecrire(texte_sortie, flux):
     try:
-        return int(texte)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"« {texte} » n'est pas un nombre entier") from None
-
-
-def _port(texte):
-    valeur = _nombre(texte)
-    if not 0 <= valeur <= 65535:
-        raise argparse.ArgumentTypeError(f"port « {texte} » invalide, choisis entre 1 et 65535")
-    return valeur
-
-
-def _alphabet(texte):
-    if texte not in ALPHABETS:
-        raise argparse.ArgumentTypeError(f"alphabet « {texte} » inconnu, choisis chiffres, lettres ou alnum")
-    return texte
-
-
-def _ecrire(texte, flux):
-    try:
-        flux.write(texte)
+        flux.write(texte_sortie)
         flux.flush()
     except UnicodeEncodeError:
-        flux.buffer.write(texte.encode("utf-8"))
+        flux.buffer.write(texte_sortie.encode("utf-8"))
         flux.flush()
     except BrokenPipeError:
         os.dup2(os.open(os.devnull, os.O_WRONLY), flux.fileno())
@@ -2259,68 +3011,651 @@ def main(argv=None):
 
 
 def _principal(argv):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    lang = _lang_argv(argv)
+
+    def entier(valeur):
+        try:
+            return int(valeur)
+        except ValueError:
+            raise argparse.ArgumentTypeError(texte("cli_not_int", lang, value=valeur)) from None
+
+    def port_valide(valeur):
+        nombre = entier(valeur)
+        if not 0 <= nombre <= 65535:
+            raise argparse.ArgumentTypeError(texte("cli_bad_port", lang, value=valeur))
+        return nombre
+
+    def alphabet_valide(valeur):
+        if ALIAS_ALPHABETS.get(valeur, valeur) not in ALPHABETS:
+            raise argparse.ArgumentTypeError(texte("cli_bad_alphabet", lang, value=valeur))
+        return ALIAS_ALPHABETS.get(valeur, valeur)
+
+    def langue_valide(valeur):
+        if valeur.lower() not in TEXTES:
+            raise argparse.ArgumentTypeError(texte("err_lang", lang, langues=", ".join(LANGUES)))
+        return valeur.lower()
+
+    t = lambda cle, **v: texte(cle, lang, **v)  # noqa: E731
     p = _Analyseur(prog="chaosdigits", add_help=False, formatter_class=argparse.RawDescriptionHelpFormatter,
-                   usage='chaosdigits "MOTIF" [-n NOMBRE] [--alphabet chiffres|lettres|alnum] '
-                         '[--json | --csv] [-o FICHIER]\n       chaosdigits --web [--port PORT] [--host ADRESSE] '
-                         '[--no-browser] [--no-effects]\n       chaosdigits --diagnostic',
-                   description="Génère des codes uniques : chaque X du motif devient un caractère aléatoire.",
-                   epilog=AIDE)
-    p.add_argument("motif", nargs="?", help='motif, par exemple "EKL-XXXX"')
-    p.add_argument("-n", "--nombre", type=_nombre, default=1, help="nombre de codes (défaut : 1)")
-    p.add_argument("--alphabet", type=_alphabet, default="alnum", help="chiffres, lettres ou alnum (défaut : alnum)")
+                   usage=USAGE, description=t("cli_description"), epilog=_aide(lang))
+    p.lang = lang
+    p.add_argument("motif", nargs="?", help=t("cli_h_pattern"))
+    p.add_argument("-n", "--nombre", type=entier, default=1, help=t("cli_h_n"))
+    p.add_argument("--alphabet", type=alphabet_valide, default="alnum", help=t("cli_h_alphabet"))
+    p.add_argument("--check", action="store_true", help=t("cli_h_check"))
+    p.add_argument("--verify", metavar="CODE", help=t("cli_h_verify"))
+    p.add_argument("--start", type=entier, default=1, help=t("cli_h_start"))
+    p.add_argument("--no-filter", action="store_true", help=t("cli_h_no_filter"))
+    p.add_argument("--registry", nargs="?", const=True, metavar="FILE", help=t("cli_h_registry"))
+    p.add_argument("--memorable", action="store_true", help=t("cli_h_memorable"))
+    p.add_argument("--words", type=entier, default=2, help=t("cli_h_words"))
     f = p.add_mutually_exclusive_group()
-    f.add_argument("--json", action="store_true", help="sortie en liste JSON")
-    f.add_argument("--csv", action="store_true", help="sortie en CSV (colonne « code »)")
-    p.add_argument("-o", "--sortie", metavar="FICHIER", help="écrit dans un fichier au lieu de l'écran")
-    p.add_argument("--web", action="store_true", help="ouvre l'interface dans le navigateur (serveur local)")
-    p.add_argument("--port", type=_port, help="port du mode --web (défaut : 8765 ou un port libre)")
-    p.add_argument("--host", default="127.0.0.1", metavar="ADRESSE",
-                   help="adresse d'écoute du mode --web (défaut : 127.0.0.1, cet ordinateur seulement)")
-    p.add_argument("--no-browser", action="store_true", help="n'ouvre pas le navigateur, affiche seulement l'adresse")
-    p.add_argument("--no-effects", action="store_true", help="sans animation (comme CHAOSDIGITS_EFFECTS=off)")
-    p.add_argument("--diagnostic", action="store_true", help="teste chaque source de hasard et affiche le bilan")
-    p.add_argument("-h", "--help", action="help", help="affiche cette aide")
+    f.add_argument("--json", action="store_true", help=t("cli_h_json"))
+    f.add_argument("--csv", action="store_true", help=t("cli_h_csv"))
+    p.add_argument("-o", "--sortie", "--output", metavar="FILE", help=t("cli_h_output"))
+    p.add_argument("--qr", metavar="FOLDER", help=t("cli_h_qr"))
+    p.add_argument("--lang", type=langue_valide, default="en", help=t("cli_h_lang", langues=", ".join(LANGUES)))
+    p.add_argument("--web", action="store_true", help=t("cli_h_web"))
+    p.add_argument("--port", type=port_valide, help=t("cli_h_port"))
+    p.add_argument("--host", default="127.0.0.1", metavar="ADDRESS", help=t("cli_h_host"))
+    p.add_argument("--no-browser", action="store_true", help=t("cli_h_no_browser"))
+    p.add_argument("--no-effects", action="store_true", help=t("cli_h_no_effects"))
+    p.add_argument("--diagnostic", action="store_true", help=t("cli_h_diagnostic"))
+    p.add_argument("-h", "--help", action="help", help=t("cli_h_help"))
     args = p.parse_args(argv)
+
+    def erreur(message):
+        print(t("cli_error", message=message), file=sys.stderr)
+        return 1
+
     if args.diagnostic:
-        diagnostic()
+        diagnostic(lang)
         return 0
+    if args.verify is not None:
+        valide = verify(args.verify, args.alphabet)
+        print(t("cli_valid" if valide else "cli_invalid"))
+        return 0 if valide else 1
     if args.web:
         if not _hote_local(args.host):
-            print(f"Attention : avec --host {args.host}, n'importe quelle machine du réseau peut ouvrir cette page "
-                  "et générer des codes, sans mot de passe. Utilise-le seulement sur un réseau de confiance.",
-                  file=sys.stderr, flush=True)
+            print(t("web_warning", host=args.host), file=sys.stderr, flush=True)
         try:
-            return servir_web(args.host, args.port, not args.no_browser, effets_forces(args.no_effects))
+            return servir_web(args.host, args.port, not args.no_browser, effets_forces(args.no_effects), lang=lang)
         except ValueError as e:
-            print(f"Erreur : {e}", file=sys.stderr)
-            return 1
-    if args.motif is None:
-        p.error('motif manquant, par exemple : chaosdigits "EKL-XXXX" -n 10')
+            return erreur(e)
+    if args.motif is None and not args.memorable:
+        p.error(t("cli_missing"))
     try:
-        liste = codes(args.motif, args.nombre, args.alphabet)
+        liste = codes(args.motif, args.nombre, args.alphabet, safe=not args.no_filter, check=args.check,
+                      registry=args.registry, start=args.start, memorable=args.memorable, words=args.words,
+                      lang=lang)
     except (TypeError, ValueError) as e:
-        print(f"Erreur : {e}", file=sys.stderr)
-        return 1
+        return erreur(e)
     if args.json:
-        texte = json.dumps(liste, ensure_ascii=False) + "\n"
+        texte_sortie = json.dumps(liste, ensure_ascii=False) + "\n"
+    elif args.csv and args.sortie:
+        texte_sortie = csv_texte(liste, lang)
     elif args.csv:
-        tampon = io.StringIO()
-        ecrivain = csv.writer(tampon, lineterminator="\n")
-        ecrivain.writerow(["code"])
-        ecrivain.writerows([c] for c in liste)
-        texte = tampon.getvalue()
+        texte_sortie = csv_texte(liste, lang, ",").replace("\r\n", "\n")
     else:
-        texte = "\n".join(liste) + "\n"
+        texte_sortie = "\n".join(liste) + "\n"
+    if args.qr:
+        try:
+            os.makedirs(args.qr, exist_ok=True)
+            pris = set()
+            for c in liste:
+                qr_png(c, os.path.join(args.qr, nom_fichier_qr(c, pris)))
+        except OSError as e:
+            return erreur(t("cli_write_error", file=args.qr, error=e.strerror))
+        except ValueError as e:
+            return erreur(e)
+        print(t("cli_qr_written", n=len(liste), folder=args.qr), file=sys.stderr)
     if args.sortie:
         try:
-            with open(args.sortie, "w", encoding="utf-8") as fichier:
-                fichier.write(texte)
+            with open(args.sortie, "w", encoding="utf-8-sig" if args.csv else "utf-8", newline="") as fichier:
+                fichier.write(texte_sortie)
         except OSError as e:
-            print(f"Erreur : impossible d'écrire {args.sortie} ({e.strerror}).", file=sys.stderr)
-            return 1
+            return erreur(t("cli_write_error", file=args.sortie, error=e.strerror))
         return 0
-    _ecrire(texte, sys.stdout)
+    _ecrire(texte_sortie, sys.stdout)
     return 0
+
+
+LANGUES = ("en", "fr", "de", "ar", "ja", "zh", "ko", "it", "es", "hi")
+NOMS_LANGUES = {"en": "English", "fr": "Français", "de": "Deutsch", "ar": "العربية", "ja": "日本語", "zh": "中文",
+                "ko": "한국어", "it": "Italiano", "es": "Español", "hi": "हिन्दी"}
+LANGUES_RTL = ("ar",)
+CODES_WINDOWS = {0x09: "en", 0x0C: "fr", 0x07: "de", 0x01: "ar", 0x11: "ja", 0x04: "zh", 0x12: "ko", 0x10: "it",
+                 0x0A: "es", 0x39: "hi"}
+MOTS = {
+    "en": (
+        "acorn actor adult agent air albatross album alley alpine amber anchor angle animal ankle antelope apple apron "
+        "arch arena arrow art atlas attic august autumn avenue award axis baby bacon badge bagel baker balcony ball "
+        "bamboo banana band banjo bank barn barrel basil basket bay beach bead beam bean bear bed bee beech beetle bell "
+        "belt beluga bench berry bike bird biscuit bison bistro blade blanket blue board boat bobcat bold bolt bone "
+        "book boot bottle box branch brave bread breeze brick bridge bright brook broom brown brush bubble bucket bud "
+        "buffalo bugle bunny butter button cabin cactus cafe cake calm camel camera camp canal canary candle candy "
+        "canoe canyon cape captain car card cargo carpet carrot cart castle cat cave cedar cello chair chalk cheese "
+        "cheetah cherry chess chest chick chili circle city clam clay cliff clock cloud clover coach coast coat cobalt "
+        "cobra cocoa coconut coffee coin comet compass condor cookie copper coral corn cotton couch cousin cove cow "
+        "crab crane crayon cream creek cricket crown cup cupcake curtain cycle daisy dancer dawn deer delta desert desk "
+        "diamond dinner dinosaur dock dolphin donkey door dove dragon dragonfly drawer dream drum duck dune eagle early "
+        "earth easel echo eel elbow elm ember emerald engine falcon farm feather fern ferry fiddle field fig finch fire "
+        "firefly fish flag flame flamingo flute foam fog forest fork fossil fox frame fresh frog frost fruit galaxy "
+        "garden garlic gate gazelle gecko gem giant ginger giraffe glacier glass globe glove goat gold goose grape "
+        "grass gravel green grove guitar gull hammer hamster harbor harp hat hawk hazel heart hedge helmet hero heron "
+        "hiking hill hippo honey hoop horse hotel house husky ice igloo iguana indigo iris iron island ivory ivy jacket "
+        "jade jaguar jam jar jazz jelly jellyfish jewel jolly juice jungle kayak kernel kettle key king kite kitten "
+        "kiwi koala ladder ladybug lagoon lake lamb lamp lantern lark laser lava lawn leaf lemon lens leopard letter "
+        "lily lime linen lion lizard llama lobster lodge lotus lucky lunar lunch magic magnet manatee mango maple "
+        "marble market meadow melon metal meteor milk mill mint mirror mist mitten modern monkey moon moose morning "
+        "mosaic moss moth motor mountain mouse muffin mug museum music narwhal nectar needle nest night noble noodle "
+        "noon north nova nut oak oasis ocean octopus olive onion opal orange orbit orca orchid oriole ostrich otter owl "
+        "oyster paddle page paint palace palm pancake panda panther paper parade parrot pasta peach peacock peanut pear "
+        "pearl pebble pecan pelican pencil penguin pepper piano pickle picnic pig pigeon pillow pilot pine pink pizza "
+        "planet plaza plum pocket polar pond pony poppy potato prairie pretzel prism puffin pumpkin puppy purple puzzle "
+        "quail quartz queen quiet quilt rabbit raccoon radar radio rain rainbow raven red reef rhino ribbon rice river "
+        "road robin rocket rose ruby ruler saddle sail salad salmon salt sand sapphire scallop scarf school scooter "
+        "seahorse seal season seed shadow shark sheep shell ship shore shrimp silk silver singer sky sled slipper smile "
+        "snail snow soap sock sofa solar soup south spark sparrow spice spider spoon spring spruce square squid star "
+        "starfish steam stone storm stove straw stream street sugar summer sun sunny sunrise sunset sushi swan sweater "
+        "swift table tango taxi tea teal tent thunder tiger toast tofu tomato topaz torch toucan tower toy tractor "
+        "train tree trumpet tulip tuna tunnel turtle tuxedo twig umbrella unicorn valley vanilla velvet violet violin "
+        "volcano waffle wagon walnut walrus wave west whale wheat wheel whistle white willow wind window winter wolf "
+        "wood wool wren yacht yarn yellow yodel yogurt zebra zero zinc zoo "),
+    "fr": (
+        "abeille abri abricot accord acier agneau aigle aiguille aile aimant album algue allee alpage amande ambre ami "
+        "amiral ananas ancre angle angora anis anneau antenne aquarium arbre arbuste arc arche archer ardoise argent "
+        "argile arome arrosoir artichaut astre atelier atlas aube auberge automne avion avocat avoine avril azalee azur "
+        "badge bague baguette baie balade balcon baleine balle ballon bambou banane banc bande banjo banquise barbe "
+        "barque basilic bassin bassine bateau baton baume bayou beignet belette berceau berger beurre biche bijou bille "
+        "biscuit bison bivouac blanc blason bleu bleuet bobine bocage bocal bois boite bol bolide bonbon bonnet bonsai "
+        "bord bosquet botte bouche bouee bougie boulanger bouleau bouquet bourgeon boussole bouteille bouton branche "
+        "brebis brindille brioche brique brise brosse bruine brume buffle buisson bulle bureau cabane cacao cachalot "
+        "cactus cadeau cadre cafe cahier caillou calice calme camelia camion campagne canal canard canne canneberge "
+        "canoe canyon cape capitaine capuche caramel caravane carillon carnet carotte cartable carte cascade casque "
+        "castor cedre cerceau cerf cerise chaise chalet champ chanson chapeau charbon chat chateau chaton chemin chene "
+        "chenille cheval chevre chien chocolat chouette ciel cigale cigogne cinema cirque citron citronnier citrouille "
+        "clairiere clarinette classe clef clementine cloche clown cobalt coccinelle cocotte coeur coffre colibri "
+        "colline colombe comete compas concert concombre confiture coquelicot coquille corail corde cormoran cornet "
+        "costume coton couleur courgette coussin crabe craie crayon creme crepe criquet cristal crocus croissant cuivre "
+        "cumin cyclone cygne dahlia datte dauphin delta dentelle desert diamant digue disque domino dragon drapeau dune "
+        "echarpe eclair ecluse ecole ecorce ecran ecureuil edelweiss elan elephant email emeraude encre enigme epice "
+        "epinard epine equipe escalier escargot etang ete etoffe etoile fable facteur faisan fanfare faucon fenetre fer "
+        "ferme feu feuille figue flamant flocon flute fontaine foret fougere fourmi fraise framboise frene frisson "
+        "fromage fruit fusee galaxie galet gant gardon gare gateau gazelle gazon geant genet girafe glace glacier gland "
+        "globe glycine goeland gomme gondole gorille gourde goutte grain graine grange granit grenier grenouille "
+        "griffon grillon grive grotte guepe guitare hamac hamecon hamster hareng harpe herbe heron hibou hirondelle "
+        "homard horizon horloge hortensia hotel houx huile hutte igloo ile iris jacinthe jade jaguar jambon jardin "
+        "jasmin jaune javelot jeton jeudi joie jongleur jonquille jouet journal jungle jupe kangourou kayak kimono kiwi "
+        "koala lac lagune laine lama lampe lance lanterne lapin laser lavande legume lemur lentille lettre levure "
+        "lezard libellule licorne lierre lilas lime lin lion livre lotus loup loutre lucarne luciole lumiere lune lupin "
+        "luth lutin lynx macaron magie magnolia mai maison mandarine mangue manteau marbre marche marelle marin "
+        "marmotte marron mascotte matin melodie melon menthe mesange meteo meteore miel mimosa minute miroir moineau "
+        "montagne mouette moufle moulin mousse mouton muguet mur musee musique myrtille nacre nage narcisse navet "
+        "navire nectar neige nid noisetier noisette noix nougat nuage oasis ocean ocre oiseau olive ombre ondee opale "
+        "orage orange orchidee oreiller orge orque ortie otarie ouragan ours outil pagaie paille pain palmier palourde "
+        "panda panier pantoufle paon papaye papier papillon parapluie parc passage pastel pastille patin pays peche "
+        "pelican pelouse pendule perle perroquet peuplier phare piano pierre pieuvre pigeon pin pinceau pingouin pirate "
+        "piscine pistache pivoine plage planete planeur plante plateau plume poire pois poisson poivre pollen pomme "
+        "pompon pont porte poterie potiron poule poussin prairie praline prune puits pull pupitre puzzle quai quartz "
+        "quiche radeau radis raisin rameau raquette ravioli rayon recif renard renne requin riviere robot rocher roi "
+        "rose roseau rossignol rouge route ruban ruche ruisseau sable sabot safran salade sandale saphir sapin "
+        "sarbacane sardine saumon sauterelle savon scooter secret seigle sel sequoia serpent serre sifflet singe sirop "
+        "soja soleil sorbet sorciere sourire souris stylo sucre sureau tableau tambour tamtam tangerine tapir tapis "
+        "tartine temps theiere thym tigre tilleul tipi tissu toboggan toile tomate tonnerre tortue toucan toupie tour "
+        "tournesol train traineau trefle tresor tricot trompette trottinette truffe tuba tulipe tunnel vague valise "
+        "vallee vanille vanneau vapeur velo velours vent verger vernis verre verveine violette violon voile voilier "
+        "volcan wagon yack yaourt zebre zeste "),
+}
+TEXTES = {
+    "en": {
+        "app_sous": "Unique codes, truly random. Everything stays on this computer.",
+        "preset_digits": "Digits",
+        "preset_promo": "Promo code",
+        "preset_licence": "License key",
+        "preset_pin": "PIN code",
+        "preset_alnum": "Letters + digits",
+        "preset_memorable": "Memorable",
+        "preset_ticket": "QR ticket",
+        "prefix": "Prefix",
+        "separator": "Separator",
+        "length": "Length",
+        "words": "Words",
+        "pattern": "Pattern",
+        "sep_none": "none",
+        "sep_space": "space",
+        "example": "Example:",
+        "characters": "Characters",
+        "type_digits": "Digits",
+        "type_letters": "Letters",
+        "type_alnum": "Letters + digits",
+        "how_many": "How many",
+        "generate": "Generate",
+        "preparing": "Preparing…",
+        "ready_start": "Ready. Pick a model, then click Generate.",
+        "click_generate": "Click Generate.",
+        "ready_one": "1 code ready. Click a code to copy it.",
+        "ready_many": "{n} codes ready. Click a code to copy it.",
+        "copy_all": "Copy all",
+        "save": "Save",
+        "save_txt": "Text file (.txt)",
+        "save_csv": "Excel file (.csv)",
+        "save_zip": "All QR codes in a .zip",
+        "options": "Options",
+        "details": "Details",
+        "copied": "Copied! {code}",
+        "copied_all": "Copied! ({n} codes)",
+        "nothing_copy": "Nothing to copy: click Generate first.",
+        "nothing_save": "Nothing to save: click Generate first.",
+        "saved": "Saved: {file}",
+        "save_failed": "Could not save: {error}.",
+        "file_text": "Text file",
+        "file_csv": "CSV file",
+        "file_zip": "ZIP archive",
+        "file_png": "PNG image",
+        "count_error": "How many codes: write a number between 1 and {max}.",
+        "internal_error": "Small internal problem ({name}): try again.",
+        "effects": "Effects",
+        "eff_full": "Full",
+        "eff_light": "Light",
+        "eff_none": "None",
+        "effects_forced": "Disabled by --no-effects or CHAOSDIGITS_EFFECTS=off.",
+        "effects_reduced": "Reduced motion: your system asks for less movement.",
+        "effects_auto_light": "Effects switched to Light to stay smooth.",
+        "uncheck_all": "Uncheck all",
+        "recommended": "Recommended",
+        "check_all": "Check all",
+        "sources": "Randomness sources",
+        "harvesting": "Harvesting…",
+        "waiting": "· waiting",
+        "disabled": "— off",
+        "reading": "reading…",
+        "status_ok": "OK",
+        "status_fail": "Failed",
+        "last_harvest": "Last harvest: {ok} OK / {fail} failed out of {total} sources · seed of {bytes} ASCII bytes (all < 128: {ascii}) + os.urandom",
+        "yes": "yes",
+        "no": "no",
+        "web_summary": "{system}: {ok} OK / {fail} failed out of {total} sources, seed of {bytes} ASCII bytes + os.urandom.",
+        "server_stopped": "Server stopped: start python chaosdigits.py --web again.",
+        "opt_filter": "Filter embarrassing words",
+        "opt_check": "Add a check character",
+        "opt_unique": "Never repeat a code already given",
+        "clear_registry": "Clear the registry",
+        "confirm_clear": "Clear the registry? Codes already given could then come back.",
+        "registry_cleared": "Registry cleared.",
+        "registry_count": "{n} codes in the registry",
+        "start_at": "Start at",
+        "verify": "Check a code",
+        "valid": "✅ valid",
+        "invalid": "❌ invalid",
+        "custom_pattern": "Custom pattern (X and #)",
+        "simple_fields": "Back to simple fields",
+        "custom_hint": "X = random character, # = number",
+        "qr": "QR",
+        "qr_title": "QR code",
+        "save_png": "Save as PNG",
+        "close": "Close",
+        "language": "Language",
+        "font_missing": "No font for {lang} on this computer: the interface stays in English.",
+        "csv_numero": "number",
+        "csv_code": "code",
+        "csv_date": "date and time",
+        "err_motif_type": "The pattern must be text, for example \"EKL-XXXX\".",
+        "err_alphabet": "Unknown alphabet: choose \"chiffres\" (digits), \"lettres\" (letters) or \"alnum\".",
+        "err_no_x": "Pattern without X: add at least one X.",
+        "err_n_type": "The number of codes must be a whole number, for example 50.",
+        "err_n_min": "The number of codes must be at least 1.",
+        "err_short": "Pattern too short for that many codes: add more X.",
+        "err_full": "Not enough free combinations left for this pattern: add more X or clear the registry.",
+        "err_start": "The start number must be a whole number, 0 or more.",
+        "err_words": "Memorable codes use 2 or 3 words.",
+        "err_lang": "Unknown language: choose among {langues}.",
+        "err_qr_long": "Too long for a QR code (213 bytes at most).",
+        "err_registry": "Cannot open the registry {chemin} ({erreur}).",
+        "web_bad_host": "Address refused: open ChaosDigits with the address shown.",
+        "web_not_found": "Page not found.",
+        "web_json_type": "Send JSON (Content-Type: application/json).",
+        "web_too_big": "Empty or too large request.",
+        "web_bad_json": "Invalid JSON.",
+        "web_max": "At most {max} codes at once here (the command line has no limit).",
+        "web_url": "ChaosDigits Web: {url}",
+        "web_opened": "Browser opened.",
+        "web_copy": "Copy this address into your browser.",
+        "web_stop": "Ctrl+C to stop.",
+        "web_stopped": "Server stopped.",
+        "web_listen": "Cannot listen on {host}:{port} ({error}): choose another port with --port.",
+        "web_warning": "Warning: with --host {host}, any machine on the network can open this page and generate codes, without a password. Only use it on a trusted network.",
+        "cli_error": "Error: {message}",
+        "cli_help_hint": "Help: chaosdigits --help",
+        "cli_description": "Generates unique codes: each X of the pattern becomes a random character, each # a number.",
+        "cli_examples": "Examples:",
+        "cli_no_install": "Without installing: python chaosdigits.py instead of chaosdigits.",
+        "cli_h_pattern": "pattern, for example \"EKL-XXXX\" (X = random character, # = number)",
+        "cli_h_n": "number of codes (default: 1)",
+        "cli_h_alphabet": "chiffres, lettres or alnum (default: alnum)",
+        "cli_h_json": "output as a JSON list",
+        "cli_h_csv": "output as CSV (number, code, date and time)",
+        "cli_h_output": "write to a file instead of the screen",
+        "cli_h_lang": "language of the messages: {langues} (default: en)",
+        "cli_h_no_filter": "do not filter embarrassing words",
+        "cli_h_check": "add a check character at the end of each code",
+        "cli_h_verify": "check the check character of a code (exit code 0 if valid, 1 if not)",
+        "cli_h_registry": "never give the same code twice (default file in your user folder)",
+        "cli_h_start": "first number for # (default: 1)",
+        "cli_h_memorable": "memorable codes like blue-tiger-4821 (the pattern becomes an optional prefix)",
+        "cli_h_words": "words in memorable codes: 2 or 3 (default: 2)",
+        "cli_h_qr": "also write one QR code (PNG) per code into this folder",
+        "cli_h_web": "open the interface in the browser (local server)",
+        "cli_h_port": "port of --web mode (default: 8765 or a free port)",
+        "cli_h_host": "listening address of --web mode (default: 127.0.0.1, this computer only)",
+        "cli_h_no_browser": "do not open the browser, only show the address",
+        "cli_h_no_effects": "no animation (like CHAOSDIGITS_EFFECTS=off)",
+        "cli_h_diagnostic": "test each randomness source and show the summary",
+        "cli_h_help": "show this help",
+        "cli_ex_web": "local page in the browser (127.0.0.1)",
+        "cli_ex_diagnostic": "state of each randomness source",
+        "cli_missing": "pattern missing, for example: chaosdigits \"EKL-XXXX\" -n 10",
+        "cli_not_int": "\"{value}\" is not a whole number",
+        "cli_bad_port": "invalid port \"{value}\", choose between 1 and 65535",
+        "cli_bad_alphabet": "unknown alphabet \"{value}\", choose chiffres, lettres or alnum",
+        "cli_write_error": "cannot write {file} ({error}).",
+        "cli_qr_written": "{n} QR codes written to {folder}",
+        "cli_valid": "valid",
+        "cli_invalid": "invalid",
+        "diag_title": "ChaosDigits — diagnostic of the {n} sources ({system})",
+        "diag_failed": "FAILED",
+        "diag_summary": "Summary: {ok} OK / {fail} failed out of {total} sources in {s} s (os.urandom is always added)",
+        "diag_seed": "ASCII seed: {n} bytes, all < 128: {ascii}",
+        "diag_examples": "Examples:",
+        "launcher_cannot": "The ChaosDigits window cannot open: {reason}.",
+        "launcher_install": "To get it: sudo apt install python3-tk  then  pip install customtkinter",
+        "launcher_without": "Without a window: python chaosdigits.py --web (in the browser) or python chaosdigits.py \"EKL-XXXX\" -n 10",
+        "reason_no_screen": "no screen detected",
+        "reason_no_tk": "tkinter is not installed",
+        "reason_no_ctk": "customtkinter is not installed",
+        "reason_refused": "the screen refuses the connection",
+        "cat_cpu": "Processor & System",
+        "cat_mem": "Processes & Memory",
+        "cat_hor": "Clocks",
+        "cat_aff": "Windows & Display",
+        "cat_per": "Keyboard, Mouse & Devices",
+        "cat_fic": "Files & Environment",
+        "cat_res": "Network & Hardware",
+        "src_cpu_temp": "CPU temperature",
+        "src_interruptions": "Hardware interrupts",
+        "src_uptime": "Windows uptime",
+        "src_evenements": "Event Viewer",
+        "src_jitter": "CPU jitter",
+        "src_systeme": "Disk/RAM/Battery",
+        "src_processus_threads": "Active processes and threads",
+        "src_fautes_page": "Page faults (RAM)",
+        "src_session_adresses": "Session ID + Python addresses",
+        "src_collisions_threads": "Python thread collisions",
+        "src_pile_gc": "Call stack + garbage collector",
+        "src_hpet": "High-frequency counter (HPET)",
+        "src_drift": "Clock drift",
+        "src_fenetres": "Window positions/sizes",
+        "src_couleurs_fond": "System colors + wallpaper",
+        "src_pixel_curseur": "Pixels under the cursor (shadow/transparency)",
+        "src_pixels": "Screen pixels",
+        "src_luminosite": "Brightness",
+        "src_souris": "Mouse (5 s history)",
+        "src_clavier": "Keyboard (Caps/Num Lock, idle time)",
+        "src_precision_molette": "Pointer precision + wheel",
+        "src_usb": "USB devices",
+        "src_bt_batterie": "Bluetooth battery (mouse/headset)",
+        "src_micro": "Microphone electrical noise",
+        "src_audio": "Windows audio",
+        "src_presse_papier": "Clipboard (metadata only)",
+        "src_temp_fichiers": "Temp folder files",
+        "src_env_bruit": "Environment variables",
+        "src_disque_latence": "Disk write latency",
+        "src_reseau": "Network/Wi-Fi",
+        "src_nic_meteo": "Network card micro-weather",
+        "src_ip_arp": "Local IP + ARP table",
+        "src_materiel": "Hardware makes and models",
+        "src_proc_stat": "Interrupts and context switches (/proc/stat)",
+        "src_proc_interrupts": "Interrupts per line (/proc/interrupts)",
+        "src_loadavg": "Load average (/proc/loadavg)",
+        "src_uptime_linux": "Time since boot (/proc/uptime)",
+        "src_schedstat": "Scheduler (/proc/schedstat)",
+        "src_pression": "CPU/RAM/disk pressure (/proc/pressure)",
+        "src_thermique": "Temperature (/sys/class/thermal)",
+        "src_entropie_noyau": "Kernel entropy (entropy_avail)",
+        "src_meminfo": "Memory (/proc/meminfo)",
+        "src_vmstat": "Page faults (/proc/vmstat)",
+        "src_usb_linux": "USB devices (/sys/bus/usb)",
+        "src_alimentation": "Battery and mains (/sys/class/power_supply)",
+        "src_diskstats": "Disk activity (/proc/diskstats)",
+        "src_net_dev": "Network bytes, drops and errors (/proc/net/dev)",
+        "src_arp_linux": "Local IP + ARP table (/proc/net/arp)",
+        "src_materiel_linux": "Hardware (/sys/class/dmi/id, /proc/cpuinfo)",
+    },
+    "fr": {
+        "app_sous": "Des codes uniques, vraiment aléatoires. Tout reste sur cet ordinateur.",
+        "preset_digits": "Chiffres",
+        "preset_promo": "Code promo",
+        "preset_licence": "Clé de licence",
+        "preset_pin": "Code PIN",
+        "preset_alnum": "Lettres + chiffres",
+        "preset_memorable": "Mémorisable",
+        "preset_ticket": "Billet QR",
+        "prefix": "Préfixe",
+        "separator": "Séparateur",
+        "length": "Longueur",
+        "words": "Mots",
+        "pattern": "Motif",
+        "sep_none": "aucun",
+        "sep_space": "espace",
+        "example": "Exemple :",
+        "characters": "Caractères",
+        "type_digits": "Chiffres",
+        "type_letters": "Lettres",
+        "type_alnum": "Lettres + chiffres",
+        "how_many": "Combien",
+        "generate": "Générer",
+        "preparing": "Préparation…",
+        "ready_start": "Prêt. Choisis un modèle puis clique sur Générer.",
+        "click_generate": "Clique sur Générer.",
+        "ready_one": "1 code prêt. Clique sur un code pour le copier.",
+        "ready_many": "{n} codes prêts. Clique sur un code pour le copier.",
+        "copy_all": "Tout copier",
+        "save": "Enregistrer",
+        "save_txt": "Fichier texte (.txt)",
+        "save_csv": "Fichier Excel (.csv)",
+        "save_zip": "Tous les QR en .zip",
+        "options": "Options",
+        "details": "Détails",
+        "copied": "Copié ! {code}",
+        "copied_all": "Copié ! ({n} codes)",
+        "nothing_copy": "Rien à copier : clique d'abord sur Générer.",
+        "nothing_save": "Rien à enregistrer : clique d'abord sur Générer.",
+        "saved": "Enregistré : {file}",
+        "save_failed": "Impossible d'enregistrer : {error}.",
+        "file_text": "Fichier texte",
+        "file_csv": "Fichier CSV",
+        "file_zip": "Archive ZIP",
+        "file_png": "Image PNG",
+        "count_error": "Combien de codes : écris un nombre entre 1 et {max}.",
+        "internal_error": "Petit souci interne ({name}) : réessaie.",
+        "effects": "Effets",
+        "eff_full": "Complets",
+        "eff_light": "Légers",
+        "eff_none": "Aucun",
+        "effects_forced": "Désactivés par --no-effects ou CHAOSDIGITS_EFFECTS=off.",
+        "effects_reduced": "Animations réduites : ton système demande moins de mouvement.",
+        "effects_auto_light": "Effets passés en Légers pour rester fluide.",
+        "uncheck_all": "Tout décocher",
+        "recommended": "Recommandé",
+        "check_all": "Tout cocher",
+        "sources": "Sources de hasard",
+        "harvesting": "Récolte en cours…",
+        "waiting": "· en attente",
+        "disabled": "— désactivée",
+        "reading": "lecture…",
+        "status_ok": "OK",
+        "status_fail": "Échec",
+        "last_harvest": "Dernière récolte : {ok} OK / {fail} échec(s) sur {total} sources · graine de {bytes} octets ASCII (tous < 128 : {ascii}) + os.urandom",
+        "yes": "oui",
+        "no": "non",
+        "web_summary": "{system} : {ok} OK / {fail} échec(s) sur {total} sources, graine de {bytes} octets ASCII + os.urandom.",
+        "server_stopped": "Serveur arrêté : relance python chaosdigits.py --web.",
+        "opt_filter": "Filtrer les mots gênants",
+        "opt_check": "Ajouter un caractère de contrôle",
+        "opt_unique": "Ne jamais répéter un code déjà donné",
+        "clear_registry": "Vider le registre",
+        "confirm_clear": "Vider le registre ? Des codes déjà donnés pourront alors revenir.",
+        "registry_cleared": "Registre vidé.",
+        "registry_count": "{n} codes dans le registre",
+        "start_at": "Commencer à",
+        "verify": "Vérifier un code",
+        "valid": "✅ valide",
+        "invalid": "❌ invalide",
+        "custom_pattern": "Motif personnalisé (X et #)",
+        "simple_fields": "Revenir aux champs simples",
+        "custom_hint": "X = caractère aléatoire, # = numéro",
+        "qr": "QR",
+        "qr_title": "QR code",
+        "save_png": "Enregistrer en PNG",
+        "close": "Fermer",
+        "language": "Langue",
+        "font_missing": "Pas de police pour {lang} sur cet ordinateur : l'interface reste en anglais.",
+        "csv_numero": "numéro",
+        "csv_code": "code",
+        "csv_date": "date et heure",
+        "err_motif_type": "Le motif doit être un texte, par exemple \"EKL-XXXX\".",
+        "err_alphabet": "Alphabet inconnu : choisis \"chiffres\", \"lettres\" ou \"alnum\".",
+        "err_no_x": "Motif sans X : ajoute au moins un X.",
+        "err_n_type": "Le nombre de codes doit être un entier, par exemple 50.",
+        "err_n_min": "Le nombre de codes doit être au moins 1.",
+        "err_short": "Motif trop court pour autant de codes : ajoute des X.",
+        "err_full": "Plus assez de combinaisons libres pour ce motif : ajoute des X ou vide le registre.",
+        "err_start": "Le numéro de départ doit être un entier, 0 ou plus.",
+        "err_words": "Les codes mémorisables ont 2 ou 3 mots.",
+        "err_lang": "Langue inconnue : choisis parmi {langues}.",
+        "err_qr_long": "Trop long pour un QR code (213 octets au maximum).",
+        "err_registry": "Impossible d'ouvrir le registre {chemin} ({erreur}).",
+        "web_bad_host": "Adresse refusée : ouvre ChaosDigits avec l'adresse affichée.",
+        "web_not_found": "Page introuvable.",
+        "web_json_type": "Envoie du JSON (Content-Type: application/json).",
+        "web_too_big": "Requête vide ou trop grande.",
+        "web_bad_json": "JSON invalide.",
+        "web_max": "Au maximum {max} codes à la fois ici (la ligne de commande n'a pas de limite).",
+        "web_url": "ChaosDigits Web : {url}",
+        "web_opened": "Navigateur ouvert.",
+        "web_copy": "Copie cette adresse dans ton navigateur.",
+        "web_stop": "Ctrl+C pour arrêter.",
+        "web_stopped": "Serveur arrêté.",
+        "web_listen": "Impossible d'écouter sur {host}:{port} ({error}) : choisis un autre port avec --port.",
+        "web_warning": "Attention : avec --host {host}, n'importe quelle machine du réseau peut ouvrir cette page et générer des codes, sans mot de passe. Utilise-le seulement sur un réseau de confiance.",
+        "cli_error": "Erreur : {message}",
+        "cli_help_hint": "Aide : chaosdigits --help",
+        "cli_description": "Génère des codes uniques : chaque X du motif devient un caractère aléatoire, chaque # un numéro.",
+        "cli_examples": "Exemples :",
+        "cli_no_install": "Sans installation : python chaosdigits.py au lieu de chaosdigits.",
+        "cli_h_pattern": "motif, par exemple \"EKL-XXXX\" (X = caractère aléatoire, # = numéro)",
+        "cli_h_n": "nombre de codes (défaut : 1)",
+        "cli_h_alphabet": "chiffres, lettres ou alnum (défaut : alnum)",
+        "cli_h_json": "sortie en liste JSON",
+        "cli_h_csv": "sortie en CSV (numéro, code, date et heure)",
+        "cli_h_output": "écrit dans un fichier au lieu de l'écran",
+        "cli_h_lang": "langue des messages : {langues} (défaut : en)",
+        "cli_h_no_filter": "ne filtre pas les mots gênants",
+        "cli_h_check": "ajoute un caractère de contrôle à la fin de chaque code",
+        "cli_h_verify": "vérifie le caractère de contrôle d'un code (code de sortie 0 si valide, 1 sinon)",
+        "cli_h_registry": "ne donne jamais deux fois le même code (fichier par défaut dans ton dossier utilisateur)",
+        "cli_h_start": "premier numéro pour # (défaut : 1)",
+        "cli_h_memorable": "codes mémorisables comme bleu-tigre-4821 (le motif devient un préfixe facultatif)",
+        "cli_h_words": "mots des codes mémorisables : 2 ou 3 (défaut : 2)",
+        "cli_h_qr": "écrit aussi un QR code (PNG) par code dans ce dossier",
+        "cli_h_web": "ouvre l'interface dans le navigateur (serveur local)",
+        "cli_h_port": "port du mode --web (défaut : 8765 ou un port libre)",
+        "cli_h_host": "adresse d'écoute du mode --web (défaut : 127.0.0.1, cet ordinateur seulement)",
+        "cli_h_no_browser": "n'ouvre pas le navigateur, affiche seulement l'adresse",
+        "cli_h_no_effects": "sans animation (comme CHAOSDIGITS_EFFECTS=off)",
+        "cli_h_diagnostic": "teste chaque source de hasard et affiche le bilan",
+        "cli_h_help": "affiche cette aide",
+        "cli_ex_web": "page locale dans le navigateur (127.0.0.1)",
+        "cli_ex_diagnostic": "état de chaque source de hasard",
+        "cli_missing": "motif manquant, par exemple : chaosdigits \"EKL-XXXX\" -n 10",
+        "cli_not_int": "« {value} » n'est pas un nombre entier",
+        "cli_bad_port": "port « {value} » invalide, choisis entre 1 et 65535",
+        "cli_bad_alphabet": "alphabet « {value} » inconnu, choisis chiffres, lettres ou alnum",
+        "cli_write_error": "impossible d'écrire {file} ({error}).",
+        "cli_qr_written": "{n} QR codes écrits dans {folder}",
+        "cli_valid": "valide",
+        "cli_invalid": "invalide",
+        "diag_title": "ChaosDigits — diagnostic des {n} sources ({system})",
+        "diag_failed": "ÉCHEC",
+        "diag_summary": "Bilan : {ok} OK / {fail} échec(s) sur {total} sources en {s} s (os.urandom est toujours ajouté)",
+        "diag_seed": "Graine ASCII : {n} octets, tous < 128 : {ascii}",
+        "diag_examples": "Exemples :",
+        "launcher_cannot": "La fenêtre ChaosDigits ne peut pas s'ouvrir : {reason}.",
+        "launcher_install": "Pour l'avoir : sudo apt install python3-tk  puis  pip install customtkinter",
+        "launcher_without": "Sans fenêtre : python chaosdigits.py --web (dans le navigateur) ou python chaosdigits.py \"EKL-XXXX\" -n 10",
+        "reason_no_screen": "aucun écran détecté",
+        "reason_no_tk": "tkinter n'est pas installé",
+        "reason_no_ctk": "customtkinter n'est pas installé",
+        "reason_refused": "l'écran refuse la connexion",
+        "cat_cpu": "Processeur & Système",
+        "cat_mem": "Processus & Mémoire",
+        "cat_hor": "Horloges",
+        "cat_aff": "Fenêtres & Affichage",
+        "cat_per": "Clavier, Souris & Périphériques",
+        "cat_fic": "Fichiers & Environnement",
+        "cat_res": "Réseau & Matériel",
+        "src_cpu_temp": "Température du CPU",
+        "src_interruptions": "Interruptions matérielles",
+        "src_uptime": "Uptime Windows",
+        "src_evenements": "Observateur d'événements",
+        "src_jitter": "CPU Jitter",
+        "src_systeme": "Disque/RAM/Batterie",
+        "src_processus_threads": "Processus et threads actifs",
+        "src_fautes_page": "Fautes de page (RAM)",
+        "src_session_adresses": "ID de session + adresses Python",
+        "src_collisions_threads": "Collisions de threads Python",
+        "src_pile_gc": "Pile d'appels + ramasse-miettes",
+        "src_hpet": "Compteur haute fréquence (HPET)",
+        "src_drift": "Dérive des horloges (Clock Drift)",
+        "src_fenetres": "Position/taille des fenêtres",
+        "src_couleurs_fond": "Couleurs système + fond d'écran",
+        "src_pixel_curseur": "Pixels sous le curseur (ombre/transparence)",
+        "src_pixels": "Pixels écran",
+        "src_luminosite": "Luminosité",
+        "src_souris": "Souris (historique 5 s)",
+        "src_clavier": "Clavier (Verr Maj/Num, inactivité)",
+        "src_precision_molette": "Précision curseur + molette",
+        "src_usb": "Périphériques USB",
+        "src_bt_batterie": "Batterie Bluetooth (souris/casque)",
+        "src_micro": "Bruit électrique du micro",
+        "src_audio": "Audio Windows",
+        "src_presse_papier": "Presse-papier (métadonnées seules)",
+        "src_temp_fichiers": "Fichiers du dossier Temp",
+        "src_env_bruit": "Variables d'environnement",
+        "src_disque_latence": "Latence d'écriture du disque",
+        "src_reseau": "Réseau/Wi-Fi",
+        "src_nic_meteo": "Micro-météo carte réseau",
+        "src_ip_arp": "IP locale + table ARP",
+        "src_materiel": "Marques et modèles du matériel",
+        "src_proc_stat": "Interruptions et contextes (/proc/stat)",
+        "src_proc_interrupts": "Interruptions par ligne (/proc/interrupts)",
+        "src_loadavg": "Charge moyenne (/proc/loadavg)",
+        "src_uptime_linux": "Temps allumé (/proc/uptime)",
+        "src_schedstat": "Ordonnanceur (/proc/schedstat)",
+        "src_pression": "Pression CPU/RAM/disque (/proc/pressure)",
+        "src_thermique": "Température (/sys/class/thermal)",
+        "src_entropie_noyau": "Entropie du noyau (entropy_avail)",
+        "src_meminfo": "Mémoire (/proc/meminfo)",
+        "src_vmstat": "Fautes de page (/proc/vmstat)",
+        "src_usb_linux": "Périphériques USB (/sys/bus/usb)",
+        "src_alimentation": "Batterie et secteur (/sys/class/power_supply)",
+        "src_diskstats": "Activité des disques (/proc/diskstats)",
+        "src_net_dev": "Octets, pertes et erreurs réseau (/proc/net/dev)",
+        "src_arp_linux": "IP locale + table ARP (/proc/net/arp)",
+        "src_materiel_linux": "Matériel (/sys/class/dmi/id, /proc/cpuinfo)",
+    },
+}
 
 
 if __name__ == "__main__":
