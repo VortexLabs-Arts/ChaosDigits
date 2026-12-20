@@ -1,57 +1,180 @@
 # -*- coding: utf-8 -*-
-"""
-Tests du moulin mathématique (sans interface, sans Windows) :
-    python tests/test_moulin.py
-Vérifie : 27 formules, uniformité (chi-deux), absence de corrélation,
-avalanche, conversion ASCII, et qu'aucun mot de l'état ne reste figé.
-"""
+import json
 import math
 import os
+import re
+import subprocess
 import sys
-import types
+import tempfile
+import time
 
-faux = types.ModuleType("customtkinter")
-faux.__getattr__ = lambda nom: object
-sys.modules["customtkinter"] = faux
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import main as m
+RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, RACINE)
+import chaosdigits as cd  # noqa: E402
 
-assert len(m.FORMULES) == 27 and len(m.SOURCES) == 33
+SCRIPT = os.path.join(RACINE, "chaosdigits.py")
 
-for nom, f in m.FORMULES:
-    for x in (0, 1, m.M64, 0x8000000000000000, int.from_bytes(os.urandom(8), "little")):
-        y = f(x)
-        assert isinstance(y, int) and 0 <= y <= m.M64, (nom, x)
 
-for v in (123, -5, 3.14, "héllo ° é", b"\xff\x00", (1, "à"), None):
-    assert all(b < 128 for b in m.vers_ascii(v)), v
+def seuil_chi2(ddl, z=3.719):
+    return ddl * (1 - 2 / (9 * ddl) + z * math.sqrt(2 / (9 * ddl))) ** 3
 
-mo = m.MoulinMathematique(b"test")
-for _ in range(500):
-    mo.tour()
-avant = list(mo.s)
-for _ in range(50):
-    mo.tour()
-assert all(a != b for a, b in zip(avant, mo.s)), "un mot de l'état est figé"
 
-chiffres = []
-for i in range(200):
-    graine = (b"ECHEC;" + str(i).encode()) if i % 3 == 0 else os.urandom(24).hex().encode()
-    mo = m.MoulinMathematique(graine)
-    for _ in range(1500):
+def chi2(texte, alphabet):
+    attendu = len(texte) / len(alphabet)
+    return sum((texte.count(c) - attendu) ** 2 / attendu for c in alphabet)
+
+
+def cli(*args):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True, encoding="utf-8", env=env)
+
+
+def test_formules_et_sources():
+    assert len(cd.FORMULES) == 27 and len(cd.SOURCES) == 33
+    for nom, f in cd.FORMULES:
+        for x in (0, 1, cd.M64, 0x8000000000000000, int.from_bytes(os.urandom(8), "little")):
+            y = f(x)
+            assert isinstance(y, int) and 0 <= y <= cd.M64, (nom, x)
+
+
+def test_ascii():
+    for v in (123, -5, 3.14, "héllo ° é", b"\xff\x00", (1, "à"), None):
+        assert all(b < 128 for b in cd.vers_ascii(v)), v
+    graine, resultats = cd.recolter(cd.PROFIL_RAPIDE)
+    assert len(resultats) == len(cd.PROFIL_RAPIDE)
+    assert all(b < 128 for b in graine)
+
+
+def test_echec_sans_plantage():
+    graine, resultats = cd.recolter([s[0] for s in cd.SOURCES if s[0] != "micro"])
+    assert len(resultats) == 32 and all(b < 128 for b in graine)
+    for statut, _valeurs, resume, _duree in resultats.values():
+        assert statut in ("ok", "echec") and isinstance(resume, str)
+
+
+def test_etat_jamais_fige():
+    mo = cd.MoulinMathematique(b"test")
+    for _ in range(500):
         mo.tour()
-    chiffres += [int(c) for c in mo.chiffres(1000)]
-N = len(chiffres)
-chi = sum((chiffres.count(d) - N / 10) ** 2 / (N / 10) for d in range(10))
-moy = sum(chiffres) / N
-auto = (sum((chiffres[i] - moy) * (chiffres[i + 1] - moy) for i in range(N - 1))
-        / sum((x - moy) ** 2 for x in chiffres))
-print(f"chi2 = {chi:.1f} (< 21.7 attendu, 9 ddl) ; autocorrélation = {auto:+.4f}")
-assert chi < 21.7 and abs(auto) < 4 / math.sqrt(N)
+    avant = list(mo.s)
+    for _ in range(50):
+        mo.tour()
+    assert all(a != b for a, b in zip(avant, mo.s))
 
-a, b = m.MoulinMathematique(b"graine-A"), m.MoulinMathematique(b"graine-B")
-for _ in range(100):
-    a.tour(); b.tour()
-da, db = a.chiffres(200), b.chiffres(200)
-assert sum(x == y for x, y in zip(da, db)) < 50
-print("TOUS LES TESTS SONT PASSÉS")
+
+def test_sans_biais():
+    for nom, alphabet in cd.ALPHABETS.items():
+        texte = "".join(cd.codes("X" * 20, 5000, nom))
+        assert set(texte) == set(alphabet), nom
+        valeur, limite = chi2(texte, alphabet), seuil_chi2(len(alphabet) - 1)
+        print(f"  chi2 {nom:<8} = {valeur:6.1f} (< {limite:.1f})")
+        assert valeur < limite, nom
+        premiers = "".join(c[0] for c in cd.codes("X" * 6, 20000, nom))
+        assert chi2(premiers, alphabet) < seuil_chi2(len(alphabet) - 1), nom
+    dense = "".join(cd.codes("XXXX", 6000, "chiffres"))
+    assert chi2(dense, "0123456789") < seuil_chi2(9)
+
+
+def test_autocorrelation_et_avalanche():
+    chiffres = [int(c) for c in "".join(cd.codes("X" * 100, 1000, "chiffres"))]
+    n, moy = len(chiffres), sum(chiffres) / len(chiffres)
+    auto = (sum((chiffres[i] - moy) * (chiffres[i + 1] - moy) for i in range(n - 1))
+            / sum((x - moy) ** 2 for x in chiffres))
+    assert abs(auto) < 4 / math.sqrt(n)
+    a, b = cd.MoulinMathematique(b"graine-A"), cd.MoulinMathematique(b"graine-B")
+    da, db = a.symboles("0123456789", 200), b.symboles("0123456789", 200)
+    assert sum(x == y for x, y in zip(da, db)) < 50
+
+
+def test_alphabets_sans_confusion():
+    assert cd.ALPHABETS["chiffres"] == "0123456789"
+    for nom in ("lettres", "alnum"):
+        assert not set("0O1I") & set(cd.ALPHABETS[nom])
+    assert len(cd.ALPHABETS["lettres"]) == 24 and len(cd.ALPHABETS["alnum"]) == 32
+
+
+def test_motifs():
+    for motif, alphabet, regex in (
+            ("EKL-XXXX", "alnum", r"EKL-[2-9A-HJ-NP-Z]{4}"),
+            ("PROMO-XXXX-XXXX", "alnum", r"PROMO-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}"),
+            ("XXXXX-XXXXX-XXXXX", "alnum", r"([2-9A-HJ-NP-Z]{5}-){2}[2-9A-HJ-NP-Z]{5}"),
+            ("INV-XXXXXX", "alnum", r"INV-[2-9A-HJ-NP-Z]{6}"),
+            ("XXXXXX", "chiffres", r"[0-9]{6}"),
+            ("{x}-XX", "lettres", r"\{x\}-[A-HJ-NP-Z]{2}")):
+        assert re.fullmatch(regex, cd.code(motif, alphabet)), motif
+        assert all(re.fullmatch(regex, c) for c in cd.codes(motif, 200, alphabet)), motif
+    assert len({cd.code("X" * 12) for _ in range(200)}) == 200
+
+
+def test_aucun_doublon():
+    for motif, n, alphabet in (("EKL-XXXX", 1000, "alnum"), ("XX", 100, "chiffres"), ("XXX", 1000, "chiffres"),
+                               ("XX", 60, "chiffres"), ("X", 24, "lettres"), ("XXXX", 6000, "chiffres")):
+        liste = cd.codes(motif, n, alphabet)
+        assert len(liste) == n and len(set(liste)) == n, (motif, n)
+    assert sorted(cd.codes("XX", 100, "chiffres")) == [f"{i:02d}" for i in range(100)]
+
+
+def test_erreurs_claires():
+    for args, message in ((("XX", 101, "chiffres"), "Motif trop court pour autant de codes : ajoute des X."),
+                          (("EKL-", 5), "Motif sans X : ajoute au moins un X."),
+                          (("EKL-XXXX", 0), "Le nombre de codes doit être au moins 1."),
+                          (("EKL-XXXX", 5, "emoji"), 'Alphabet inconnu : choisis "chiffres", "lettres" ou "alnum".'),
+                          (("EKL-XXXX", "5"), "Le nombre de codes doit être un entier, par exemple 50."),
+                          ((None, 5), 'Le motif doit être un texte, par exemple "EKL-XXXX".')):
+        try:
+            cd.codes(*args)
+        except (TypeError, ValueError) as e:
+            assert str(e) == message, (args, str(e))
+        else:
+            raise AssertionError(f"aucune erreur pour {args}")
+
+
+def test_vitesse():
+    cd.code("EKL-XXXX")
+    for motif in ("XXXXX-XXXXX-XXXXX-XXXXX", "PROMO-XXXX", "X" * 16):
+        t0 = time.perf_counter()
+        cd.codes(motif, 1000)
+        duree = time.perf_counter() - t0
+        print(f"  1000 × {motif} : {duree * 1000:.0f} ms")
+        assert duree < 0.5, motif
+
+
+def test_cli():
+    r = cli("EKL-XXXX", "-n", "50")
+    lignes = r.stdout.splitlines()
+    assert r.returncode == 0 and r.stderr == ""
+    assert len(lignes) == 50 and len(set(lignes)) == 50
+    assert all(re.fullmatch(r"EKL-[2-9A-HJ-NP-Z]{4}", c) for c in lignes)
+
+    r = cli("EKL-XXXX", "-n", "50", "--json")
+    donnees = json.loads(r.stdout)
+    assert r.returncode == 0 and isinstance(donnees, list) and len(set(donnees)) == 50
+
+    r = cli("XXXXXX", "-n", "5", "--alphabet", "chiffres", "--csv")
+    lignes = r.stdout.splitlines()
+    assert r.returncode == 0 and lignes[0] == "code" and all(re.fullmatch(r"\d{6}", c) for c in lignes[1:])
+    assert len(lignes) == 6
+
+    with tempfile.TemporaryDirectory() as dossier:
+        chemin = os.path.join(dossier, "codes.txt")
+        r = cli("INV-XXXXXX", "-n", "20", "-o", chemin)
+        assert r.returncode == 0 and r.stdout == ""
+        with open(chemin, encoding="utf-8") as f:
+            assert len(set(f.read().split())) == 20
+
+    for args in (["XX", "-n", "1000", "--alphabet", "chiffres"], ["EKL-"], [], ["EKL-XXXX", "-n", "abc"],
+                 ["EKL-XXXX", "--alphabet", "grec"], ["EKL-XXXX", "--json", "--csv"]):
+        r = cli(*args)
+        assert r.returncode == 1 and r.stdout == "" and r.stderr.startswith("Erreur : "), (args, r)
+    assert "ajoute des X" in cli("XX", "-n", "1000", "--alphabet", "chiffres").stderr
+
+    r = cli("--help")
+    assert r.returncode == 0 and r.stdout.count("chaosdigits \"") >= 3
+
+
+if __name__ == "__main__":
+    for nom, test in list(globals().items()):
+        if nom.startswith("test_") and callable(test):
+            test()
+            print(f"OK  {nom}")
+    print("TOUS LES TESTS SONT PASSÉS")

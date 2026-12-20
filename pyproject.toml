@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chaosdigits"
+version = "2.0.0"
+description = "Codes uniques (promo, licences, invitations) à partir d'un motif comme EKL-XXXX, sans aucune dépendance."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+chaosdigits = "chaosdigits:main"
+
+[tool.setuptools]
+py-modules = ["chaosdigits"]
