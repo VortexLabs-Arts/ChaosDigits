@@ -1632,9 +1632,11 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .nombre{display:flex;gap:12px;align-items:center}
 .nombre input[type=number]{width:90px;text-align:center}
 .nombre input[type=range]{flex:1;accent-color:var(--primaire);padding:0;border:0;background:none}
-#generer{display:block;width:100%;height:62px;border:0;border-radius:12px;margin:4px 0 14px;background:var(--primaire);color:var(--sur-primaire);font-weight:800;font-size:21px;letter-spacing:.3px;animation:pouls 2.6s ease-in-out infinite;transition:background .12s}
-#generer:hover{background:var(--primaire-survol);animation-play-state:paused}
-@keyframes pouls{0%,100%{box-shadow:0 0 0 0 rgba(34,211,238,.42)}50%{box-shadow:0 0 0 9px rgba(34,211,238,0)}}
+#generer{position:relative;display:block;width:100%;height:62px;border:0;border-radius:12px;margin:4px 0 14px;background:var(--primaire);color:var(--sur-primaire);font-weight:800;font-size:21px;letter-spacing:.3px;transition:background .12s}
+#generer::after{content:"";position:absolute;inset:-1px;border-radius:13px;border:2px solid var(--primaire);opacity:0;pointer-events:none;animation:pouls 2.6s ease-out infinite;will-change:transform,opacity}
+#generer:hover{background:var(--primaire-survol)}
+#generer:hover::after{animation-play-state:paused;opacity:0}
+@keyframes pouls{0%{transform:scale(1,1);opacity:.55}70%,100%{transform:scale(1.02,1.16);opacity:0}}
 .resultats-tete{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .resultats-tete .info{flex:1;color:var(--texte-doux);min-width:160px}
 .bouton{background:var(--champ);border:1px solid var(--bordure);border-radius:9px;padding:8px 13px;transition:border-color .12s,color .12s}
@@ -1925,24 +1927,23 @@ const Aquarium = (() => {
     for (const cle of avant.keys()) if (!etats.has(cle)) { const c = cle % cols, r = (cle - c) / cols; peindre(c, r, ...fondCase(c, r)); }
     avant = etats;
   }
-  function image(maintenant) {
+  function image() {
     if (!actif) return;
-    ident = requestAnimationFrame(image);
-    const periode = 1000 / (mode === "complets" ? 15 : 8);
-    if (maintenant - dernier < periode - 2) return;
+    const maintenant = performance.now(), periode = 1000 / (mode === "complets" ? 15 : 8);
     const dt = Math.min(.2, (maintenant - dernier) / 1000);
     dernier = maintenant;
-    const t0 = performance.now();
     rendu(dt);
-    if (performance.now() - t0 > 40) {
-      if (++lents >= 3 && mode === "complets") { lents = 0; appliquer("legers"); toast("Effets passés en Légers pour rester fluide."); }
+    const cout = performance.now() - maintenant;
+    if (cout > 40) {
+      if (++lents >= 3 && mode === "complets") { lents = 0; appliquer("legers"); toast("Effets passés en Légers pour rester fluide."); return; }
     } else lents = 0;
+    ident = setTimeout(image, Math.max(1, periode - cout));
   }
   function demarrer() {
     if (actif || mode === "aucun" || document.hidden || !document.hasFocus()) return;
-    actif = true; dernier = performance.now(); ident = requestAnimationFrame(image);
+    actif = true; dernier = performance.now(); ident = setTimeout(image, 1000 / (mode === "complets" ? 15 : 8));
   }
-  function arreter() { actif = false; cancelAnimationFrame(ident); }
+  function arreter() { actif = false; clearTimeout(ident); }
   function appliquer(m) {
     arreter(); mode = m;
     document.body.classList.toggle("sans-effets", m === "aucun");
