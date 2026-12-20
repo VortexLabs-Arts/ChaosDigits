@@ -25,7 +25,8 @@ def chi2(texte, alphabet):
 
 
 def cli(*args):
-    return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True, encoding="utf-8")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True, encoding="utf-8", env=env)
 
 
 def test_formules_et_sources():

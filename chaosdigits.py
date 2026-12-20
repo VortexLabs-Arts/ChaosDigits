@@ -1240,6 +1240,8 @@ def codes(motif, n, alphabet="alnum"):
 
 
 def diagnostic():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     ctx = Contexte(ps=PowerShellCache())
     ctx.ps.demarrer()
     resultats, t0 = {}, time.perf_counter()
