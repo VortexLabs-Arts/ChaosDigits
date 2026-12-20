@@ -53,7 +53,7 @@ def main():
 
     def etape1():
         mesures["demarrage_s"] = round(time.perf_counter() - DEPART, 3)
-        app.after(1500, etape2)
+        app.after(3000, etape2)
 
     def etape2():
         capture("fenetre")

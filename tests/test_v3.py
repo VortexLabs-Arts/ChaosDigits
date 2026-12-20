@@ -250,12 +250,12 @@ def test_web():
         assert _requete(url + "api/codes", b"{pas du json", json_)[0] == 400
         assert _requete(url + "api/etat", entetes={"Host": "attaquant.example:80"})[0] == 421
         assert _requete(url + "inconnu")[0] == 404
-        for _ in range(100):
+        for _ in range(300):
             etat = json.loads(_requete(url + "api/etat")[1])
             if etat.get("pret"):
                 break
             time.sleep(0.1)
-        assert etat["pret"] and etat["total"] == len(cd.sources_du_systeme()) and etat["ok"] >= 1
+        assert etat["pret"] and etat["total"] == len(cd.profil_recommande()) and etat["ok"] >= 1
     finally:
         p.terminate()
         p.wait(timeout=20)

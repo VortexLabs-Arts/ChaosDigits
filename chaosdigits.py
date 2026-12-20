@@ -1655,7 +1655,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 #sources td.ok{color:var(--succes);white-space:nowrap}#sources td.echec{color:var(--erreur);white-space:nowrap}
 #sources td.cat{color:var(--secondaire);font-weight:600;padding-top:9px}
 .note{color:var(--texte-doux);font-size:13px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:10px;z-index:5;transition:transform .15s ease-out;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 40px));background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:10px;z-index:5;transition:transform .15s ease-out;pointer-events:none}
 .toast.visible{transform:translate(-50%,0)}
 .toast.erreur{border-color:var(--erreur);color:var(--erreur)}
 body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animation:none!important;transition:none!important}
@@ -1870,19 +1870,20 @@ const Aquarium = (() => {
   function poser(cases, f) {
     const pts = [[f.x, f.y], ...f.trace];
     let seg = 0, d0 = 0, oeil = null;
-    for (let s = 0; s <= f.L; s += .5) {
+    for (let s = 0; s <= f.L; s += .7) {
       while (seg < pts.length - 2 && d0 + Math.hypot(pts[seg + 1][0] - pts[seg][0], pts[seg + 1][1] - pts[seg][1]) < s) {
         d0 += Math.hypot(pts[seg + 1][0] - pts[seg][0], pts[seg + 1][1] - pts[seg][1]); seg++;
       }
       const A = pts[seg], B = pts[seg + 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1e-6, q = Math.min(1, (s - d0) / l);
       const nx = (B[1] - A[1]) / l, ny = -(B[0] - A[0]) / l, u = s / f.L;
-      const ond = Math.sin(f.phi + temps * 7 - s * .8) * .45 * u * 1.6;
+      const ond = Math.sin(f.phi + temps * 7 - s * .8) * .72 * u;
       const cx = A[0] + (B[0] - A[0]) * q + nx * ond, cy = A[1] + (B[1] - A[1]) * q + ny * ond;
-      const w = largeur(u) * f.T;
-      for (let o = -w; o <= w + 1e-6; o += .5) {
+      const w = largeur(u) * f.T, m = Math.max(1, Math.floor(w / .35)), base = 3 - u * 1.2;
+      for (let i = 0; i <= m; i++) {
+        const o = -w + i * 2 * w / m;
         const c = Math.floor(cx + nx * o), r = Math.floor((cy + ny * o) / k);
         if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
-        const niveau = Math.max(0, Math.min(3, Math.round(3 - Math.abs(o) / (w + .01) * 2 - u * 1.2)));
+        const niveau = Math.max(0, Math.min(3, Math.round(base - Math.abs(o) * 2 / (w + .01))));
         const cle = r * cols + c, ancien = cases.get(cle);
         if (!ancien || ancien[0] < niveau) cases.set(cle, [niveau, f.couleur]);
       }

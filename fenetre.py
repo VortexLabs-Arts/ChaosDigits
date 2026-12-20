@@ -106,6 +106,7 @@ class Aquarium:
         self.mode = "aucun"
         self.poissons, self.bulles = [], []
         self.avant, self.items, self.libres = {}, {}, []
+        self.rects, self.masque = [], bytearray()
         self.temps, self.lents, self.images = 0.0, 0, 0
         self.actif, self.apres, self.minuteur_taille = False, None, None
         self.derniere = time.perf_counter()
@@ -131,22 +132,40 @@ class Aquarium:
         if (cols, rows) == (self.cols, self.rows):
             return
         self.cols, self.rows = cols, rows
-        self.toile.delete("grille")
-        for r in range(0, rows, 2):
-            for c in range(0, cols, 4):
-                fond = self._fond(c, r)
-                if fond:
-                    self.toile.create_text(c * self.cw + self.cw / 2, r * self.ch + self.ch / 2, text=fond[0],
-                                           fill=fond[1], font=self.police, tags="grille")
-        self.toile.tag_lower("grille")
         for cle in list(self.items):
             self._cacher(cle)
         self.avant = {}
+        self._calculer_masque()
         for f in self.poissons:
             f.x = min(max(f.x, 2), cols - 2)
             f.y = min(max(f.y, (self.haut + 2) * self.k), (rows - 2) * self.k)
         if self.mode != "aucun":
             self.rendu(0)
+
+    def definir_masque(self, rects):
+        if rects != self.rects:
+            self.rects = rects
+            self._calculer_masque()
+
+    def _calculer_masque(self):
+        cols, rows = self.cols, self.rows
+        masque = bytearray(cols * rows)
+        for x0, y0, x1, y1 in self.rects:
+            c0, c1 = max(0, -(-x0 // self.cw)), min(cols, x1 // self.cw)
+            for r in range(max(0, -(-y0 // self.ch)), min(rows, y1 // self.ch)):
+                if c1 > c0:
+                    masque[r * cols + c0:r * cols + c1] = b"\x01" * (c1 - c0)
+        self.masque = masque
+        for cle in [c for c in self.items if masque[c]]:
+            self._cacher(cle)
+        self.toile.delete("grille")
+        for r in range(0, rows, 2):
+            for c in range(0, cols, 4):
+                fond = self._fond(c, r)
+                if fond and not masque[r * cols + c]:
+                    self.toile.create_text(c * self.cw + self.cw / 2, r * self.ch + self.ch / 2, text=fond[0],
+                                           fill=fond[1], font=self.police, tags="grille")
+        self.toile.tag_lower("grille")
 
     def _cacher(self, cle):
         paire = self.items.pop(cle)
@@ -259,39 +278,45 @@ class Aquarium:
 
     def _poser(self, cases, f):
         pts = [(f.x, f.y)] + f.trace
-        cols, rows, k = self.cols, self.rows, self.k
+        cols, rows, k, haut, couleur = self.cols, self.rows, self.k, self.haut, f.couleur
         seg, d0, oeil, s = 0, 0.0, None, 0.0
+        sin, hypot = math.sin, math.hypot
         while s <= f.L:
             while seg < len(pts) - 2:
-                l = math.hypot(pts[seg + 1][0] - pts[seg][0], pts[seg + 1][1] - pts[seg][1])
+                l = hypot(pts[seg + 1][0] - pts[seg][0], pts[seg + 1][1] - pts[seg][1])
                 if d0 + l >= s:
                     break
                 d0 += l
                 seg += 1
             ax, ay = pts[seg]
             bx, by = pts[seg + 1]
-            l = math.hypot(bx - ax, by - ay) or 1e-6
-            q = min(1.0, (s - d0) / l)
+            l = hypot(bx - ax, by - ay) or 1e-6
+            q = (s - d0) / l
+            if q > 1:
+                q = 1.0
             nx, ny, u = (by - ay) / l, -(bx - ax) / l, s / f.L
-            ond = math.sin(f.phi + self.temps * 7 - s * .8) * .72 * u
+            ond = sin(f.phi + self.temps * 7 - s * .8) * .72 * u
             cx, cy = ax + (bx - ax) * q + nx * ond, ay + (by - ay) * q + ny * ond
             w = largeur_poisson(u) * f.T
-            o = -w
-            while o <= w + 1e-6:
-                c, r = int(math.floor(cx + nx * o)), int(math.floor((cy + ny * o) / k))
-                if 0 <= c < cols and self.haut <= r < rows:
-                    niveau = max(0, min(3, int(round(3 - abs(o) / (w + .01) * 2 - u * 1.2))))
+            m = max(1, int(w / .35))
+            pas, inv, base = 2 * w / m, 2 / (w + .01), 3 - u * 1.2
+            for i in range(m + 1):
+                o = -w + i * pas
+                c = int(cx + nx * o + 1000) - 1000
+                r = int((cy + ny * o) / k + 1000) - 1000
+                if 0 <= c < cols and haut <= r < rows:
+                    n = base - (o if o > 0 else -o) * inv
+                    niveau = 0 if n < .5 else 3 if n >= 2.5 else int(n + .5)
                     cle = r * cols + c
                     ancien = cases.get(cle)
                     if ancien is None or ancien[0] < niveau:
-                        cases[cle] = (niveau, f.couleur)
-                o += .5
+                        cases[cle] = (niveau, couleur)
             if oeil is None and u >= .12:
                 cote = 1 if ny < 0 else -1
-                oeil = (int(math.floor(cx + nx * w * .45 * cote)), int(math.floor((cy + ny * w * .45 * cote) / k)))
-            s += .5
-        if oeil and 0 <= oeil[0] < cols and self.haut <= oeil[1] < rows:
-            cases[oeil[1] * cols + oeil[0]] = (4, f.couleur)
+                oeil = (int(cx + nx * w * .45 * cote + 1000) - 1000, int((cy + ny * w * .45 * cote) / k + 1000) - 1000)
+            s += .7
+        if oeil and 0 <= oeil[0] < cols and haut <= oeil[1] < rows:
+            cases[oeil[1] * cols + oeil[0]] = (4, couleur)
 
     def rendu(self, dt):
         self.temps += dt
@@ -327,12 +352,12 @@ class Aquarium:
             c, r = cle % cols, cle // cols
             glyphe = "o" if niveau == 4 else glyphes[(c * 7 + r * 13) % len(glyphes)]
             etats[cle] = (glyphe, devants[niveau], fonds[niveau])
+        masque, items = self.masque, self.items
         for cle, e in etats.items():
-            if self.avant.get(cle) != e:
+            if not masque[cle] and (cle not in items or self.avant.get(cle) != e):
                 self._peindre(cle, *e)
-        for cle in self.avant:
-            if cle not in etats and cle in self.items:
-                self._cacher(cle)
+        for cle in [c for c in items if c not in etats]:
+            self._cacher(cle)
         self.avant = etats
 
 
@@ -342,7 +367,7 @@ class App(ctk.CTk):
         super().__init__(fg_color=T["fond"])
         ctk.set_appearance_mode("dark")
         self.title("ChaosDigits")
-        self.geometry("980x860")
+        self.geometry(f"{min(980, self.winfo_screenwidth() - 40)}x{min(860, self.winfo_screenheight() - 90)}")
         self.minsize(780, 640)
         self._icone = None
         try:
@@ -514,12 +539,22 @@ class App(ctk.CTk):
 
         self.details = self._carte()
         self.details.grid_columnconfigure(0, weight=1)
-        self.bind("<Configure>", self._placer_titre, add="+")
+        self.cartes = [haut, self.bouton, resultats, self.details]
+        self._minuteur_masque = None
+        self.bind("<Configure>", self._disposition_changee, add="+")
+
+    def _disposition_changee(self, _evt=None):
+        if self._minuteur_masque:
+            self.after_cancel(self._minuteur_masque)
+        self._minuteur_masque = self.after(120, self._placer_titre)
 
     def _placer_titre(self, _evt=None):
+        self._minuteur_masque = None
         x = self.bouton.winfo_x()
         if x <= 0:
             return
+        self.aquarium.definir_masque([(w.winfo_x(), w.winfo_y(), w.winfo_x() + w.winfo_width(),
+                                       w.winfo_y() + w.winfo_height()) for w in self.cartes if w.winfo_ismapped()])
         self.toile.coords("titre_a", x + 2, 20)
         bbox = self.toile.bbox("titre_a")
         self.toile.coords("titre_b", bbox[2] if bbox else x + 80, 20)
