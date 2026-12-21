@@ -10,7 +10,7 @@ DEPART = time.perf_counter()
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, RACINE)
 
-import fenetre  # noqa: E402
+from chaosdigits.ui import fenetre  # noqa: E402
 
 PS = r"""Add-Type -AssemblyName System.Drawing
 $b = New-Object System.Drawing.Bitmap {w}, {h}
@@ -114,7 +114,10 @@ def main():
         (100, app._fermer_surcouches),
         (100, lambda: app._basculer("details")),
         (1200, lambda: capture("details")),
-        (100, lambda: app._basculer("details")),
+        (100, lambda: (app.var_chaos.set(True), app._chaos_change())),
+        (3000, lambda: capture("mode-chaos")),
+        (100, lambda: (app.var_chaos.set(False), app._chaos_change())),
+        (300, lambda: app._basculer("details")),
         (300, lambda: fin()),
     ]
 

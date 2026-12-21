@@ -1,0 +1,951 @@
+# -*- coding: utf-8 -*-
+import hmac
+import json
+import os
+import secrets
+import socket
+import sys
+import threading
+
+from .core import LONGUEURS, SEPARATEURS, codes, exemple, motif_simple, verify
+from .export import csv_texte
+from .i18n import LANGUES, LANGUES_RTL, NOMS_LANGUES, TEXTES, texte
+from .qr import qr_png, qr_zip
+from .registry import vider_registre
+from .ui.theme import EFFETS, GLYPHES_POISSON, MAX_CODES_INTERFACE, POISSONS, PRESET_DEFAUT, PRESETS, THEME
+
+PAGE_WEB = r"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>ChaosDigits</title>
+<style>
+/*THEME*/
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--fond);color:var(--texte);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Noto Sans","Noto Sans Arabic","Noto Sans Devanagari","Noto Sans CJK SC",sans-serif}
+.mono,input.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;direction:ltr;unicode-bidi:isolate}
+#aquarium{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+main{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:22px 16px 48px;transition:opacity .2s ease-out}
+main.change{opacity:.35;transition:none}
+.tete{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+h1{font:700 30px/1.1 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;margin:0;letter-spacing:.5px;direction:ltr}
+h1 b{color:var(--primaire)}
+.sous{color:var(--texte-doux);margin:2px 0 0}
+.langue{position:relative;flex:none}
+#btn-langue{display:flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 9px;border-radius:20px;background:var(--carte);border:1px solid var(--bordure);font-weight:700;letter-spacing:.5px;transition:border-color .12s,transform .12s}
+#btn-langue:hover{border-color:var(--primaire);transform:translateY(-1px)}
+#btn-langue svg{width:22px;height:22px;display:block}
+#menu-langue{position:absolute;top:46px;inset-inline-start:0;z-index:6;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:6px;min-width:170px;box-shadow:0 12px 30px #0008;display:none}
+#menu-langue.ouvert{display:block;animation:apparait .12s ease-out}
+@keyframes apparait{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+#menu-langue button{display:flex;justify-content:space-between;gap:16px;width:100%;background:none;border:0;border-radius:8px;padding:7px 10px;text-align:start}
+#menu-langue button:hover,#menu-langue button.actif{background:#16213A;color:var(--primaire-survol)}
+#menu-langue small{color:var(--texte-doux);font-family:ui-monospace,Consolas,monospace}
+.carte{background:var(--carte);border:1px solid var(--bordure);border-radius:14px;padding:16px;margin-bottom:14px}
+.presets{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-bottom:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.preset{background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:12px 4px;font-weight:600;font-size:14px;line-height:1.2;transition:transform .12s,border-color .12s,background .12s}
+.preset:hover{transform:translateY(-2px);border-color:var(--primaire)}
+.preset.actif{background:#0E2633;border-color:var(--primaire);color:var(--primaire-survol)}
+.ligne{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin:8px 0}
+.ligne>span:first-child{color:var(--texte-doux)}
+input,select{background:var(--champ);border:1px solid var(--bordure);color:var(--texte);border-radius:9px;padding:9px 11px;font:inherit;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--primaire);outline-offset:2px}
+.champs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.champs label{display:flex;flex-direction:column;gap:4px;color:var(--texte-doux);font-size:13px}
+#prefixe{width:150px;font-size:16px}
+#motif{width:260px;font-size:16px}
+.exemple{flex:1;min-width:190px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--texte-doux)}
+.exemple output{font-style:italic;color:#7D8DA6;font-size:17px;padding:8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exemple output.erreur{color:var(--erreur);font-style:normal;font-size:14px;white-space:normal}
+.segments{display:inline-flex;border:1px solid var(--bordure);border-radius:9px;overflow:hidden;width:max-content}
+.segments button{background:var(--champ);border:0;padding:8px 14px;transition:background .12s}
+.segments button+button{border-inline-start:1px solid var(--bordure)}
+.segments button:hover{background:#16213A}
+.segments button.actif{background:var(--secondaire);color:#fff}
+.segments button:disabled{opacity:.45;cursor:default}
+.nombre{display:flex;gap:12px;align-items:center}
+.nombre input[type=number]{width:90px;text-align:center}
+.nombre input[type=range]{flex:1;accent-color:var(--primaire);padding:0;border:0;background:none}
+#generer{position:relative;display:block;width:100%;height:62px;border:0;border-radius:12px;margin:4px 0 14px;background:var(--primaire);color:var(--sur-primaire);font-weight:800;font-size:21px;letter-spacing:.3px;transition:background .12s}
+#generer::after{content:"";position:absolute;inset:-1px;border-radius:13px;border:2px solid var(--primaire);opacity:0;pointer-events:none;animation:pouls 2.6s ease-out infinite;will-change:transform,opacity}
+#generer:hover{background:var(--primaire-survol)}
+#generer:hover::after{animation-play-state:paused;opacity:0}
+@keyframes pouls{0%{transform:scale(1,1);opacity:.55}70%,100%{transform:scale(1.02,1.16);opacity:0}}
+.resultats-tete{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.resultats-tete .info{flex:1;color:var(--texte-doux);min-width:160px}
+.bouton{background:var(--champ);border:1px solid var(--bordure);border-radius:9px;padding:8px 13px;transition:border-color .12s,color .12s}
+.bouton:hover{border-color:var(--primaire);color:var(--primaire-survol)}
+a.bouton{display:inline-block;text-decoration:none;color:inherit;margin-top:4px}
+.deroulant{position:relative}
+.sous-menu{position:absolute;top:40px;inset-inline-end:0;z-index:6;background:var(--carte);border:1px solid var(--bordure);border-radius:10px;padding:5px;min-width:200px;box-shadow:0 12px 30px #0008;display:none}
+.sous-menu.ouvert{display:block;animation:apparait .12s ease-out}
+.sous-menu button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:7px;padding:7px 10px}
+.sous-menu button:hover{background:#16213A;color:var(--primaire-survol)}
+.zone-codes{display:flex;gap:12px}
+#codes{flex:1;list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;align-content:start}
+#codes li{display:flex;gap:4px}
+#codes button.code{flex:1;min-width:0;text-align:start;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;padding:7px 10px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:border-color .1s,color .1s}
+#codes button.qr{flex:none;width:38px;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;color:var(--texte-doux);font-size:11px;font-weight:700;transition:border-color .1s,color .1s}
+#codes button:hover{border-color:var(--primaire);color:var(--primaire-survol)}
+#codes button.copie{border-color:var(--succes);color:var(--succes)}
+#codes li.cascade{animation:entree 90ms ease-out both}
+@keyframes entree{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+#billet{display:none;flex:none;width:210px;text-align:center}
+#billet.visible{display:block}
+#billet img{width:200px;height:200px;image-rendering:pixelated;border-radius:8px;background:#fff}
+#billet p{margin:6px 0;word-break:break-all}
+.vide{color:var(--texte-doux);padding:8px 2px}
+.repli{overflow:hidden;max-height:0;transition:max-height .15s ease-out;padding:0 16px;margin-top:-6px}
+.repli.ouvert{padding:6px 16px 16px}
+.repli:not(.ouvert){border-color:transparent;background:none}
+.repli h3{font-size:14px;margin:14px 0 6px;color:var(--texte-doux);font-weight:600}
+.option{display:flex;align-items:center;gap:9px;margin:9px 0}
+.option input[type=checkbox]{width:18px;height:18px;accent-color:var(--primaire)}
+.option input[type=number]{width:90px}
+#verifier{width:230px}
+#resultat-verif{font-weight:600}
+.lien{background:none;border:0;color:var(--primaire);padding:0;text-decoration:underline;text-underline-offset:3px}
+#sources{width:100%;border-collapse:collapse;font-size:13px}
+#sources td{padding:3px 6px;border-top:1px solid var(--bordure);vertical-align:top}
+#sources td.ok{color:var(--succes);white-space:nowrap}#sources td.echec{color:var(--erreur);white-space:nowrap}
+#sources td.cat{color:var(--secondaire);font-weight:600;padding-top:9px}
+.note{color:var(--texte-doux);font-size:13px}
+#fenetre-qr{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center}
+#fenetre-qr.ouvert{display:flex;animation:apparait .12s ease-out}
+#fenetre-qr .carte{text-align:center;min-width:320px}
+#fenetre-qr img{width:300px;height:300px;image-rendering:pixelated;border-radius:8px;background:#fff;display:block;margin:6px auto 10px}
+#fenetre-qr .actions{display:flex;gap:8px;justify-content:center}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 40px));background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:10px;z-index:9;transition:transform .15s ease-out;pointer-events:none}
+.toast.visible{transform:translate(-50%,0)}
+.toast.erreur{border-color:var(--erreur);color:var(--erreur)}
+[hidden]{display:none!important}
+body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:700px){.presets{grid-template-columns:repeat(2,1fr)}.ligne{grid-template-columns:1fr}.zone-codes{flex-direction:column}}
+</style></head>
+<body>
+<canvas id="aquarium" aria-hidden="true"></canvas>
+<main id="principal">
+<div class="tete">
+<div class="langue"><button id="btn-langue" type="button" aria-haspopup="true" aria-expanded="false"><span id="globe"></span><span id="code-langue">EN</span></button>
+<div id="menu-langue" role="menu"></div></div>
+<div><h1>Chaos<b>Digits</b></h1><p class="sous" data-t="app_sous"></p></div>
+</div>
+<div class="presets" id="presets"></div>
+<section class="carte">
+<div class="champs" id="champs-simples">
+<label><span data-t="prefix"></span><input id="prefixe" class="mono" spellcheck="false" autocomplete="off" maxlength="40"></label>
+<label><span data-t="separator"></span><select id="separateur"></select></label>
+<label id="bloc-longueur"><span data-t="length"></span><select id="longueur"></select></label>
+<label id="bloc-mots" hidden><span data-t="words"></span><select id="mots"><option>2</option><option>3</option></select></label>
+<div class="exemple"><span data-t="example"></span><output id="exemple" class="mono"></output></div>
+</div>
+<div class="champs" id="champs-motif" hidden>
+<label><span data-t="pattern"></span><input id="motif" class="mono" spellcheck="false" autocomplete="off" maxlength="200"></label>
+<div class="exemple"><span data-t="example"></span><output id="exemple-motif" class="mono"></output></div>
+</div>
+<p class="note" id="aide-motif" data-t="custom_hint" hidden></p>
+<div class="ligne" id="ligne-types"><span data-t="characters"></span><div class="segments" id="types"></div></div>
+<label class="ligne"><span data-t="how_many"></span><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10"></span></label>
+</section>
+<button id="generer" data-t="generate"></button>
+<section class="carte">
+<div class="resultats-tete"><span class="info" id="info"></span>
+<button class="bouton" id="tout" data-t="copy_all"></button>
+<div class="deroulant"><button class="bouton" id="btn-enregistrer" aria-haspopup="true"></button>
+<div class="sous-menu" id="menu-enregistrer"><button data-t="save_txt" data-format="txt"></button><button data-t="save_csv" data-format="csv"></button><button data-t="save_zip" data-format="zip"></button></div></div>
+<button class="bouton" id="btn-options" aria-expanded="false"></button>
+<button class="bouton" id="btn-details" aria-expanded="false"></button></div>
+<div class="zone-codes"><ul id="codes"></ul>
+<div id="billet"><img id="billet-img" alt=""><p class="mono" id="billet-code"></p><a class="bouton" id="billet-png" data-t="save_png" download></a></div></div>
+</section>
+<section class="carte repli" id="options" aria-hidden="true">
+<label class="option"><input type="checkbox" id="opt-filtre" checked><span data-t="opt_filter"></span></label>
+<label class="option"><input type="checkbox" id="opt-controle"><span data-t="opt_check"></span></label>
+<div class="option"><input type="checkbox" id="opt-unique"><label for="opt-unique" data-t="opt_unique"></label><button class="bouton" id="vider" data-t="clear_registry"></button></div>
+<label class="option"><span data-t="start_at"></span><input type="number" id="debut" min="0" value="1"></label>
+<div class="option"><span data-t="verify"></span><input id="verifier" class="mono" spellcheck="false" autocomplete="off"><output id="resultat-verif"></output></div>
+<div class="option"><button class="lien" id="lien-motif"></button></div>
+</section>
+<section class="carte repli" id="details" aria-hidden="true">
+<h3 data-t="effects"></h3>
+<div class="segments" id="effets"></div>
+<p class="note" id="note-effets"></p>
+<label class="option"><input type="checkbox" id="opt-chaos"><span data-t="chaos_mode"></span></label>
+<p class="note" data-t="chaos_note"></p>
+<h3 data-t="sources"></h3>
+<p class="note" id="bilan"></p>
+<table id="sources"></table>
+</section>
+</main>
+<div id="fenetre-qr" role="dialog" aria-modal="true"><div class="carte"><h3 data-t="qr_title"></h3><img id="qr-img" alt=""><p class="mono" id="qr-code"></p>
+<div class="actions"><a class="bouton" id="qr-png" data-t="save_png" download></a><button class="bouton" id="qr-fermer" data-t="close"></button></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const C = /*CONFIG*/null;
+const $ = s => document.querySelector(s);
+const TYPES = [["type_digits", "chiffres"], ["type_letters", "lettres"], ["type_alnum", "alnum"]];
+const EFFETS = [["eff_full", "complets"], ["eff_light", "legers"], ["eff_none", "aucun"]];
+let lang = "en", alphabet = "alnum", genre = "simple", personnalise = false, liste = [], selection = 0;
+let minuteurExemple = 0, minuteurToast = 0, minuteurVerif = 0, numeroExemple = 0;
+const t = (cle, v) => { let s = (C.textes[lang] || C.textes.en)[cle] ?? C.textes.en[cle] ?? cle; for (const k in v || {}) s = s.split("{" + k + "}").join(v[k]); return s; };
+
+function globe() {
+  const e = document.createElement("span");
+  e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>' +
+    '<path d="M2.8 8.5h18.4M2.8 15.5h18.4M12 2.5v19"/></svg>';
+  e.firstChild.style.color = C.theme.primaire;
+  return e.firstChild;
+}
+function segments(conteneur, options, rappel) {
+  conteneur.textContent = "";
+  for (const [cle, valeur] of options) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.t = cle; b.dataset.valeur = valeur;
+    b.addEventListener("click", () => rappel(valeur));
+    conteneur.appendChild(b);
+  }
+}
+function activer(conteneur, valeur) {
+  for (const b of conteneur.children) b.classList.toggle("actif", b.dataset.valeur === valeur);
+}
+function toast(texte, erreur) {
+  const e = $("#toast");
+  e.textContent = texte; e.classList.toggle("erreur", !!erreur); e.classList.add("visible");
+  clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(() => e.classList.remove("visible"), erreur ? 3500 : 1500);
+}
+async function poster(chemin, corps, brut) {
+  const r = await fetch(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(Object.assign({lang}, corps))});
+  if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).erreur || m; } catch (e) { } throw new Error(m); }
+  return brut ? r.blob() : r.json();
+}
+function chaosCoche() { return $("#opt-chaos").checked && !$("#opt-chaos").disabled; }
+function reglages() {
+  const o = {check: $("#opt-controle").checked, start: Math.max(0, parseInt($("#debut").value, 10) || 0), chaos: chaosCoche()};
+  if (genre === "memorable") return Object.assign(o, {memorable: true, motif: $("#prefixe").value, sep: $("#separateur").value, words: +$("#mots").value});
+  if (personnalise) return Object.assign(o, {motif: $("#motif").value, alphabet});
+  return Object.assign(o, {prefixe: $("#prefixe").value, sep: $("#separateur").value, longueur: +$("#longueur").value, alphabet});
+}
+function alphabetVerif() { return genre === "memorable" ? "chiffres" : alphabet; }
+function traduire() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = C.rtl.includes(lang) ? "rtl" : "ltr";
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  $("#code-langue").textContent = lang.toUpperCase();
+  for (const b of $("#menu-langue").children) b.classList.toggle("actif", b.dataset.valeur === lang);
+  [...$("#presets").children].forEach((b, i) => { b.textContent = t("preset_" + C.presets[i][0]); });
+  const sep = $("#separateur"), choix = sep.value;
+  sep.textContent = "";
+  for (const s of C.separateurs) sep.add(new Option(s === "" ? t("sep_none") : s === " " ? t("sep_space") : s, s));
+  sep.value = choix;
+  $("#btn-enregistrer").textContent = t("save") + " ▾";
+  $("#btn-options").textContent = t("options") + ($("#options").classList.contains("ouvert") ? " ▾" : " ▸");
+  $("#btn-details").textContent = t("details") + ($("#details").classList.contains("ouvert") ? " ▾" : " ▸");
+  $("#lien-motif").textContent = personnalise ? t("simple_fields") : t("custom_pattern");
+  $("#info").textContent = liste.length ? t(liste.length > 1 ? "ready_many" : "ready_one", {n: liste.length}) : t("click_generate");
+  $("#nombre").title = $("#curseur").title = t("how_many");
+  $("#btn-langue").title = t("language");
+  if (Aquarium.mode() === "aucun" && C.effets === "aucun") $("#note-effets").textContent = t("effects_forced");
+  verifier(); reglageChange();
+  if ($("#details").classList.contains("ouvert")) chargerEtat();
+}
+function choisirLangue(l, anime) {
+  lang = l;
+  try { localStorage.setItem("chaosdigits.langue", l); } catch (e) { }
+  $("#menu-langue").classList.remove("ouvert");
+  $("#btn-langue").setAttribute("aria-expanded", "false");
+  if (anime && Aquarium.mode() !== "aucun") { const m = $("#principal"); m.classList.add("change"); void m.offsetWidth; requestAnimationFrame(() => m.classList.remove("change")); }
+  traduire();
+}
+function appliquerPreset(p) {
+  genre = p[5]; personnalise = false;
+  $("#prefixe").value = p[1]; $("#separateur").value = p[2];
+  if (genre === "memorable") $("#mots").value = String(p[3]); else { $("#longueur").value = String(p[3]); alphabet = p[4]; }
+  reglageChange();
+}
+function reglageChange() {
+  const memo = genre === "memorable";
+  $("#champs-simples").hidden = personnalise; $("#champs-motif").hidden = !personnalise; $("#aide-motif").hidden = !personnalise;
+  $("#bloc-longueur").hidden = memo; $("#bloc-mots").hidden = !memo;
+  for (const b of $("#types").children) b.disabled = memo;
+  activer($("#types"), memo ? "" : alphabet);
+  $("#lien-motif").textContent = personnalise ? t("simple_fields") : t("custom_pattern");
+  $("#billet").classList.toggle("visible", genre === "ticket" && liste.length > 0);
+  [...$("#presets").children].forEach((b, i) => {
+    const p = C.presets[i], memoP = p[5] === "memorable";
+    b.classList.toggle("actif", !personnalise && p[5] === genre && $("#prefixe").value === p[1] && $("#separateur").value === p[2]
+      && (memoP ? $("#mots").value === String(p[3]) : $("#longueur").value === String(p[3]) && alphabet === p[4]));
+  });
+  clearTimeout(minuteurExemple);
+  minuteurExemple = setTimeout(async () => {
+    const numero = ++numeroExemple, sortie = personnalise ? $("#exemple-motif") : $("#exemple");
+    try { const d = await poster("api/exemple", reglages()); if (numero === numeroExemple) { sortie.textContent = d.exemple; sortie.classList.remove("erreur"); } }
+    catch (e) { if (numero === numeroExemple) { sortie.textContent = e.message; sortie.classList.add("erreur"); } }
+  }, 60);
+}
+function lireNombre() {
+  const v = $("#nombre").value.trim();
+  return /^\d+$/.test(v) && +v >= 1 && +v <= C.max ? +v : null;
+}
+async function copier(texte) {
+  try { await navigator.clipboard.writeText(texte); return; } catch (e) { }
+  const zone = document.createElement("textarea");
+  zone.value = texte; zone.style.position = "fixed"; zone.style.opacity = "0";
+  document.body.appendChild(zone); zone.select(); document.execCommand("copy"); zone.remove();
+}
+const urlQr = c => "api/qr?code=" + encodeURIComponent(c);
+const nomQr = c => (c.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+|[._]+$/g, "") || "code") + ".png";
+function montrerBillet(i) {
+  selection = i;
+  if (genre !== "ticket" || !liste.length) { $("#billet").classList.remove("visible"); return; }
+  const c = liste[i];
+  $("#billet-img").src = urlQr(c); $("#billet-code").textContent = c;
+  $("#billet-png").href = urlQr(c); $("#billet-png").download = nomQr(c);
+  $("#billet").classList.add("visible");
+}
+function afficher(codes) {
+  const ul = $("#codes"), morceau = document.createDocumentFragment();
+  const cascade = Aquarium.mode() !== "aucun";
+  ul.textContent = "";
+  codes.forEach((c, i) => {
+    const li = document.createElement("li"), b = document.createElement("button"), q = document.createElement("button");
+    b.type = q.type = "button"; b.className = "code mono"; b.textContent = c; b.dataset.i = q.dataset.i = i;
+    q.className = "qr"; q.textContent = t("qr"); q.title = t("qr_title");
+    if (cascade && i < 40) { li.className = "cascade"; li.style.animationDelay = Math.min(i, 15) * 3 + "ms"; }
+    li.append(b, q); morceau.appendChild(li);
+  });
+  ul.appendChild(morceau);
+  montrerBillet(0);
+}
+async function generer() {
+  const n = lireNombre();
+  if (n === null) { toast(t("count_error", {max: C.max}), true); return; }
+  const corps = Object.assign(reglages(), {n, safe: $("#opt-filtre").checked, unique: $("#opt-unique").checked});
+  try { liste = (await poster("api/codes", corps)).codes; } catch (e) { toast(e.message, true); return; }
+  afficher(liste);
+  $("#info").textContent = t(n > 1 ? "ready_many" : "ready_one", {n});
+  if ($("#details").classList.contains("ouvert")) setTimeout(chargerEtat, 400);
+}
+function telecharger(blob, nom) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t("saved", {file: nom}));
+}
+async function enregistrer(format) {
+  $("#menu-enregistrer").classList.remove("ouvert");
+  if (!liste.length) { toast(t("nothing_save"), true); return; }
+  try {
+    if (format === "txt") telecharger(new Blob([liste.join("\n") + "\n"], {type: "text/plain"}), "codes.txt");
+    else if (format === "csv") telecharger(await poster("api/csv", {codes: liste}, true), "codes.csv");
+    else telecharger(await poster("api/zip", {codes: liste}, true), "qr-codes.zip");
+  } catch (e) { toast(e.message, true); }
+}
+function ouvrirQr(i) {
+  const c = liste[i];
+  $("#qr-img").src = urlQr(c); $("#qr-code").textContent = c;
+  $("#qr-png").href = urlQr(c); $("#qr-png").download = nomQr(c);
+  $("#fenetre-qr").classList.add("ouvert"); $("#qr-fermer").focus();
+}
+function verifier() {
+  clearTimeout(minuteurVerif);
+  const v = $("#verifier").value.trim(), sortie = $("#resultat-verif");
+  if (!v) { sortie.textContent = ""; return; }
+  minuteurVerif = setTimeout(async () => {
+    try { const d = await poster("api/verifier", {code: v, alphabet: alphabetVerif()}); sortie.textContent = t(d.valide ? "valid" : "invalid"); sortie.style.color = d.valide ? C.theme.succes : C.theme.erreur; }
+    catch (e) { sortie.textContent = ""; }
+  }, 120);
+}
+async function chargerEtat() {
+  const table = $("#sources");
+  if (!chaosCoche()) {
+    table.textContent = "";
+    $("#bilan").textContent = t(C.distant ? "chaos_remote_off" : "secure_summary");
+    for (const id of ["#details", "#options"]) if ($(id).classList.contains("ouvert")) $(id).style.maxHeight = $(id).scrollHeight + "px";
+    return;
+  }
+  try {
+    const d = await (await fetch("api/etat" + (chaosCoche() ? "?recolter=1" : ""))).json();
+    if (!d.pret) { $("#bilan").textContent = t("harvesting"); setTimeout(chargerEtat, 500); return; }
+    $("#bilan").textContent = t("web_summary", {system: d.systeme, ok: d.ok, fail: d.total - d.ok, total: d.total, bytes: d.octets});
+    table.textContent = ""; let cat = "";
+    for (const [cle, categorie, statut, resume] of d.sources) {
+      if (categorie !== cat) { cat = categorie; const r = table.insertRow(), c = r.insertCell(); c.colSpan = 3; c.className = "cat"; c.textContent = t("cat_" + cat); }
+      const r = table.insertRow(), a = r.insertCell(), b = r.insertCell(), c = r.insertCell();
+      a.textContent = t("src_" + cle); b.textContent = t(statut === "ok" ? "status_ok" : "status_fail"); b.className = statut; c.textContent = resume; c.className = "note mono";
+    }
+    for (const id of ["#details", "#options"]) if ($(id).classList.contains("ouvert")) $(id).style.maxHeight = $(id).scrollHeight + "px";
+  } catch (e) { $("#bilan").textContent = t("server_stopped"); }
+}
+function basculer(id, bouton, cle) {
+  const d = $(id), ouvrir = !d.classList.contains("ouvert");
+  for (const [autre, b, k] of [["#options", "#btn-options", "options"], ["#details", "#btn-details", "details"]])
+    if (autre !== id && $(autre).classList.contains("ouvert")) { $(autre).classList.remove("ouvert"); $(autre).style.maxHeight = "0"; $(autre).setAttribute("aria-hidden", "true"); $(b).textContent = t(k) + " ▸"; $(b).setAttribute("aria-expanded", "false"); }
+  d.classList.toggle("ouvert", ouvrir);
+  d.style.maxHeight = ouvrir ? d.scrollHeight + "px" : "0";
+  d.setAttribute("aria-hidden", String(!ouvrir));
+  $(bouton).textContent = t(cle) + (ouvrir ? " ▾" : " ▸");
+  $(bouton).setAttribute("aria-expanded", String(ouvrir));
+  if (ouvrir && id === "#details") chargerEtat();
+}
+
+const Aquarium = (() => {
+  const toile = $("#aquarium"), g = toile.getContext("2d", {alpha: false}), T = C.theme;
+  const POLICE = '14px ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace', HC = 17;
+  let cw = 8, k = 2, cols = 0, rows = 0, mode = "aucun", poissons = [], bulles = [], avant = new Map();
+  let temps = 0, dernier = 0, actif = false, lents = 0, ident = 0;
+
+  function fondCase(c, r) {
+    if (c % 16 === 0 && r % 8 === 0) return ["+", T.grille_forte, T.fond];
+    if (c % 4 === 0 && r % 2 === 0) return ["·", T.grille, T.fond];
+    return ["", "", T.fond];
+  }
+  function peindre(c, r, glyphe, avantPlan, fond) {
+    g.fillStyle = fond; g.fillRect(c * cw, r * HC, cw, HC);
+    if (glyphe) { g.fillStyle = avantPlan; g.fillText(glyphe, c * cw + cw / 2, r * HC + HC / 2 + 1); }
+  }
+  function mesurer() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.font = POLICE; cw = Math.max(6, Math.ceil(g.measureText("M").width)); k = HC / cw;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    cols = Math.ceil(W / cw); rows = Math.ceil(H / HC);
+    g.fillStyle = T.fond; g.fillRect(0, 0, W, H);
+    for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c += 4) peindre(c, r, ...fondCase(c, r));
+    avant = new Map();
+    for (const f of poissons) { f.x = Math.min(Math.max(f.x, 2), cols - 2); f.y = Math.min(Math.max(f.y, 2 * k), (rows - 2) * k); }
+  }
+  function nouveauPoisson(i) {
+    const L = 13 + Math.random() * 7, a = (Math.random() < .5 ? 0 : Math.PI) + (Math.random() - .5) * .5;
+    const x = 4 + Math.random() * Math.max(1, cols - 8), y = (2 + Math.random() * Math.max(1, rows - 4)) * k;
+    const f = {x, y, a, av: 0, v: 2.2 + Math.random() * 2, L, T: 1.5 + Math.random() * 0.9,
+      phi: Math.random() * 6.3, couleur: i % 2 ? "orange" : "bleu", virage: null, trace: []};
+    for (let s = .5; s <= L + 2; s += .5) f.trace.push([x - Math.cos(a) * s, y - Math.sin(a) * s]);
+    return f;
+  }
+  function largeur(u) {
+    if (u < .2) return .35 + u * 3.2;
+    if (u < .5) return 1;
+    if (u < .78) return 1 - (u - .5) * 2.9;
+    return .2 + (u - .78) * 6;
+  }
+  function diriger(f, dt) {
+    const H = rows * k, haut = 2 * k, bas = H - 2 * k;
+    if (!f.virage) {
+      const gauche = f.x < 3 && Math.cos(f.a) < 0, droite = f.x > cols - 3 && Math.cos(f.a) > 0;
+      if (gauche || droite || Math.random() < dt * .035) {
+        const signe = (Math.cos(f.a) < 0) === (f.y > H / 2) ? 1 : -1;
+        f.virage = {reste: Math.PI, signe};
+      }
+    }
+    if (f.virage) {
+      const pas = Math.min(f.virage.reste, 2.4 * dt);
+      f.a += pas * f.virage.signe; f.virage.reste -= pas;
+      if (f.virage.reste <= 1e-3) f.virage = null;
+    } else {
+      f.av = Math.max(-.8, Math.min(.8, (f.av + (Math.random() - .5) * 3 * dt) * Math.pow(.3, dt)));
+      f.a += f.av * dt - Math.sin(2 * f.a) * .25 * dt;
+    }
+    const sens = Math.cos(f.a) >= 0 ? 1 : -1;
+    if (f.y < haut && Math.sin(f.a) < 0) f.a += sens * 1.6 * dt;
+    if (f.y > bas && Math.sin(f.a) > 0) f.a -= sens * 1.6 * dt;
+    f.a = Math.atan2(Math.sin(f.a), Math.cos(f.a));
+    const v = f.v * (.85 + .15 * Math.sin(temps * 1.3 + f.phi));
+    f.x += Math.cos(f.a) * v * dt; f.y += Math.sin(f.a) * v * dt;
+    const t0 = f.trace[0];
+    if (Math.hypot(f.x - t0[0], f.y - t0[1]) >= .5) {
+      f.trace.unshift([f.x, f.y]);
+      if (f.trace.length > f.L * 2 + 4) f.trace.pop();
+    }
+  }
+  function poser(cases, f) {
+    const pts = [[f.x, f.y], ...f.trace];
+    let seg = 0, d0 = 0, oeil = null;
+    for (let s = 0; s <= f.L; s += .7) {
+      while (seg < pts.length - 2 && d0 + Math.hypot(pts[seg + 1][0] - pts[seg][0], pts[seg + 1][1] - pts[seg][1]) < s) {
+        d0 += Math.hypot(pts[seg + 1][0] - pts[seg][0], pts[seg + 1][1] - pts[seg][1]); seg++;
+      }
+      const A = pts[seg], B = pts[seg + 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1e-6, q = Math.min(1, (s - d0) / l);
+      const nx = (B[1] - A[1]) / l, ny = -(B[0] - A[0]) / l, u = s / f.L;
+      const ond = Math.sin(f.phi + temps * 7 - s * .8) * .72 * u;
+      const cx = A[0] + (B[0] - A[0]) * q + nx * ond, cy = A[1] + (B[1] - A[1]) * q + ny * ond;
+      const w = largeur(u) * f.T, m = Math.max(1, Math.floor(w / .35)), base = 3 - u * 1.2;
+      for (let i = 0; i <= m; i++) {
+        const o = -w + i * 2 * w / m;
+        const c = Math.floor(cx + nx * o), r = Math.floor((cy + ny * o) / k);
+        if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+        const niveau = Math.max(0, Math.min(3, Math.round(base - Math.abs(o) * 2 / (w + .01))));
+        const cle = r * cols + c, ancien = cases.get(cle);
+        if (!ancien || ancien[0] < niveau) cases.set(cle, [niveau, f.couleur]);
+      }
+      if (oeil === null && u >= .12) {
+        const cote = ny < 0 ? 1 : -1;
+        oeil = [Math.floor(cx + nx * w * .45 * cote), Math.floor((cy + ny * w * .45 * cote) / k)];
+      }
+    }
+    if (oeil && oeil[0] >= 0 && oeil[1] >= 0 && oeil[0] < cols && oeil[1] < rows) cases.set(oeil[1] * cols + oeil[0], [4, f.couleur]);
+  }
+  function rendu(dt) {
+    temps += dt;
+    const cases = new Map(), etats = new Map(), H = rows * k;
+    for (const f of poissons) diriger(f, dt);
+    if (mode === "complets") {
+      for (const f of poissons) if (Math.random() < dt * .3) bulles.push({x: f.x, y: f.y, v: 1.4 + Math.random() * 1.4, age: 0, ph: Math.random() * 6});
+      if (Math.random() < dt * .7) bulles.push({x: Math.random() * cols, y: H - .5, v: 1.4 + Math.random() * 1.4, age: 0, ph: Math.random() * 6});
+      bulles = bulles.filter(b => {
+        b.age += dt; b.y -= b.v * k * dt; b.x += Math.sin(b.age * 3 + b.ph) * .6 * dt;
+        const c = Math.floor(b.x), r = Math.floor(b.y / k);
+        if (r < 0) return false;
+        if (c >= 0 && c < cols && r < rows) {
+          const gl = b.age < 1.2 ? "·" : b.age < 2.6 ? "°" : "o";
+          etats.set(r * cols + c, [gl, gl === "·" ? T.bulle_douce : T.bulle, T.fond]);
+        }
+        return true;
+      });
+    }
+    for (const f of poissons) poser(cases, f);
+    for (const [cle, [niveau, couleur]] of cases) {
+      const [fonds, devants] = C.poissons[couleur], c = cle % cols, r = (cle - c) / cols;
+      const gl = niveau === 4 ? "o" : C.glyphes[(c * 7 + r * 13) % C.glyphes.length];
+      etats.set(cle, [gl, devants[niveau], fonds[niveau]]);
+    }
+    for (const [cle, e] of etats) {
+      const a = avant.get(cle);
+      if (!a || a[0] !== e[0] || a[1] !== e[1] || a[2] !== e[2]) { const c = cle % cols; peindre(c, (cle - c) / cols, e[0], e[1], e[2]); }
+    }
+    for (const cle of avant.keys()) if (!etats.has(cle)) { const c = cle % cols, r = (cle - c) / cols; peindre(c, r, ...fondCase(c, r)); }
+    avant = etats;
+  }
+  function image() {
+    if (!actif) return;
+    const maintenant = performance.now(), periode = 1000 / (mode === "complets" ? 15 : 8);
+    const dt = Math.min(.2, (maintenant - dernier) / 1000);
+    dernier = maintenant;
+    rendu(dt);
+    const cout = performance.now() - maintenant;
+    if (cout > 40) {
+      if (++lents >= 3 && mode === "complets") { lents = 0; appliquer("legers"); toast(t("effects_auto_light")); return; }
+    } else lents = 0;
+    ident = setTimeout(image, Math.max(1, periode - cout));
+  }
+  function demarrer() {
+    if (actif || mode === "aucun" || document.hidden || !document.hasFocus()) return;
+    actif = true; dernier = performance.now(); ident = setTimeout(image, 1000 / (mode === "complets" ? 15 : 8));
+  }
+  function arreter() { actif = false; clearTimeout(ident); }
+  function appliquer(m) {
+    arreter(); mode = m;
+    document.body.classList.toggle("sans-effets", m === "aucun");
+    activer($("#effets"), m);
+    const n = m === "complets" ? 8 : m === "legers" ? 4 : 0;
+    if (!cols) mesurer();
+    poissons = poissons.slice(0, n);
+    while (poissons.length < n) poissons.push(nouveauPoisson(poissons.length));
+    bulles = []; mesurer();
+    if (n) { rendu(0); demarrer(); }
+  }
+  addEventListener("blur", arreter);
+  addEventListener("focus", demarrer);
+  document.addEventListener("visibilitychange", () => document.hidden ? arreter() : demarrer());
+  let minuteur = 0;
+  addEventListener("resize", () => { clearTimeout(minuteur); minuteur = setTimeout(() => { mesurer(); if (mode !== "aucun") rendu(0); }, 120); });
+  return {appliquer, mode: () => mode};
+})();
+
+$("#globe").appendChild(globe());
+for (const l of C.langues) {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.valeur = l; b.setAttribute("role", "menuitem"); b.lang = l;
+  b.dir = C.rtl.includes(l) ? "rtl" : "ltr";
+  const nom = document.createElement("span"), code = document.createElement("small");
+  nom.textContent = C.noms[l]; code.textContent = l.toUpperCase();
+  b.append(nom, code);
+  b.addEventListener("click", () => choisirLangue(l, true));
+  $("#menu-langue").appendChild(b);
+}
+$("#btn-langue").addEventListener("click", e => {
+  e.stopPropagation();
+  const ouvert = $("#menu-langue").classList.toggle("ouvert");
+  $("#btn-langue").setAttribute("aria-expanded", String(ouvert));
+});
+$("#btn-enregistrer").addEventListener("click", e => { e.stopPropagation(); $("#menu-enregistrer").classList.toggle("ouvert"); });
+for (const b of $("#menu-enregistrer").children) b.addEventListener("click", () => enregistrer(b.dataset.format));
+document.addEventListener("click", () => { $("#menu-langue").classList.remove("ouvert"); $("#menu-enregistrer").classList.remove("ouvert"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $("#fenetre-qr").classList.remove("ouvert"); $("#menu-langue").classList.remove("ouvert"); $("#menu-enregistrer").classList.remove("ouvert"); } });
+for (const v of C.longueurs) $("#longueur").add(new Option(String(v), String(v)));
+for (const s of C.separateurs) $("#separateur").add(new Option(s, s));
+segments($("#types"), TYPES, v => { alphabet = v; reglageChange(); });
+for (const p of C.presets) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "preset";
+  b.addEventListener("click", () => appliquerPreset(p));
+  $("#presets").appendChild(b);
+}
+segments($("#effets"), EFFETS, v => { try { localStorage.setItem("chaosdigits.effets", v); } catch (e) { } Aquarium.appliquer(v); });
+$("#nombre").max = $("#curseur").max = C.max;
+for (const id of ["#prefixe", "#motif"]) $(id).addEventListener("input", reglageChange);
+for (const id of ["#separateur", "#longueur", "#mots", "#opt-controle", "#debut"]) $(id).addEventListener("change", reglageChange);
+$("#debut").addEventListener("input", reglageChange);
+$("#nombre").addEventListener("input", () => { const n = lireNombre(); if (n) $("#curseur").value = n; });
+$("#curseur").addEventListener("input", () => { $("#nombre").value = $("#curseur").value; });
+for (const id of ["#prefixe", "#motif", "#nombre"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") generer(); });
+$("#generer").addEventListener("click", generer);
+$("#codes").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.dataset.i;
+  if (b.classList.contains("qr")) { ouvrirQr(i); return; }
+  await copier(liste[i]);
+  for (const x of document.querySelectorAll("#codes .copie")) x.classList.remove("copie");
+  b.classList.add("copie"); toast(t("copied", {code: liste[i]}));
+  montrerBillet(i);
+});
+$("#tout").addEventListener("click", async () => {
+  if (!liste.length) { toast(t("nothing_copy"), true); return; }
+  await copier(liste.join("\n")); toast(t("copied_all", {n: liste.length}));
+});
+$("#btn-options").addEventListener("click", () => basculer("#options", "#btn-options", "options"));
+$("#btn-details").addEventListener("click", () => basculer("#details", "#btn-details", "details"));
+$("#lien-motif").addEventListener("click", () => {
+  if (!personnalise) { const r = reglages(); $("#motif").value = genre === "memorable" ? "XXXX-XXXX" : (r.prefixe ? r.prefixe + r.sep : "") + "X".repeat(r.longueur || 8); if (genre === "memorable") genre = "simple"; }
+  personnalise = !personnalise; reglageChange();
+  if (personnalise) $("#motif").focus();
+});
+$("#verifier").addEventListener("input", verifier);
+$("#opt-chaos").addEventListener("change", () => { try { localStorage.setItem("chaosdigits.chaos", $("#opt-chaos").checked ? "1" : "0"); } catch (e) { } chargerEtat(); });
+$("#vider").addEventListener("click", async () => {
+  if (!confirm(t("confirm_clear"))) return;
+  try { await poster("api/vider", {}); toast(t("registry_cleared")); } catch (e) { toast(e.message, true); }
+});
+$("#qr-fermer").addEventListener("click", () => $("#fenetre-qr").classList.remove("ouvert"));
+$("#fenetre-qr").addEventListener("click", e => { if (e.target === $("#fenetre-qr")) $("#fenetre-qr").classList.remove("ouvert"); });
+let choixLangue = null, choix = null, choixChaos = null;
+try { choixLangue = localStorage.getItem("chaosdigits.langue"); choix = localStorage.getItem("chaosdigits.effets"); choixChaos = localStorage.getItem("chaosdigits.chaos"); } catch (e) { }
+$("#opt-chaos").checked = !C.distant && (choixChaos === null ? C.chaos : choixChaos === "1");
+$("#opt-chaos").disabled = C.distant;
+const demande = new URLSearchParams(location.search).get("lang");
+const navigateur = (navigator.languages || [navigator.language || "en"]).map(l => l.slice(0, 2).toLowerCase()).find(l => C.langues.includes(l));
+lang = [demande, choixLangue, navigateur].find(l => C.langues.includes(l)) || "en";
+appliquerPreset(C.presets[C.defaut]);
+const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (C.effets === "aucun") for (const b of $("#effets").children) b.disabled = true;
+Aquarium.appliquer(C.effets || (C.effets_valides.includes(choix) ? choix : reduit ? "aucun" : "complets"));
+traduire();
+if (reduit && !choix && C.effets !== "aucun") $("#note-effets").textContent = t("effects_reduced");
+</script>
+</body></html>
+"""
+
+
+def _textes_interface():
+    exclus = ("cli_", "diag_", "launcher_", "reason_", "err_")
+    return {lang: {k: v for k, v in table.items() if not k.startswith(exclus)} for lang, table in TEXTES.items()}
+
+
+def page_web(effets=None, chaos=False, distant=False):
+    css = ":root{" + "".join(f"--{k.replace('_', '-')}:{v};" for k, v in THEME.items()) + "}"
+    config = {"theme": THEME, "presets": PRESETS, "defaut": PRESET_DEFAUT, "max": MAX_CODES_INTERFACE,
+              "effets": effets, "effets_valides": list(EFFETS), "poissons": POISSONS, "glyphes": GLYPHES_POISSON,
+              "textes": _textes_interface(), "langues": list(LANGUES), "noms": NOMS_LANGUES, "rtl": list(LANGUES_RTL),
+              "separateurs": list(SEPARATEURS), "longueurs": list(LONGUEURS), "chaos": bool(chaos) and not distant,
+              "distant": bool(distant)}
+    donnees = json.dumps(config, ensure_ascii=False).replace("</", "<\\/")
+    return PAGE_WEB.replace("/*THEME*/", css).replace("/*CONFIG*/null", donnees).encode("utf-8")
+
+
+HOTE_LOCAL = "127.0.0.1"
+
+
+def _est_ip(hote):
+    for famille_ip in (socket.AF_INET, socket.AF_INET6):
+        try:
+            socket.inet_pton(famille_ip, hote)
+            return True
+        except (OSError, ValueError):
+            pass
+    return False
+
+
+def _hote_local(hote):
+    return hote in (HOTE_LOCAL, "localhost", "::1") or hote.startswith("127.")
+
+
+class EtatWeb:
+
+    def __init__(self, chaos_permis=True):
+        self.chaos_permis = chaos_permis
+        self.verrou = threading.Lock()
+        self.en_cours = False
+        self.resume = {"pret": False}
+
+    def recolter(self):
+        if not self.chaos_permis:
+            return
+        with self.verrou:
+            if self.en_cours:
+                return
+            self.en_cours = True
+        threading.Thread(target=self._travail, daemon=True).start()
+
+    def _travail(self):
+        try:
+            from . import chaos
+            graine, resultats = chaos.recolter()
+            chaos.ensemencer(graine)
+            par_cle = {s[0]: s for s in chaos.sources_du_systeme()}
+            ordre = chaos.CATEGORIES.index
+            self.resume = {
+                "pret": True,
+                "systeme": {"windows": "Windows", "linux": "Linux", "autre": sys.platform}[chaos.famille()],
+                "ok": sum(1 for r in resultats.values() if r[0] == "ok"),
+                "total": len(resultats),
+                "octets": len(graine),
+                "sources": [[c, par_cle[c][1], r[0], r[2][:120]]
+                            for c, r in sorted(resultats.items(), key=lambda e: ordre(par_cle[e[0]][1]))],
+            }
+        except Exception:
+            self.resume = dict(self.resume, pret=True)
+        finally:
+            self.en_cours = False
+
+
+def _options_demande(demande, lang):
+    motif = demande.get("motif")
+    memorable = bool(demande.get("memorable"))
+    if memorable and motif == "":
+        motif = None
+    if not memorable and "prefixe" in demande:
+        prefixe, sep, longueur = demande.get("prefixe"), demande.get("sep", "-"), demande.get("longueur", 5)
+        if not isinstance(prefixe, str) or not isinstance(sep, str) or longueur not in LONGUEURS:
+            raise TypeError(texte("err_motif_type", lang))
+        motif = motif_simple(prefixe[:40], sep[:3], longueur)
+    return dict(motif=motif, alphabet=demande.get("alphabet", "alnum"), check=bool(demande.get("check")),
+                start=demande.get("start", 1), memorable=memorable, words=demande.get("words", 2),
+                sep=demande.get("sep", "-"), lang=lang)
+
+
+def _gestionnaire(page, etat, jeton=None):
+    from http.server import BaseHTTPRequestHandler
+    from urllib.parse import parse_qs
+
+    prefixe = "/" + jeton if jeton else ""
+
+    class Gestionnaire(BaseHTTPRequestHandler):
+        server_version = "ChaosDigits"
+        sys_version = ""
+        lang = "en"
+
+        def log_message(self, *_args):
+            pass
+
+        def _envoyer(self, statut, corps, type_contenu="application/json; charset=utf-8", nom=None):
+            if not isinstance(corps, bytes):
+                corps = json.dumps(corps, ensure_ascii=False).encode("utf-8")
+            self.send_response(statut)
+            self.send_header("Content-Type", type_contenu)
+            self.send_header("Content-Length", str(len(corps)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            if nom:
+                self.send_header("Content-Disposition", f'attachment; filename="{nom}"')
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
+                             "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; "
+                             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(corps)
+
+        def _erreur(self, statut, cle, **valeurs):
+            self._envoyer(statut, {"erreur": texte(cle, self.lang, **valeurs)})
+
+        def _chemin(self):
+            hote = (self.headers.get("Host") or "").strip().lower()
+            hote = hote[1:hote.find("]")] if hote.startswith("[") else hote.rsplit(":", 1)[0]
+            if not (_hote_local(hote) if not jeton else (hote == "localhost" or _est_ip(hote))):
+                self._erreur(421, "web_bad_host")
+                return None
+            chemin, _, requete = self.path.partition("?")
+            if jeton:
+                if chemin == prefixe:
+                    self.send_response(301)
+                    self.send_header("Location", prefixe + "/")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return None
+                debut = chemin[:len(prefixe) + 1]
+                if not hmac.compare_digest(debut.encode(), (prefixe + "/").encode()):
+                    self._erreur(403, "web_token_required")
+                    return None
+                chemin = chemin[len(prefixe):]
+            return chemin, requete
+
+        def do_GET(self):
+            demande = self._chemin()
+            if demande is None:
+                return
+            chemin, requete = demande
+            if chemin in ("/", "/index.html"):
+                self._envoyer(200, page, "text/html; charset=utf-8")
+            elif chemin == "/api/etat":
+                if parse_qs(requete).get("recolter") and not etat.resume["pret"]:
+                    etat.recolter()
+                self._envoyer(200, dict(etat.resume, chaos_permis=etat.chaos_permis))
+            elif chemin == "/api/qr":
+                valeur = parse_qs(requete).get("code", [""])[0]
+                try:
+                    self._envoyer(200, qr_png(valeur[:300], echelle=10), "image/png")
+                except ValueError as e:
+                    self._envoyer(400, {"erreur": str(e)})
+            elif chemin == "/favicon.ico":
+                self._envoyer(204, b"", "image/x-icon")
+            else:
+                self._erreur(404, "web_not_found")
+
+        do_HEAD = do_GET
+
+        def _lire_json(self, limite):
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                self._erreur(415, "web_json_type")
+                return None
+            try:
+                taille = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                taille = -1
+            if not 0 < taille <= limite:
+                self._erreur(413, "web_too_big")
+                return None
+            try:
+                demande = json.loads(self.rfile.read(taille).decode("utf-8"))
+                if not isinstance(demande, dict):
+                    raise ValueError
+            except ValueError:
+                self._erreur(400, "web_bad_json")
+                return None
+            if demande.get("lang") in TEXTES:
+                self.lang = demande["lang"]
+            return demande
+
+        def do_POST(self):
+            demande = self._chemin()
+            if demande is None:
+                return
+            chemin = demande[0]
+            actions = {"/api/codes": self._codes, "/api/exemple": self._exemple, "/api/verifier": self._verifier,
+                       "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv}
+            if chemin not in actions:
+                return self._erreur(404, "web_not_found")
+            demande = self._lire_json(131072 if chemin in ("/api/zip", "/api/csv") else 4096)
+            if demande is not None:
+                try:
+                    actions[chemin](demande)
+                except (TypeError, ValueError) as e:
+                    self._envoyer(400, {"erreur": str(e)})
+
+        def _codes(self, demande):
+            n = demande.get("n", 1)
+            if isinstance(n, int) and not isinstance(n, bool) and n > MAX_CODES_INTERFACE:
+                return self._erreur(400, "web_max", max=MAX_CODES_INTERFACE)
+            chaos = bool(demande.get("chaos")) and etat.chaos_permis
+            options = _options_demande(demande, self.lang)
+            options.update(safe=demande.get("safe", True) is not False,
+                           registry=True if demande.get("unique") else None, mode="chaos" if chaos else "secure")
+            liste = codes(options.pop("motif"), n, **options)
+            self._envoyer(200, {"codes": liste})
+            if chaos:
+                etat.recolter()
+
+        def _exemple(self, demande):
+            options = _options_demande(demande, self.lang)
+            self._envoyer(200, {"exemple": exemple(options.pop("motif"), **options)})
+
+        def _verifier(self, demande):
+            self._envoyer(200, {"valide": verify(demande.get("code"), demande.get("alphabet", "alnum"))})
+
+        def _vider(self, _demande):
+            vider_registre()
+            self._envoyer(200, {"ok": True})
+
+        def _liste(self, demande):
+            liste = demande.get("codes")
+            if not isinstance(liste, list) or not all(isinstance(c, str) for c in liste):
+                raise TypeError(texte("web_bad_json", self.lang))
+            return liste[:MAX_CODES_INTERFACE]
+
+        def _zip(self, demande):
+            self._envoyer(200, qr_zip(self._liste(demande)), "application/zip", "qr-codes.zip")
+
+        def _csv(self, demande):
+            donnees = ("\ufeff" + csv_texte(self._liste(demande), self.lang)).encode("utf-8")
+            self._envoyer(200, donnees, "text/csv; charset=utf-8", "codes.csv")
+
+    return Gestionnaire
+
+
+def _ecran_disponible():
+    return sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def servir_web(hote=HOTE_LOCAL, port=None, navigateur=True, effets=None, sortie=None, lang=None,
+               autoriser_distant=False, chaos=False):
+    """Serve the ChaosDigits page on http://127.0.0.1 (another address only with autoriser_distant=True)."""
+    import socketserver
+    from http.server import ThreadingHTTPServer
+    sortie = sortie or sys.stdout
+    distant = hote != HOTE_LOCAL
+    if distant and not autoriser_distant:
+        raise ValueError(texte("web_remote_refused", lang, host=hote))
+    jeton = secrets.token_urlsafe(24) if distant else None
+
+    class Serveur(ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = sys.platform != "win32"
+        address_family = socket.AF_INET6 if ":" in hote else socket.AF_INET
+
+        def server_bind(self):
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = "chaosdigits", self.server_address[1]
+
+    etat = EtatWeb(chaos_permis=not distant)
+    gestionnaire = _gestionnaire(page_web(effets, chaos, distant), etat, jeton)
+    serveur, erreur = None, None
+    for essai in ([port] if port is not None else [8765, 0]):
+        try:
+            serveur = Serveur((hote, essai), gestionnaire)
+            break
+        except OSError as e:
+            erreur = e
+    if serveur is None:
+        raise ValueError(texte("web_listen", lang, host=hote, port=port, error=erreur.strerror or erreur))
+    if chaos and not distant:
+        etat.recolter()
+    port_reel = serveur.server_address[1]
+    if hote in ("", "0.0.0.0", "::"):
+        from .sensors_common import _ip_locale
+        affiche = _ip_locale() or HOTE_LOCAL
+    else:
+        affiche = f"[{hote}]" if ":" in hote else hote
+    url = f"http://{affiche}:{port_reel}/" + (jeton + "/" if jeton else "")
+    if distant:
+        print(texte("web_warning", lang, host=hote), file=sys.stderr, flush=True)
+    print(texte("web_url", lang, url=url), file=sortie)
+    ouvert = False
+    if navigateur and _ecran_disponible():
+        import webbrowser
+        try:
+            ouvert = webbrowser.open(url)
+        except Exception:
+            ouvert = False
+    print(texte("web_opened" if ouvert else "web_copy", lang), texte("web_stop", lang), file=sortie, flush=True)
+    try:
+        serveur.serve_forever(poll_interval=0.3)
+    except KeyboardInterrupt:
+        print("\n" + texte("web_stopped", lang), file=sortie)
+    finally:
+        serveur.server_close()
+    return 0
