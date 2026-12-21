@@ -73,14 +73,14 @@ def test_etat_jamais_fige():
 
 def test_sans_biais():
     for nom, alphabet in cd.ALPHABETS.items():
-        texte = "".join(cd.codes("X" * 20, 5000, nom))
+        texte = "".join(cd.codes("X" * 20, 5000, nom, safe=False))
         assert set(texte) == set(alphabet), nom
         valeur, limite = chi2(texte, alphabet), seuil_chi2(len(alphabet) - 1)
         print(f"  chi2 {nom:<8} = {valeur:6.1f} (< {limite:.1f})")
         assert valeur < limite, nom
-        premiers = "".join(c[0] for c in cd.codes("X" * 6, 20000, nom))
+        premiers = "".join(c[0] for c in cd.codes("X" * 6, 20000, nom, safe=False))
         assert chi2(premiers, alphabet) < seuil_chi2(len(alphabet) - 1), nom
-    dense = "".join(cd.codes("XXXX", 6000, "chiffres"))
+    dense = "".join(cd.codes("XXXX", 6000, "chiffres", safe=False))
     assert chi2(dense, "0123456789") < seuil_chi2(9)
 
 
@@ -116,20 +116,21 @@ def test_motifs():
 
 
 def test_aucun_doublon():
-    for motif, n, alphabet in (("EKL-XXXX", 1000, "alnum"), ("XX", 100, "chiffres"), ("XXX", 1000, "chiffres"),
-                               ("XX", 60, "chiffres"), ("X", 24, "lettres"), ("XXXX", 6000, "chiffres")):
+    for motif, n, alphabet in (("EKL-XXXX", 1000, "alnum"), ("XX", 99, "chiffres"), ("XXX", 999, "chiffres"),
+                               ("XX", 60, "chiffres"), ("X", 23, "lettres"), ("XXXX", 6000, "chiffres")):
         liste = cd.codes(motif, n, alphabet)
         assert len(liste) == n and len(set(liste)) == n, (motif, n)
-    assert sorted(cd.codes("XX", 100, "chiffres")) == [f"{i:02d}" for i in range(100)]
+    exemple = cd.exemple("XX", "chiffres")
+    assert sorted(cd.codes("XX", 99, "chiffres")) == [f"{i:02d}" for i in range(100) if f"{i:02d}" != exemple]
 
 
 def test_erreurs_claires():
-    for args, message in ((("XX", 101, "chiffres"), "Motif trop court pour autant de codes : ajoute des X."),
-                          (("EKL-", 5), "Motif sans X : ajoute au moins un X."),
-                          (("EKL-XXXX", 0), "Le nombre de codes doit être au moins 1."),
-                          (("EKL-XXXX", 5, "emoji"), 'Alphabet inconnu : choisis "chiffres", "lettres" ou "alnum".'),
-                          (("EKL-XXXX", "5"), "Le nombre de codes doit être un entier, par exemple 50."),
-                          ((None, 5), 'Le motif doit être un texte, par exemple "EKL-XXXX".')):
+    for args, message in ((("XX", 100, "chiffres"), "Pattern too short for that many codes: add more X."),
+                          (("EKL-", 5), "Pattern without X: add at least one X."),
+                          (("EKL-XXXX", 0), "The number of codes must be at least 1."),
+                          (("EKL-XXXX", 5, "emoji"), 'Unknown alphabet: choose "chiffres" (digits), "lettres" (letters) or "alnum".'),
+                          (("EKL-XXXX", "5"), "The number of codes must be a whole number, for example 50."),
+                          ((None, 5), 'The pattern must be text, for example "EKL-XXXX".')):
         try:
             cd.codes(*args)
         except (TypeError, ValueError) as e:
@@ -161,7 +162,7 @@ def test_cli():
 
     r = cli("XXXXXX", "-n", "5", "--alphabet", "chiffres", "--csv")
     lignes = r.stdout.splitlines()
-    assert r.returncode == 0 and lignes[0] == "code" and all(re.fullmatch(r"\d{6}", c) for c in lignes[1:])
+    assert r.returncode == 0 and lignes[0] == "number,code,date and time" and all(re.fullmatch(r"\d+,\d{6},[0-9: -]{19}", c) for c in lignes[1:]) 
     assert len(lignes) == 6
 
     with tempfile.TemporaryDirectory() as dossier:
@@ -174,11 +175,12 @@ def test_cli():
     for args in (["XX", "-n", "1000", "--alphabet", "chiffres"], ["EKL-"], [], ["EKL-XXXX", "-n", "abc"],
                  ["EKL-XXXX", "--alphabet", "grec"], ["EKL-XXXX", "--json", "--csv"]):
         r = cli(*args)
-        assert r.returncode == 1 and r.stdout == "" and r.stderr.startswith("Erreur : "), (args, r)
-    assert "ajoute des X" in cli("XX", "-n", "1000", "--alphabet", "chiffres").stderr
+        assert r.returncode == 1 and r.stdout == "" and r.stderr.startswith("Error: "), (args, r)
+    assert "add more X" in cli("XX", "-n", "1000", "--alphabet", "chiffres").stderr
 
     r = cli("--help")
     assert r.returncode == 0 and r.stdout.count("chaosdigits \"") >= 3
+    assert "Erreur : " in cli("EKL-", "--lang", "fr").stderr
 
 
 if __name__ == "__main__":

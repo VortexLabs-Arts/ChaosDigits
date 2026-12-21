@@ -26,10 +26,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Décodeur QR pour les tests (CI seulement)
+        run: python -m pip install zxing-cpp pillow
+
       - name: Tests (sans customtkinter)
         run: |
           python tests/test_moulin.py
           python tests/test_v3.py
+          python tests/test_v4.py
 
       - name: Diagnostic
         run: |
@@ -53,6 +57,12 @@ jobs:
               duree = time.perf_counter() - t0
               print(f"1000 codes {motif} : {duree * 1000:.1f} ms")
               assert duree < 0.5 and len(set(liste)) == 1000
+          for args in (["--memorable", "-n", "3"], ["PROMO-XXXX", "-n", "3", "--check"], ["LOT-###-XXX", "-n", "3"],
+                       ["EKL-XXXX", "-n", "3", "--lang", "ja"]):
+              print(args, subprocess.run([sys.executable, "chaosdigits.py", *args], capture_output=True, text=True,
+                                         check=True).stdout.split())
+          code_c = cd.codes("PROMO-XXXX", 1, check=True)[0]
+          assert subprocess.run([sys.executable, "chaosdigits.py", "--verify", code_c]).returncode == 0
 
   sans-tkinter:
     name: Conteneur python:3.8-slim sans tkinter
@@ -70,6 +80,7 @@ jobs:
           python --version
           python tests/test_moulin.py
           python tests/test_v3.py
+          env -u CI python tests/test_v4.py
 
       - name: CLI et diagnostic
         run: |
@@ -85,7 +96,7 @@ jobs:
           try:
               ligne = p.stdout.readline().strip()
               print(ligne)
-              assert ligne == "ChaosDigits Web : http://127.0.0.1:8765/", ligne
+              assert ligne == "ChaosDigits Web: http://127.0.0.1:8765/", ligne
               page = urllib.request.urlopen("http://127.0.0.1:8765/", timeout=10).read()
               assert b"aquarium" in page
               req = urllib.request.Request("http://127.0.0.1:8765/api/codes", method="POST",
@@ -117,22 +128,32 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Installer python3-tk, xvfb et ImageMagick
+      - name: Installer python3-tk, xvfb, ImageMagick et les polices (CJK, devanagari, arabe)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q python3-tk python3-venv xvfb imagemagick
+          sudo apt-get install -y -q python3-tk python3-venv xvfb imagemagick fonts-noto-cjk fonts-noto-core
           python3 -m venv .venv
           .venv/bin/pip install -q customtkinter pyinstaller
+          git fetch -q --depth 1 origin master
+          git worktree add -q avant FETCH_HEAD
 
-      - name: Fenêtre sous xvfb (captures, démarrage, CPU)
+      - name: Fenêtre sous xvfb (captures, démarrage, CPU), comparée à master (après un lancement de préchauffage)
         run: |
-          xvfb-run -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
+          .venv/bin/python -m compileall -q chaosdigits.py fenetre.py main.py avant/chaosdigits.py avant/fenetre.py
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py rechauffe
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py mesures-avant
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
           .venv/bin/python - <<'PY'
           import json
           m = json.load(open("captures/mesures-fenetre.json"))
+          a = json.load(open("mesures-avant/mesures-fenetre.json"))
           print(json.dumps(m, indent=2))
+          for cle in ("demarrage_s", "effets_complets", "effets_legers", "effets_aucun"):
+              print(f"{cle:16} avant (master) : {a.get(cle)}")
+              print(f"{'':16} après (v4)     : {m.get(cle)}")
           assert m["demarrage_s"] < 2, "lancement trop lent"
           assert m["effets_complets"]["images_par_s"] <= 15.5
+          assert all(m["polices"].values()), m["polices"]
           PY
 
       - name: Capture de la page --web (Chrome sans écran)
@@ -140,8 +161,10 @@ jobs:
           .venv/bin/python chaosdigits.py --web --no-browser --port 8765 &
           serveur=$!
           sleep 3
-          google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1100,900 \
-            --virtual-time-budget=4000 --screenshot="$PWD/captures/web.png" http://127.0.0.1:8765/
+          for lang in en ar; do
+            google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1100,900 \
+              --virtual-time-budget=4000 --screenshot="$PWD/captures/web-$lang.png" "http://127.0.0.1:8765/?lang=$lang"
+          done
           kill $serveur
           ls -l captures
 
@@ -156,18 +179,16 @@ jobs:
           . .venv/bin/activate
           grep -v "pip install" build.sh > build-ci.sh
           sh build-ci.sh
-          git fetch -q --depth 1 origin master
-          git worktree add -q avant FETCH_HEAD
           (cd avant && pyinstaller --noconsole --onefile --collect-data customtkinter \
             --add-data "assets/icon.ico:assets" --name avant main.py > /dev/null 2>&1)
           avant=$(stat -c %s avant/dist/avant); apres=$(stat -c %s dist/ChaosDigits-linux)
           echo "Taille avant (master) : $avant octets"
-          echo "Taille après (v3)     : $apres octets"
+          echo "Taille après (v4)     : $apres octets"
           echo "Écart                 : $((apres - avant)) octets"
           sha256sum dist/ChaosDigits-linux
-          test $((apres - avant)) -le 307200
-          env -u DISPLAY ./dist/ChaosDigits-linux 2>&1 | grep -q "aucun écran"
-          timeout 5 xvfb-run -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
+          test $((apres - avant)) -le 512000
+          env -u DISPLAY ./dist/ChaosDigits-linux 2>&1 | grep -q "no screen detected"
+          timeout 5 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
 
       - uses: actions/upload-artifact@v7
         with:
@@ -195,12 +216,35 @@ jobs:
           python-version: "3.12"
 
       - name: Installer customtkinter
-        run: python -m pip install customtkinter
-
-      - name: Fenêtre (captures PowerShell + System.Drawing)
         run: |
+          python -m pip install customtkinter
+          git fetch -q --depth 1 origin master
+          git worktree add -q avant FETCH_HEAD
+
+      - name: Fenêtre (captures PowerShell + System.Drawing), comparée à master (après un lancement de préchauffage)
+        run: |
+          python -m compileall -q chaosdigits.py fenetre.py main.py avant/chaosdigits.py avant/fenetre.py
+          python avant/.github/scripts/fenetre_ci.py rechauffe
+          python avant/.github/scripts/fenetre_ci.py mesures-avant
           python .github/scripts/fenetre_ci.py captures
-          Get-Content captures/mesures-fenetre.json
+          Write-Host "Après (v4) :"; Get-Content captures/mesures-fenetre.json
+          Write-Host "Avant (master) :"; Get-Content mesures-avant/mesures-fenetre.json
+
+      - name: Profil du lancement de la fenêtre (10 fonctions les plus lentes)
+        shell: python
+        run: |
+          import cProfile, pstats, sys, time
+          sys.path.insert(0, ".")
+          debut = time.perf_counter()
+          profil = cProfile.Profile()
+          profil.enable()
+          import fenetre
+          app = fenetre.App()
+          app.update()
+          profil.disable()
+          print(f"import + App() + update : {time.perf_counter() - debut:.3f} s")
+          pstats.Stats(profil).sort_stats("tottime").print_stats(10)
+          app.destroy()
 
       - name: Captures en base64 dans le journal
         shell: pwsh
@@ -217,10 +261,7 @@ jobs:
 
       - name: Construire la version master pour comparer
         shell: cmd
-        run: |
-          git fetch -q --depth 1 origin master
-          git worktree add -q avant FETCH_HEAD
-          cd avant && call build.bat < NUL
+        run: cd avant && call build.bat < NUL
 
       - name: Taille et SHA-256
         shell: pwsh
@@ -228,10 +269,10 @@ jobs:
           $avant = (Get-Item avant/dist/ChaosDigits.exe).Length
           $apres = (Get-Item dist/ChaosDigits.exe).Length
           Write-Host "Taille avant (master) : $avant octets"
-          Write-Host "Taille après (v3)     : $apres octets"
+          Write-Host "Taille après (v4)     : $apres octets"
           Write-Host "Écart                 : $($apres - $avant) octets"
           Write-Host "SHA-256 : $((Get-FileHash dist/ChaosDigits.exe -Algorithm SHA256).Hash)"
-          if ($apres - $avant -gt 307200) { throw "l'exécutable grossit de plus de 300 Ko" }
+          if ($apres - $avant -gt 512000) { throw "l'exécutable grossit de plus de 500 Ko" }
 
       - uses: actions/upload-artifact@v7
         with:
