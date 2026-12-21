@@ -857,9 +857,6 @@ class App(ctk.CTk):
                 self._disposition_changee()
         pas(1)
 
-    def _basculer_details(self):
-        self._basculer("details")
-
     def _cocher(self, regle):
         for cle, v in self.vars.items():
             v.set(regle(cle))

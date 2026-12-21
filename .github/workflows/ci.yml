@@ -26,42 +26,67 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Décodeur QR pour les tests (CI seulement)
-        run: python -m pip install zxing-cpp pillow
+      - name: Décodeur QR et pyflakes pour les tests (CI seulement)
+        run: python -m pip install zxing-cpp pillow pyflakes
+
+      - name: pyflakes
+        run: python -m pyflakes chaosdigits tests main.py chaosdigits.py .github/scripts
 
       - name: Tests (sans customtkinter)
         run: |
           python tests/test_moulin.py
           python tests/test_v3.py
           python tests/test_v4.py
+          python tests/test_v5.py
 
-      - name: Diagnostic
+      - name: Mode Chaos (--diagnostic)
         run: |
-          python chaosdigits.py --diagnostic
+          python -m chaosdigits --diagnostic
+          python chaosdigits.py --diagnostic --lang fr
           python main.py --diagnostic
+
+      - name: Installation pip et commande chaosdigits
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/venv-pip"
+          if [ -x "$RUNNER_TEMP/venv-pip/Scripts/python.exe" ]; then py="$RUNNER_TEMP/venv-pip/Scripts"; else py="$RUNNER_TEMP/venv-pip/bin"; fi
+          "$py/python" -m pip install -q .
+          cd "$RUNNER_TEMP"
+          "$py/chaosdigits" "EKL-XXXX" -n 3
+          "$py/chaosdigits" --verify "$("$py/chaosdigits" "EKL-XXXX" --check | tr -d "\r")"
+          "$py/python" -c "from chaosdigits import code, codes, verify, qr_png; print(codes('LOT-####-XXXX', 2))"
+
+      - name: Mesures avant (master) / après (v5) - import, 1000 codes, lignes de code
+        shell: bash
+        run: |
+          git fetch -q --depth 1 origin master
+          git worktree add -q avant FETCH_HEAD
+          python .github/scripts/mesures_v5.py avant .
 
       - name: Ligne de commande et vitesse
         shell: python
         run: |
           import re, subprocess, sys, time
-          sortie = subprocess.run([sys.executable, "chaosdigits.py", "EKL-XXXX", "-n", "5"], capture_output=True,
+          sortie = subprocess.run([sys.executable, "-m", "chaosdigits", "EKL-XXXX", "-n", "5"], capture_output=True,
                                   text=True, check=True).stdout.splitlines()
           print("\n".join(sortie))
           assert len(sortie) == 5 and all(re.fullmatch(r"EKL-[2-9A-HJ-NP-Z]{4}", c) for c in sortie), sortie
           sys.path.insert(0, ".")
           import chaosdigits as cd
           cd.code("X")
-          for motif in ("EKL-XXXX", "XXXXX-XXXXX-XXXXX-XXXXX", "X" * 16):
-              t0 = time.perf_counter()
-              liste = cd.codes(motif, 1000)
-              duree = time.perf_counter() - t0
-              print(f"1000 codes {motif} : {duree * 1000:.1f} ms")
-              assert duree < 0.5 and len(set(liste)) == 1000
+          for mode in ("secure", "chaos"):
+              for motif in ("EKL-XXXX", "XXXXX-XXXXX-XXXXX-XXXXX", "X" * 16):
+                  t0 = time.perf_counter()
+                  liste = cd.codes(motif, 1000, mode=mode)
+                  duree = time.perf_counter() - t0
+                  print(f"1000 codes {motif} ({mode}) : {duree * 1000:.1f} ms")
+                  assert duree < 0.5 and len(set(liste)) == 1000
           for args in (["--memorable", "-n", "3"], ["PROMO-XXXX", "-n", "3", "--check"], ["LOT-###-XXX", "-n", "3"],
-                       ["EKL-XXXX", "-n", "3", "--lang", "ja"]):
-              print(args, subprocess.run([sys.executable, "chaosdigits.py", *args], capture_output=True, text=True,
+                       ["EKL-XXXX", "-n", "3", "--lang", "ja"], ["EKL-XXXX", "-n", "3", "--chaos"]):
+              print(args, subprocess.run([sys.executable, "-m", "chaosdigits", *args], capture_output=True, text=True,
                                          check=True).stdout.split())
           code_c = cd.codes("PROMO-XXXX", 1, check=True)[0]
+          assert subprocess.run([sys.executable, "-m", "chaosdigits", "--verify", code_c]).returncode == 0
           assert subprocess.run([sys.executable, "chaosdigits.py", "--verify", code_c]).returncode == 0
 
   sans-tkinter:
@@ -81,18 +106,31 @@ jobs:
           python tests/test_moulin.py
           python tests/test_v3.py
           env -u CI python tests/test_v4.py
+          env -u CI python tests/test_v5.py
 
-      - name: CLI et diagnostic
+      - name: CLI et Mode Chaos (--diagnostic)
         run: |
+          python -m chaosdigits "EKL-XXXX" -n 5
+          python -m chaosdigits "EKL-XXXX" -n 5 --chaos
           python chaosdigits.py "EKL-XXXX" -n 5
-          python chaosdigits.py --diagnostic
+          python -m chaosdigits --diagnostic
+
+      - name: --host refusé sans --allow-remote
+        shell: bash
+        run: |
+          set +e
+          python -m chaosdigits --web --host 0.0.0.0 --no-browser 2> refus.txt; code=$?
+          set -e
+          cat refus.txt
+          test "$code" = 1
+          grep -q "only listens on 127.0.0.1" refus.txt
 
       - name: Mode --web (requête sur 127.0.0.1)
         shell: python
         run: |
           import json, subprocess, sys, urllib.request
-          p = subprocess.Popen([sys.executable, "chaosdigits.py", "--web", "--port", "8765"], stdout=subprocess.PIPE,
-                               text=True)
+          p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--port", "8765"],
+                               stdout=subprocess.PIPE, text=True)
           try:
               ligne = p.stdout.readline().strip()
               print(ligne)
@@ -118,7 +156,7 @@ jobs:
           cat erreur.txt
           test "$code" = 1 && test "$code2" = 1
           grep -q "sudo apt install python3-tk" erreur.txt
-          grep -q "chaosdigits.py --web" erreur.txt
+          grep -q "python -m chaosdigits --web" erreur.txt
           ! grep -q Traceback erreur.txt
 
   linux:
@@ -139,7 +177,7 @@ jobs:
 
       - name: Fenêtre sous xvfb (captures, démarrage, CPU), comparée à master (après un lancement de préchauffage)
         run: |
-          .venv/bin/python -m compileall -q chaosdigits.py fenetre.py main.py avant/chaosdigits.py avant/fenetre.py
+          .venv/bin/python -m compileall -q chaosdigits main.py avant/chaosdigits.py avant/fenetre.py
           xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py rechauffe
           xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py mesures-avant
           xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
@@ -150,7 +188,7 @@ jobs:
           print(json.dumps(m, indent=2))
           for cle in ("demarrage_s", "effets_complets", "effets_legers", "effets_aucun"):
               print(f"{cle:16} avant (master) : {a.get(cle)}")
-              print(f"{'':16} après (v4)     : {m.get(cle)}")
+              print(f"{'':16} après (v5)     : {m.get(cle)}")
           assert m["demarrage_s"] < 2, "lancement trop lent"
           assert m["effets_complets"]["images_par_s"] <= 15.5
           assert all(m["polices"].values()), m["polices"]
@@ -158,7 +196,7 @@ jobs:
 
       - name: Capture de la page --web (Chrome sans écran)
         run: |
-          .venv/bin/python chaosdigits.py --web --no-browser --port 8765 &
+          .venv/bin/python -m chaosdigits --web --no-browser --port 8765 &
           serveur=$!
           sleep 3
           for lang in en ar; do
@@ -183,11 +221,13 @@ jobs:
             --add-data "assets/icon.ico:assets" --name avant main.py > /dev/null 2>&1)
           avant=$(stat -c %s avant/dist/avant); apres=$(stat -c %s dist/ChaosDigits-linux)
           echo "Taille avant (master) : $avant octets"
-          echo "Taille après (v4)     : $apres octets"
+          echo "Taille après (v5)     : $apres octets"
           echo "Écart                 : $((apres - avant)) octets"
           sha256sum dist/ChaosDigits-linux
           test $((apres - avant)) -le 512000
           env -u DISPLAY ./dist/ChaosDigits-linux 2>&1 | grep -q "no screen detected"
+          ./dist/ChaosDigits-linux --diagnostic | tee diag-exe.txt
+          grep -q "HMAC-DRBG" diag-exe.txt
           timeout 5 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
 
       - uses: actions/upload-artifact@v7
@@ -223,11 +263,11 @@ jobs:
 
       - name: Fenêtre (captures PowerShell + System.Drawing), comparée à master (après un lancement de préchauffage)
         run: |
-          python -m compileall -q chaosdigits.py fenetre.py main.py avant/chaosdigits.py avant/fenetre.py
+          python -m compileall -q chaosdigits main.py avant/chaosdigits.py avant/fenetre.py
           python avant/.github/scripts/fenetre_ci.py rechauffe
           python avant/.github/scripts/fenetre_ci.py mesures-avant
           python .github/scripts/fenetre_ci.py captures
-          Write-Host "Après (v4) :"; Get-Content captures/mesures-fenetre.json
+          Write-Host "Après (v5) :"; Get-Content captures/mesures-fenetre.json
           Write-Host "Avant (master) :"; Get-Content mesures-avant/mesures-fenetre.json
 
       - name: Profil du lancement de la fenêtre (10 fonctions les plus lentes)
@@ -238,7 +278,7 @@ jobs:
           debut = time.perf_counter()
           profil = cProfile.Profile()
           profil.enable()
-          import fenetre
+          from chaosdigits.ui import fenetre
           app = fenetre.App()
           app.update()
           profil.disable()
@@ -269,7 +309,7 @@ jobs:
           $avant = (Get-Item avant/dist/ChaosDigits.exe).Length
           $apres = (Get-Item dist/ChaosDigits.exe).Length
           Write-Host "Taille avant (master) : $avant octets"
-          Write-Host "Taille après (v4)     : $apres octets"
+          Write-Host "Taille après (v5)     : $apres octets"
           Write-Host "Écart                 : $($apres - $avant) octets"
           Write-Host "SHA-256 : $((Get-FileHash dist/ChaosDigits.exe -Algorithm SHA256).Hash)"
           if ($apres - $avant -gt 512000) { throw "l'exécutable grossit de plus de 500 Ko" }

@@ -239,7 +239,7 @@ class HmacDrbg:
 
     def __init__(self, entropie, nonce=b"", personnalisation=b""):
         if len(entropie) < 32:
-            raise ValueError("HMAC-DRBG : au moins 32 octets d'entropie sont nécessaires.")
+            raise ValueError("HMAC-DRBG needs at least 32 bytes of entropy.")
         self._k, self._v = b"\x00" * 32, b"\x01" * 32
         self._maj(bytes(entropie) + bytes(nonce) + bytes(personnalisation))
         self._compteur = 1
@@ -257,9 +257,9 @@ class HmacDrbg:
 
     def generer(self, n, additionnel=b""):
         if not 0 <= n <= self.MAX_DEMANDE:
-            raise ValueError("HMAC-DRBG : demande trop grande.")
+            raise ValueError("HMAC-DRBG request too large.")
         if self._compteur > self.MAX_REENSEMENCEMENT:
-            raise RuntimeError("HMAC-DRBG : réensemencement nécessaire.")
+            raise RuntimeError("HMAC-DRBG must be reseeded.")
         if additionnel:
             self._maj(additionnel)
         sortie = bytearray()

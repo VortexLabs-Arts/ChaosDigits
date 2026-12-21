@@ -344,12 +344,11 @@ class _Etat:
     def __init__(self):
         self.verrou = threading.Lock()
         self.drbg = None
-        self.octets_graine = 0
 
     def ensemencer(self, graine):
         drbg = HmacDrbg(melange(graine), secrets.token_bytes(16), PERSONNALISATION)
         with self.verrou:
-            self.drbg, self.octets_graine = drbg, len(graine)
+            self.drbg = drbg
 
     def octets(self, n):
         with self.verrou:
@@ -372,10 +371,6 @@ def ensemencer(graine):
 
 def tirage():
     return _ETAT.tirage()
-
-
-def pret():
-    return _ETAT.drbg is not None
 
 
 def diagnostic(lang=None):

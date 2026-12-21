@@ -4,15 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chaosdigits"
-version = "4.0.0"
-description = "Unique codes (promo, licenses, invitations, tickets) from a pattern like EKL-XXXX, with QR codes, check characters and 10 languages, without any dependency."
+version = "5.0.0"
+description = "Unique codes (promo, licenses, invitations, tickets) from a pattern like EKL-XXXX: secure by default (os.urandom), QR codes, check characters, 10 languages, no dependency."
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.8"
 dependencies = []
 
+[project.optional-dependencies]
+window = ["customtkinter"]
+
 [project.scripts]
-chaosdigits = "chaosdigits:main"
+chaosdigits = "chaosdigits.cli:main"
+
+[project.gui-scripts]
+chaosdigits-window = "chaosdigits.ui.lanceur:main"
 
 [tool.setuptools]
-py-modules = ["chaosdigits"]
+packages = ["chaosdigits", "chaosdigits.ui"]

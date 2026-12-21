@@ -16,40 +16,61 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
 
 import chaosdigits as cd  # noqa: E402
+from chaosdigits import core, i18n, registry, words  # noqa: E402
+from chaosdigits.sensors_common import CATEGORIES  # noqa: E402
+from chaosdigits.sensors_linux import SOURCES_LINUX  # noqa: E402
+from chaosdigits.ui.theme import PRESETS  # noqa: E402
 
-SCRIPT = os.path.join(RACINE, "chaosdigits.py")
+PAQUET = os.path.join(RACINE, "chaosdigits")
+
+
+def sources_windows():
+    try:
+        from chaosdigits.sensors_windows import SOURCES
+    except (ImportError, ValueError):
+        return []
+    return SOURCES
+
+
+def fichiers_python():
+    for dossier, _sous, fichiers in os.walk(PAQUET):
+        for f in sorted(fichiers):
+            if f.endswith(".py"):
+                yield os.path.join(dossier, f)
+    yield os.path.join(RACINE, "main.py")
+    yield os.path.join(RACINE, "chaosdigits.py")
 
 
 def cli(*args, env=None):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
-    return subprocess.run([sys.executable, SCRIPT] + list(args), capture_output=True, text=True, encoding="utf-8",
-                          env=env, timeout=120)
+    return subprocess.run([sys.executable, "-m", "chaosdigits"] + list(args), capture_output=True, text=True,
+                          encoding="utf-8", env=env, timeout=120, cwd=RACINE)
 
 
 def test_langues_completes():
     assert cd.LANGUES == ("en", "fr", "de", "ar", "ja", "zh", "ko", "it", "es", "hi")
-    assert set(cd.TEXTES) == set(cd.LANGUES) == set(cd.NOMS_LANGUES)
-    reference = cd.TEXTES["en"]
-    for lang, table in cd.TEXTES.items():
+    assert set(i18n.TEXTES) == set(cd.LANGUES) == set(cd.NOMS_LANGUES)
+    reference = i18n.TEXTES["en"]
+    for lang, table in i18n.TEXTES.items():
         assert set(table) == set(reference), (lang, sorted(set(reference) ^ set(table)))
         for cle, valeur in table.items():
             assert isinstance(valeur, str) and valeur.strip(), (lang, cle)
             attendus = set(re.findall(r"\{(\w+)\}", reference[cle]))
             assert set(re.findall(r"\{(\w+)\}", valeur)) == attendus, (lang, cle)
-    for s in cd.SOURCES + cd.SOURCES_LINUX:
+    for s in sources_windows() + SOURCES_LINUX:
         assert s[2] in reference, s[0]
-    for cat in cd.CATEGORIES:
+    for cat in CATEGORIES:
         assert "cat_" + cat in reference
-    for p in cd.PRESETS:
+    for p in PRESETS:
         assert "preset_" + p[0] in reference
 
 
 def test_aucun_texte_en_dur_hors_dictionnaire():
-    for nom in ("chaosdigits.py", "fenetre.py", "main.py"):
-        with open(os.path.join(RACINE, nom), encoding="utf-8") as f:
+    for nom in fichiers_python():
+        if nom.endswith("i18n.py"):
+            continue
+        with open(nom, encoding="utf-8") as f:
             source = f.read()
-        if nom == "chaosdigits.py":
-            source = source[:source.index("\nTEXTES = {")]
         for interdit in ("Clique sur Générer", "Tout copier", "Copié !", "Rien à copier", "Enregistré :",
                          "Copy all", "Nothing to copy", "Click Generate"):
             assert interdit not in source, (nom, interdit)
@@ -77,10 +98,9 @@ def test_langue_systeme_et_repli():
 
 
 def test_filtre_cent_mille_codes():
-    mots = cd.mots_genants()
+    mots = core.mots_genants()
     assert len(mots) >= 80 and all(re.fullmatch(r"[A-Z]+", m) for m in mots)
-    with open(SCRIPT, encoding="utf-8") as f:
-        source = f.read()
+    source = "".join(open(nom, encoding="utf-8").read() for nom in fichiers_python())
     for mot in ("FUCK", "MERDE", "PUTA", "SCHEISSE", "CAZZO", "CONNARD"):
         assert mot in mots and mot not in source and mot.lower() not in source, mot
     assert cd.contient_mot_genant("AB-FUCK") and cd.contient_mot_genant("PUT4") and cd.contient_mot_genant("5H1T")
@@ -94,7 +114,7 @@ def test_filtre_cent_mille_codes():
         brut = cd.codes(motif, 50000, alphabet, safe=False)
         assert any(exemple_mot.search(c.translate(str.maketrans("01345", "OIEAS"))) for c in brut), motif
     print(f"  100 000 codes filtrés en {time.perf_counter() - debut:.1f} s")
-    assert all(not cd.contient_mot_genant(c, cd._masque(cd._analyser("SEXY-XXXX")[3]))
+    assert all(not cd.contient_mot_genant(c, core._masque(core._analyser("SEXY-XXXX")[3]))
                for c in cd.codes("SEXY-XXXX", 300))
 
 
@@ -127,13 +147,13 @@ def test_motif_simple():
     for prefixe in ("XMAS", "N#1", "a\\b"):
         motif = cd.motif_simple(prefixe, "-", 4)
         assert all(c.startswith(prefixe + "-") for c in cd.codes(motif, 50)), prefixe
-    for longueur in cd.LONGUEURS:
+    for longueur in core.LONGUEURS:
         assert cd.motif_simple("P", "-", longueur).count("X") == longueur
 
 
 def test_controle_tables():
     for alphabet, symboles in cd.ALPHABETS.items():
-        table, n = cd._table_controle(alphabet), len(symboles)
+        table, n = core._table_controle(alphabet), len(symboles)
         for x in range(n):
             assert sorted(table[x]) == list(range(n)) and sorted(r[x] for r in table) == list(range(n))
             assert table[x][x] == 0
@@ -169,10 +189,10 @@ def test_controle_detecte_erreurs():
 
 def test_memorables():
     for lang in ("en", "fr"):
-        mots = cd.MOTS[lang].split()
+        mots = words.MOTS[lang].split()
         assert 450 <= len(mots) <= 700 and len(set(mots)) == len(mots), lang
         assert all(re.fullmatch(r"[a-z]{2,12}", m) for m in mots), lang
-        assert not set(m.upper() for m in mots) & set(cd.mots_genants()), lang
+        assert not set(m.upper() for m in mots) & set(core.mots_genants()), lang
         ensemble = set(mots)
         for nb in (2, 3):
             liste = cd.codes(n=500, memorable=True, words=nb, lang=lang)
@@ -182,7 +202,7 @@ def test_memorables():
                 assert len(morceaux) == nb + 1 and re.fullmatch(r"\d{4}", morceaux[-1]), c
                 assert all(m in ensemble for m in morceaux[:-1]), c
     assert all(c.startswith("VIP_") and c.count("_") == 3 for c in cd.codes("VIP", 20, memorable=True, sep="_"))
-    assert cd.codes(n=3, memorable=True, lang="ja")[0].split("-")[0] in cd.MOTS["en"].split()
+    assert cd.codes(n=3, memorable=True, lang="ja")[0].split("-")[0] in words.MOTS["en"].split()
     for erreur in (lambda: cd.codes(n=3, memorable=True, words=4), lambda: cd.codes(n=0, memorable=True)):
         try:
             erreur()
@@ -202,7 +222,7 @@ def test_registre_entre_deux_lancements():
         assert not set(a) & set(b) and len(set(a) | set(b)) == 99
         r3 = cli("XX", "-n", "1", "--alphabet", "chiffres", "--registry", base)
         assert r3.returncode == 1 and "Not enough free combinations" in r3.stderr, r3.stderr
-        registre = cd.Registre(base)
+        registre = registry.Registre(base)
         assert registre.compter() == 99
         registre.fermer()
         cd.vider_registre(base)
@@ -340,9 +360,9 @@ def test_cli_v4():
 
 
 def test_web_v4():
-    p = subprocess.Popen([sys.executable, SCRIPT, "--web", "--no-browser", "--port", "0"], stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                         env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                         env=dict(os.environ, PYTHONIOENCODING="utf-8"), cwd=RACINE)
     try:
         url = p.stdout.readline().split(": ", 1)[1].strip()
 
@@ -355,23 +375,23 @@ def test_web_v4():
         page = urllib.request.urlopen(url, timeout=10).read().decode("utf-8")
         for lang in cd.LANGUES:
             assert cd.NOMS_LANGUES[lang] in page
-        _type, corps = poster("/api/exemple", {"motif": "SOLDES-XXXXX"})
+        _type, corps = poster("api/exemple", {"motif": "SOLDES-XXXXX"})
         assert json.loads(corps)["exemple"] == "SOLDES-7K3P9"
-        _type, corps = poster("/api/codes", {"motif": "LOT-##-XXXX", "n": 5, "check": True, "start": 7})
+        _type, corps = poster("api/codes", {"motif": "LOT-##-XXXX", "n": 5, "check": True, "start": 7})
         liste = json.loads(corps)["codes"]
         assert liste[0].startswith("LOT-07-") and all(cd.verify(c) for c in liste)
-        _type, corps = poster("/api/codes", {"memorable": True, "motif": "", "n": 3, "words": 3, "lang": "fr"})
+        _type, corps = poster("api/codes", {"memorable": True, "motif": "", "n": 3, "words": 3, "lang": "fr"})
         assert all(len(c.split("-")) == 4 for c in json.loads(corps)["codes"])
-        _type, corps = poster("/api/verifier", {"code": liste[0]})
+        _type, corps = poster("api/verifier", {"code": liste[0]})
         assert json.loads(corps) == {"valide": True}
-        type_contenu, corps = poster("/api/zip", {"codes": liste})
+        type_contenu, corps = poster("api/zip", {"codes": liste})
         assert type_contenu == "application/zip" and len(zipfile.ZipFile(io.BytesIO(corps)).namelist()) == 5
-        type_contenu, corps = poster("/api/csv", {"codes": liste, "lang": "de"})
+        type_contenu, corps = poster("api/csv", {"codes": liste, "lang": "de"})
         assert corps.startswith(b"\xef\xbb\xbf") and "Datum" in corps.decode("utf-8-sig")
         with urllib.request.urlopen(url + "api/qr?code=EKL-7K3P", timeout=10) as r:
             assert r.headers.get("Content-Type") == "image/png" and r.read().startswith(b"\x89PNG")
         try:
-            poster("/api/codes", {"motif": "EKL", "n": 1, "lang": "ja"})
+            poster("api/codes", {"motif": "EKL", "n": 1, "lang": "ja"})
         except urllib.error.HTTPError as e:
             assert json.loads(e.read())["erreur"] == cd.texte("err_no_x", "ja")
         else:
