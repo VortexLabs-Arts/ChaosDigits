@@ -82,9 +82,12 @@ def main():
         return action
 
     etapes += [
-        (3000, lambda: generer(1)),
-        (800, lambda: capture("fenetre-en")),
-        (100, mesurer_cpu("effets_complets", 5, "complets")),
+        (3000, mesurer_cpu("effets_complets", 5, "complets")),
+        (100, lambda: generer(1)),
+        (600, lambda: capture("fenetre-en")),
+        (100, mesurer_cpu("effets_legers", 4, "legers")),
+        (100, mesurer_cpu("effets_aucun", 3, "aucun")),
+        (100, lambda: app.aquarium.appliquer("complets")),
         (200, app._basculer_menu_langue),
         (500, lambda: capture("menu-langue")),
         (100, lambda: app._choisir_langue("fr")),
@@ -108,9 +111,7 @@ def main():
         (100, lambda: app._basculer("details")),
         (1200, lambda: capture("details")),
         (100, lambda: app._basculer("details")),
-        (600, mesurer_cpu("effets_legers", 4, "legers")),
-        (100, mesurer_cpu("effets_aucun", 4, "aucun")),
-        (100, lambda: fin()),
+        (300, lambda: fin()),
     ]
 
     def fin():

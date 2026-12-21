@@ -230,6 +230,22 @@ jobs:
           Write-Host "Après (v4) :"; Get-Content captures/mesures-fenetre.json
           Write-Host "Avant (master) :"; Get-Content mesures-avant/mesures-fenetre.json
 
+      - name: Profil du lancement de la fenêtre (10 fonctions les plus lentes)
+        shell: python
+        run: |
+          import cProfile, pstats, sys, time
+          sys.path.insert(0, ".")
+          debut = time.perf_counter()
+          profil = cProfile.Profile()
+          profil.enable()
+          import fenetre
+          app = fenetre.App()
+          app.update()
+          profil.disable()
+          print(f"import + App() + update : {time.perf_counter() - debut:.3f} s")
+          pstats.Stats(profil).sort_stats("tottime").print_stats(10)
+          app.destroy()
+
       - name: Captures en base64 dans le journal
         shell: pwsh
         run: |
