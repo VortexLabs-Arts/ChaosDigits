@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 
 DEPART = time.perf_counter()
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,10 +24,11 @@ def main():
     os.makedirs(dossier, exist_ok=True)
     app = fenetre.App()
     origine = app.report_callback_exception
+    erreurs = []
 
     def erreur(exc, val, tb):
-        import traceback
         traceback.print_exception(exc, val, tb)
+        erreurs.append(exc.__name__)
         origine(exc, val, tb)
         app.after(100, suite)
     app.report_callback_exception = erreur
@@ -122,6 +124,8 @@ def main():
 
     app.after_idle(lambda: app.after(1, depart))
     app.mainloop()
+    if erreurs:
+        sys.exit(f"Erreurs dans la fenêtre : {erreurs}")
 
 
 if __name__ == "__main__":
