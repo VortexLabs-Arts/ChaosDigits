@@ -230,6 +230,9 @@ def test_numerotation():
     assert cd.codes("A#-X", 3, start=8, safe=False)[2].startswith("A10-")
     assert [c[:3] for c in cd.codes("##-X", 3, start=0)] == ["00-", "01-", "02-"]
     assert len(cd.codes("N-###-X", 200, "chiffres")) == 200
+    tous = cd.codes("LOT-####-XXXX", 9999)
+    assert len(set(tous)) == 9999 and tous[454].startswith("LOT-0455-")
+    assert not any(cd.contient_mot_genant(c[9:]) for c in tous)
     r = cli("INV-###-XX", "-n", "3", "--start", "41")
     assert r.returncode == 0 and [c[:7] for c in r.stdout.split()] == ["INV-041", "INV-042", "INV-043"]
     assert cli("####", "-n", "3").returncode == 1

@@ -1691,7 +1691,7 @@ def _filtre():
 
 
 def _masque(forme):
-    return [c in "\x01\x02" for c in forme.upper() if c in "\x01\x02" or ("A" <= c <= "Z" or "0" <= c <= "9")]
+    return [c == "\x01" for c in forme.upper() if c in "\x01\x02" or ("A" <= c <= "Z" or "0" <= c <= "9")]
 
 
 def contient_mot_genant(texte_code, masque=None):
