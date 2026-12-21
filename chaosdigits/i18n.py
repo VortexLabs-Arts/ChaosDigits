@@ -56,7 +56,7 @@ def langue_systeme():
 
 TEXTES = {
     "en": {
-        "app_sous": "Unique codes, truly random. Everything stays on this computer.",
+        "app_sous": "Unique codes, secure by default. Everything stays on this computer.",
         "preset_digits": "Digits",
         "preset_promo": "Promo code",
         "preset_licence": "License key",
@@ -289,7 +289,7 @@ TEXTES = {
         "diag_mix": "Chaos mode: this seed and the 27-formula mill are mixed with os.urandom(32) (blake2b), then an HMAC-DRBG draws the characters.",
     },
     "fr": {
-        "app_sous": "Des codes uniques, vraiment aléatoires. Tout reste sur cet ordinateur.",
+        "app_sous": "Des codes uniques, sûrs par défaut. Tout reste sur cet ordinateur.",
         "preset_digits": "Chiffres",
         "preset_promo": "Code promo",
         "preset_licence": "Clé de licence",
@@ -522,7 +522,7 @@ TEXTES = {
         "diag_mix": "Mode Chaos : cette graine et le moulin de 27 formules sont mélangés avec os.urandom(32) (blake2b), puis un HMAC-DRBG tire les caractères.",
     },
     "de": {
-        "app_sous": "Eindeutige Codes, wirklich zufällig. Alles bleibt auf diesem Computer.",
+        "app_sous": "Eindeutige Codes, standardmäßig sicher. Alles bleibt auf diesem Computer.",
         "preset_digits": "Ziffern",
         "preset_promo": "Gutschein",
         "preset_licence": "Lizenzschlüssel",
@@ -755,7 +755,7 @@ TEXTES = {
         "diag_mix": "Chaos-Modus: Dieser Startwert und die Mühle mit 27 Formeln werden mit os.urandom(32) gemischt (blake2b), dann zieht ein HMAC-DRBG die Zeichen.",
     },
     "ar": {
-        "app_sous": "رموز فريدة وعشوائية حقًا. كل شيء يبقى على هذا الحاسوب.",
+        "app_sous": "رموز فريدة وآمنة افتراضيًا. كل شيء يبقى على هذا الحاسوب.",
         "preset_digits": "أرقام",
         "preset_promo": "رمز ترويجي",
         "preset_licence": "مفتاح ترخيص",
@@ -988,7 +988,7 @@ TEXTES = {
         "diag_mix": "وضع الفوضى: تُمزج هذه البذرة وطاحونة الصيغ الـ27 مع os.urandom(32) (blake2b)، ثم يسحب HMAC-DRBG الأحرف.",
     },
     "ja": {
-        "app_sous": "重複しない、本当にランダムなコード。すべてこのコンピューターの中だけで完結します。",
+        "app_sous": "重複しない、標準で安全なコード。すべてこのコンピューターの中だけで完結します。",
         "preset_digits": "数字",
         "preset_promo": "クーポン",
         "preset_licence": "ライセンスキー",
@@ -1221,7 +1221,7 @@ TEXTES = {
         "diag_mix": "カオスモード：このシードと27式のミルを os.urandom(32) と混ぜ（blake2b）、HMAC-DRBG が文字を引きます。",
     },
     "zh": {
-        "app_sous": "唯一的代码，真正随机。一切都留在这台电脑上。",
+        "app_sous": "唯一的代码，默认安全。一切都留在这台电脑上。",
         "preset_digits": "数字",
         "preset_promo": "优惠码",
         "preset_licence": "许可证密钥",
@@ -1454,7 +1454,7 @@ TEXTES = {
         "diag_mix": "混沌模式：此种子和 27 个公式的磨盘与 os.urandom(32) 混合（blake2b），再由 HMAC-DRBG 抽取字符。",
     },
     "ko": {
-        "app_sous": "중복 없는, 진짜 무작위 코드. 모든 것이 이 컴퓨터 안에만 있습니다.",
+        "app_sous": "중복 없는, 기본적으로 안전한 코드. 모든 것이 이 컴퓨터 안에만 있습니다.",
         "preset_digits": "숫자",
         "preset_promo": "프로모션 코드",
         "preset_licence": "라이선스 키",
@@ -1687,7 +1687,7 @@ TEXTES = {
         "diag_mix": "카오스 모드: 이 시드와 27개 공식의 맷돌을 os.urandom(32)과 섞고(blake2b), HMAC-DRBG가 문자를 뽑습니다.",
     },
     "it": {
-        "app_sous": "Codici unici, davvero casuali. Tutto resta su questo computer.",
+        "app_sous": "Codici unici, sicuri per impostazione predefinita. Tutto resta su questo computer.",
         "preset_digits": "Cifre",
         "preset_promo": "Codice promo",
         "preset_licence": "Chiave di licenza",
@@ -1920,7 +1920,7 @@ TEXTES = {
         "diag_mix": "Modalità Caos: questo seme e il mulino di 27 formule sono mescolati con os.urandom(32) (blake2b), poi un HMAC-DRBG estrae i caratteri.",
     },
     "es": {
-        "app_sous": "Códigos únicos, realmente aleatorios. Todo se queda en este ordenador.",
+        "app_sous": "Códigos únicos, seguros por defecto. Todo se queda en este ordenador.",
         "preset_digits": "Dígitos",
         "preset_promo": "Código promo",
         "preset_licence": "Clave de licencia",
@@ -2153,7 +2153,7 @@ TEXTES = {
         "diag_mix": "Modo Caos: esta semilla y el molino de 27 fórmulas se mezclan con os.urandom(32) (blake2b) y luego un HMAC-DRBG extrae los caracteres.",
     },
     "hi": {
-        "app_sous": "अनोखे कोड, सचमुच यादृच्छिक। सब कुछ इसी कंप्यूटर पर रहता है।",
+        "app_sous": "अनोखे कोड, डिफ़ॉल्ट रूप से सुरक्षित। सब कुछ इसी कंप्यूटर पर रहता है।",
         "preset_digits": "अंक",
         "preset_promo": "प्रोमो कोड",
         "preset_licence": "लाइसेंस कुंजी",

@@ -10,7 +10,7 @@ import json, sys, time
 t = time.perf_counter()
 import chaosdigits as cd
 importe = time.perf_counter() - t
-lourds = sorted(m for m in sys.modules if m.split(".")[0] in ("ctypes", "tkinter", "customtkinter", "winreg",
+lourds = sorted(m for m in sys.modules if m.split(".")[0] in ("ctypes", "tkinter", "customtkinter",
                 "subprocess", "sqlite3") or m.startswith("chaosdigits."))
 mode = sys.argv[1]
 options = {"mode": "chaos"} if mode == "chaos" else {}

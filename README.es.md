@@ -5,15 +5,15 @@
 # 🎲 ChaosDigits
 
 > **Códigos únicos en un clic**: códigos promocionales, claves de licencia, códigos PIN, invitaciones, entradas, identificadores…
-> Todo se queda en tu ordenador (Windows, Linux o macOS): sin cuenta, sin servidor remoto, sin internet.
+> **Seguro por defecto** (`os.urandom`), instantáneo, y todo se queda en tu ordenador: sin cuenta, sin servidor, sin internet.
+
+ChaosDigits convierte un patrón como `PROMO-XXXXX` en todos los códigos distintos que necesites. Es una ventana (Windows, Linux, macOS), un comando, una página en tu navegador y una pequeña biblioteca de Python. Un **Modo Caos** opcional y didáctico muestra la entropía de los sensores de tu ordenador.
 
 ![La ventana de ChaosDigits y su acuario ASCII](docs/captures/fenetre-en-linux.png)
 
-ChaosDigits está hecho para **códigos promocionales, licencias, invitaciones, entradas e identificadores**. Para **contraseñas**, usa un gestor de contraseñas (Bitwarden, KeePass…).
-
-| Menú de idiomas | Opciones | Código QR |
+| Opciones | Código QR | Modo Caos (Detalles) |
 |---|---|---|
-| ![Menú de idiomas](docs/captures/menu-langue-linux.png) | ![Panel de opciones](docs/captures/options-linux.png) | ![Un código QR](docs/captures/qr-linux.png) |
+| ![Panel de opciones](docs/captures/options-linux.png) | ![Un código QR](docs/captures/qr-linux.png) | ![El Modo Caos en el panel Detalles](docs/captures/mode-chaos-linux.png) |
 
 | Francés | Japonés | `--web` en árabe |
 |---|---|---|
@@ -21,172 +21,113 @@ ChaosDigits está hecho para **códigos promocionales, licencias, invitaciones, 
 
 ---
 
-## 🚀 Cómo usarlo en 3 pasos
+## 📦 Instalación
 
-1. **Descargar**: toma `ChaosDigits.exe` (Windows) o `ChaosDigits-linux` en la pestaña **Releases** y haz doble clic.
-2. **Elegir un modelo**: *Dígitos*, *Código promo*, *Clave de licencia*, *Código PIN*, *Letras + dígitos*, *Fácil de recordar* o *Entrada QR*.
-3. **Hacer clic en Generar**: los códigos aparecen al instante. Haz clic en un código para copiarlo, o usa **Copiar todo** / **Guardar** (texto, CSV para Excel o todos los QR en un .zip).
+| Tienes | Haz esto |
+|---|---|
+| Windows | descarga `ChaosDigits.exe` en la pestaña **Releases** y haz doble clic |
+| Linux con escritorio | descarga `ChaosDigits-linux` y luego `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
+| Python 3.8+ (cualquier sistema) | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits` (o `pip install …`), luego `chaosdigits "EKL-XXXX" -n 10` |
+| El código fuente | `pip install customtkinter`, luego `python main.py` (ventana) o `python -m chaosdigits` (comando) |
 
-No hay nada más que hacer. ChaosDigits se abre en el idioma de tu sistema (10 idiomas, botón 🌐 arriba a la izquierda, la elección se recuerda) y prepara su azar en segundo plano.
-
-Detrás de las tarjetas nadan algunos peces hechos de caracteres ASCII (un acuario dibujado por el código, sin imagen). Para una ventana quieta: **Detalles → Efectos → Ninguno** (se recuerda), `python main.py --no-effects` o `CHAOSDIGITS_EFFECTS=off`.
+En Linux, la ventana lanzada desde el código fuente también necesita `sudo apt install python3-tk`. El motor, el comando y `--web` solo necesitan Python.
 
 ---
 
-## 🧰 Los modelos
+## 🚀 3 pasos
 
-| Modelo | Prefijo | Separador | Longitud | Ejemplo |
-|---|---|---|---|---|
-| Dígitos | (ninguno) | (ninguno) | 16 | `4821937560482193` |
-| Código promo | `PROMO` | `-` | 5 | `PROMO-7K3P9` |
-| Clave de licencia | (ninguno) | `-` | 20 | `7K3P9-QM4C2-HXR6T-WNF8J` |
-| Código PIN | (ninguno) | (ninguno) | 6 | `482193` |
-| Letras + dígitos | (ninguno) | (ninguno) | 12 | `7K3P9QM4C2HX` |
-| Fácil de recordar | (ninguno) | `-` | 2 palabras | `blue-tiger-4821` |
-| Entrada QR | `TICKET` | `-` | 10 | `TICKET-7K3P9-QM4C2` + su código QR |
+1. **Abre ChaosDigits**: arranca en el idioma de tu sistema (10 idiomas, botón 🌐, la elección se recuerda).
+2. **Elige un modelo**: *Dígitos*, *Código promo*, *Clave de licencia*, *Código PIN*, *Letras + dígitos*, *Fácil de recordar* o *Entrada QR*.
+3. **Haz clic en Generar**: los códigos aparecen al instante. Haz clic en un código para copiarlo, o usa **Copiar todo** / **Guardar** (texto, CSV para Excel, todos los QR en un .zip).
 
 ---
 
 ## 🏷️ Prefijo, separador, longitud
 
-La pantalla principal tiene 3 campos simples: **Prefijo** (por ejemplo `PROMO`), **Separador** (`-`, ninguno, espacio, `_` o `.`) y **Longitud**. El patrón se construye solo: `PROMO` + `-` + 5 caracteres = `PROMO-XXXXX`. Cambia `PROMO` por `OFERTA` y todo se actualiza.
+Tres campos construyen el patrón por ti: **Prefijo** `PROMO` + **Separador** `-` + **Longitud** 5 = `PROMO-XXXXX`. El **Ejemplo** gris a la derecha (`PROMO-7K3P9`) muestra la forma de un código y nunca se genera.
 
-A la derecha, un **Ejemplo** en gris cursiva muestra cómo será un código (`OFERTA-7K3P9`). Mantiene los mismos caracteres de relleno y el generador nunca lo produce.
+En un patrón personalizado (**Opciones**), cada `X` se convierte en un carácter aleatorio, cada `#` en un número correlativo, y todo lo demás se queda igual:
 
-Usuarios avanzados: **Opciones → Patrón personalizado** permite escribir el patrón directamente. Cada `X` se convierte en un carácter aleatorio, cada `#` en un número, todo lo demás se queda igual.
-
-| Patrón | Resultado de ejemplo |
+| Patrón | Ejemplo |
 |---|---|
 | `EKL-XXXX` | `EKL-7K3P` |
 | `PROMO-XXXX-XXXX` | `PROMO-9QM4-C2HX` |
 | `XXXXX-XXXXX-XXXXX` | `4F7TK-9QMC2-HXP6R` |
-| `INV-XXXXXX` | `INV-3PK7MQ` |
-
-Las letras van en mayúsculas, sin `0`, `O`, `1` ni `I` para evitar confusiones. Los códigos de una misma generación son siempre todos distintos. Un **filtro de palabras ofensivas** (activado por defecto, en Opciones) descarta los códigos que formarían una palabrota, incluso escrita con cifras (`0`=O, `1`=I, `3`=E, `4`=A, `5`=S).
+| `LOT-####-XXXX` | `LOT-0001-7MMV` |
 
 ---
 
-## 🔢 Numeración
+## ✨ Funciones
 
-Cada `#` se convierte en un número correlativo: `LOT-####-XXXX` da `LOT-0001-7MMV`, `LOT-0002-CPB5`… Elige el primer número en **Opciones → Empezar en** (1 por defecto).
-
----
-
-## 📱 Códigos QR
-
-Cada código tiene un botón **QR**: muestra un código QR grande y **Guardar como PNG**. **Guardar → Todos los QR en un .zip** los guarda todos de una vez. El modelo *Entrada QR* muestra el código QR junto a la lista. El codificador QR y la escritura PNG están escritos en Python puro (sin biblioteca).
-
----
-
-## 🧠 Códigos fáciles de recordar
-
-El modelo *Fácil de recordar* da códigos como `blue-tiger-4821`: 2 o 3 palabras sencillas y 4 cifras, fáciles de dictar por teléfono. Unas 600 palabras en inglés y 600 en francés, elegidas sencillas e inofensivas; las palabras francesas se usan cuando la interfaz está en francés.
+- **7 modelos** y un patrón personalizado, letras sin `0`, `O`, `1` ni `I` para evitar confusiones.
+- **Todos distintos**: los códigos de una generación nunca se repiten; el **registro** opcional (SQLite local) nunca da dos veces el mismo código, ni siquiera tras reiniciar.
+- **Filtro de palabras ofensivas** (en, fr, es, de, it, también escritas con `0`/`1`/`3`/`4`/`5`), activo por defecto.
+- **Carácter de control** (algoritmo de Damm): detecta cualquier error de tecleo en un carácter y cualquier intercambio de dos vecinos; **Verificar un código** responde ✅ o ❌.
+- **Numeración** con `#` y *Empezar en*.
+- **Códigos fáciles de recordar** como `blue-tiger-4821` (palabras en inglés o francés).
+- **Códigos QR** en Python puro: un PNG por código, o todos en un .zip.
+- **CSV para Excel** (número, código, fecha y hora, UTF-8 con BOM).
+- **10 idiomas**: inglés, francés, alemán, árabe (de derecha a izquierda en la página web), japonés, chino, coreano, italiano, español, hindi.
+- **Acuario ASCII** detrás de las tarjetas; **Detalles → Efectos → Ninguno** para una ventana quieta (o `--no-effects`), la rueda del ratón desplaza las listas.
 
 ---
 
-## ✅ Verificar un código
-
-**Opciones → Añadir un carácter de control** añade un carácter al final de cada código (`EKL-7K3P-F`). Detecta cualquier error de un carácter y cualquier intercambio de dos vecinos. **Opciones → Verificar un código** responde ✅ válido o ❌ no válido.
-
-**Opciones → No repetir nunca un código ya dado** guarda un pequeño registro local (SQLite, en tu carpeta de usuario): los códigos ya dados nunca vuelven, incluso tras reiniciar. **Vaciar el registro** pide confirmación antes.
-
----
-
-## 🧩 En tu proyecto (Python)
-
-Copia `chaosdigits.py` en tu proyecto: sin instalación, sin dependencias.
+## 🧩 Biblioteca
 
 ```python
 from chaosdigits import code, codes, verify, qr_png
-code("EKL-XXXX")                        # "EKL-7K3P"
-codes("EKL-XXXX", 50)                   # 50 códigos, todos distintos
-codes("XXXXXX", 10, alphabet="digits")  # 10 códigos PIN
-codes("LOT-####-XXXX", 3, start=1)      # LOT-0001-…, LOT-0002-…, LOT-0003-…
-codes(n=10, memorable=True)             # blue-tiger-4821, …
-codes("EKL-XXXX", 5, check=True)        # EKL-7K3P-F, …
-verify("EKL-7K3P-F")                    # True
-qr_png("EKL-7K3P", "code.png")          # escribe code.png y devuelve sus bytes
+codes("EKL-XXXX", 50)   # 50 códigos, todos distintos
 ```
 
-Otras opciones: `alphabet="digits"`, `"letters"` o `"alnum"` (por defecto), `safe=False` (sin filtro de palabras), `registry="codes.db"`, `words=3`, `lang="es"`. En caso de error recibes un `ValueError` o un `TypeError` con un mensaje claro de una frase.
+Opciones: `alphabet="digits"|"letters"|"alnum"`, `check=True`, `start=1`, `memorable=True`, `words=3`, `registry="codes.db"`, `safe=False`, `lang="es"`, `mode="chaos"`. Los errores son un `ValueError` o un `TypeError` con un mensaje de una frase.
 
 ---
 
 ## ⌨️ Línea de comandos
 
 ```bash
-python chaosdigits.py "EKL-XXXX" -n 50
-python chaosdigits.py "EKL-XXXX" -n 50 --json
-python chaosdigits.py "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
-python chaosdigits.py --memorable -n 10
-python chaosdigits.py --verify EKL-7K3P-F
-python chaosdigits.py "TICKET-XXXXX" -n 20 --qr qr
+python -m chaosdigits "EKL-XXXX" -n 50
+python -m chaosdigits "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
+python -m chaosdigits --memorable -n 10
+python -m chaosdigits --verify EKL-7K3P-F
+python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
 ```
 
-Un código por línea, nada más, fácil de usar en un script. Otras opciones: `--alphabet digits|letters|alnum`, `--start`, `--no-filter`, `--registry [ARCHIVO]`, `--words 2|3`, `--lang es`, `--help`. Código de salida `0` si todo va bien, `1` si hay error. `--csv` escribe las columnas número, código, fecha y hora (UTF-8 con BOM cuando se escribe en un archivo, para Excel).
-
-Instalarlo como comando: `pip install git+https://github.com/VortexLabs-Arts/ChaosDigits` (o `pipx install …`), y luego `chaosdigits "EKL-XXXX" -n 50`.
+Un código por línea, nada más. Otras opciones: `--json`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [ARCHIVO]`, `--words 2|3`, `--lang es`, `--chaos`, `--help`. Código de salida `0` si todo va bien, `1` si hay un error. Instalado con pip/pipx, el comando se llama simplemente `chaosdigits`.
 
 ---
 
-## 🐧 Linux y 🌐 `--web`
+## 🌐 Modo web
 
-| Lo que tienes | Lo que ejecutas |
-|---|---|
-| Un escritorio (Ubuntu, Fedora, Mint…) | `sudo apt install python3-tk`, `pip install customtkinter`, y luego `python3 main.py` |
-| Un escritorio, sin instalar nada | el binario **`ChaosDigits-linux`**: `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
-| Una VM o un servidor sin pantalla | `python3 chaosdigits.py --web` o la línea de comandos |
-| Solo el comando | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits` |
+`python -m chaosdigits --web` abre la misma interfaz en tu navegador, servida por tu propio ordenador solo en `127.0.0.1` (se detiene con Ctrl+C): modelos, Opciones, códigos QR, CSV, .zip, 10 idiomas. Todo está dentro del paquete: sin CDN, sin archivos externos.
 
-`python chaosdigits.py --web` inicia un pequeño servidor **solo en tu ordenador** (`127.0.0.1`) y abre tu navegador: los mismos modelos, las mismas Opciones, códigos QR, CSV y .zip, en 10 idiomas (el árabe de derecha a izquierda). Todo está dentro de `chaosdigits.py`: sin CDN, sin archivos externos. `--host 0.0.0.0` hace la página visible en tu red **sin contraseña** (se muestra una advertencia).
-
-En Linux, ChaosDigits lee 16 sensores nativos de `/proc` y `/sys` (sin root, sin comandos externos). Lo que falta muestra «Fallo» y el resto sigue. `python chaosdigits.py --diagnostic` muestra el estado de cada fuente.
+Cualquier otro `--host` se rechaza. Para abrirlo a propósito a tu red: `--host 0.0.0.0 --allow-remote`. Entonces se exige un token aleatorio en la dirección, se muestra un aviso y el Modo Caos se desactiva para los visitantes remotos.
 
 ---
 
-## 🤖 Fácil de usar con una IA o una automatización
+## 🌀 Modo Caos
 
-Ninguna interfaz que adivinar: unas pocas funciones, un comando, un patrón, un número. [`AGENTS.md`](AGENTS.md) lo explica todo en unas líneas. Dile a tu asistente: «usa chaosdigits.py con codes("MI-PREFIJO-XXXX", n)».
+Marca **Modo Caos** en **Detalles** (ventana o página web), o usa `--chaos` o `mode="chaos"`. ChaosDigits lee entonces los sensores de tu ordenador (ratón, relojes, fluctuación de la CPU, red, discos…: 33 fuentes en Windows, 24 en Linux, 7 en macOS), convierte cada medida en ASCII, la remueve en un molino de 27 fórmulas matemáticas y lista las fuentes con su estado OK / Fallo. `python -m chaosdigits --diagnostic` muestra lo mismo en la terminal.
 
----
-
-## 🔬 ¿De dónde viene el azar?
-
-ChaosDigits lee los sensores de tu ordenador (ratón, relojes, jitter de la CPU, red, ventanas…): **33 fuentes** en Windows, **24** en Linux, **7** en macOS. Cada medida se convierte en **ASCII**, se mezcla en un **molino de 27 fórmulas matemáticas** y siempre se combina con `os.urandom`. Los caracteres se sacan **sin sesgo**. El botón **Detalles** lista las fuentes con su estado OK / Fallo. Nada sale de tu ordenador: el contenido del portapapeles, los títulos de las ventanas y las teclas pulsadas nunca se leen.
+**El Modo Caos es didáctico: muestra la entropía de tu PC, pero la seguridad viene de `os.urandom`.** El resultado de los sensores y del molino siempre se mezcla con `os.urandom(32)` en BLAKE2b; después, un HMAC-DRBG (SHA-256) sembrado con esa mezcla, y refrescado con `os.urandom` en cada generación, saca los caracteres. Sin Modo Caos no se lee ningún sensor.
 
 ---
 
-## ✅ Avance del proyecto
+## 🤖 Uso con una IA
 
-- [x] 7 modelos: Dígitos, Código promo, Clave de licencia, Código PIN, Letras + dígitos, Fácil de recordar, Entrada QR
-- [x] Campos Prefijo, Separador y Longitud con un Ejemplo gris en directo (nunca producido)
-- [x] 10 idiomas (en, fr, de, ar, ja, zh, ko, it, es, hi), menú 🌐, idioma del sistema en el primer inicio
-- [x] Filtro de palabras ofensivas (en, fr, es, de, it, con las variantes 0/1/3/4/5)
-- [x] Códigos QR en Python puro, PNG por código, todos los QR en un .zip
-- [x] Códigos fáciles de recordar (2 o 3 palabras + 4 cifras, inglés y francés)
-- [x] Carácter de control (algoritmo de Damm) y «Verificar un código»
-- [x] No repetir nunca un código (registro SQLite local)
-- [x] Numeración con `#` y «Empezar en»
-- [x] CSV para Excel (número, código, fecha y hora, UTF-8 con BOM)
-- [x] Las mismas funciones en `--web`, el árabe de derecha a izquierda
-- [x] Ventana mostrada primero, sensores leídos en segundo plano, ratón leído cada 50 ms
-- [x] Biblioteca, línea de comandos, `--diagnostic`, `pip`/`pipx`, `AGENTS.md`
-- [x] CI en Windows, Ubuntu, macOS y un contenedor Python 3.8 sin tkinter, capturas automáticas
-- [ ] Revisión de las traducciones por hablantes nativos (ver [CONTRIBUTING.md](CONTRIBUTING.md))
-- [ ] Diseño de derecha a izquierda de la ventana Tk para el árabe (la página `--web` ya lo tiene)
-- [ ] Prueba de las fuentes en un PC Windows real y un portátil Linux real
-- [ ] Release con `ChaosDigits.exe` y `ChaosDigits-linux` (+ SHA-256)
+Ninguna interfaz que adivinar: un patrón, un número, una función o un comando. [`AGENTS.md`](AGENTS.md) lo explica todo en pocas líneas. Dile a tu asistente: «usa `codes("MI-PREFIJO-XXXX", n)` de chaosdigits».
 
 ---
 
-## 🛠️ Desde el código fuente
+## 🔒 Seguridad
 
-Python 3.8+ y una sola dependencia, solo para la ventana (el motor, la línea de comandos y `--web` no tienen ninguna): `pip install customtkinter`, y luego `python main.py`. Compilar: `build.bat` (Windows) o `./build.sh` (Linux). Pruebas: `python tests/test_moulin.py`, `python tests/test_v3.py`, `python tests/test_v4.py`.
+- Cada código viene de `os.urandom` (módulo `secrets`) y se saca **sin sesgo** (muestreo por rechazo).
+- Nada sale de tu ordenador. El modo web solo escucha en `127.0.0.1`, salvo que añadas `--allow-remote` (y entonces con un token).
+- El Modo Caos nunca lee el portapapeles, los títulos de las ventanas ni las teclas pulsadas.
+- ChaosDigits sirve para códigos, **no para contraseñas ni claves de cifrado**: usa un gestor de contraseñas (Bitwarden, KeePass…) o el módulo `secrets`.
 
 ---
 
-## 🙏 Créditos y licencia
+## 📄 Licencia y créditos
 
-Creado por VortexLabs Arts. El acuario ASCII, el codificador QR, la escritura PNG y las listas de palabras se escribieron para ChaosDigits: sin código de terceros. Traducciones: ver [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Licencia MIT: ¡haz con él lo que quieras!
+Licencia MIT: haz con él lo que quieras. Hecho por VortexLabs Arts. El acuario ASCII, el codificador QR, el escritor PNG y las listas de palabras se escribieron para ChaosDigits: sin código de terceros. Traducciones y contribuciones: [CONTRIBUTING.md](CONTRIBUTING.md). Pruebas: `python tests/test_v5.py` (y `test_moulin.py`, `test_v3.py`, `test_v4.py`); compilación: `build.bat` (Windows) o `./build.sh` (Linux).

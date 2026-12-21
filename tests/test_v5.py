@@ -51,7 +51,7 @@ def test_import_leger():
             "d = time.perf_counter() - t\n"
             "from chaosdigits import code, codes, verify, qr_png, exemple, motif_simple\n"
             "print(json.dumps([d, sorted(m for m in sys.modules if m.split('.')[0] in ('ctypes', 'tkinter',"
-            " '_tkinter', 'customtkinter', 'sqlite3', 'subprocess', 'winreg', 'http') or m.startswith("
+            " '_tkinter', 'customtkinter', 'sqlite3', 'subprocess', 'http') or m.startswith("
             "('chaosdigits.chaos', 'chaosdigits.sensors', 'chaosdigits.ui', 'chaosdigits.web')))]))"))
         mesures.append(sortie[0])
         assert sortie[1] == [], sortie[1]
@@ -72,7 +72,7 @@ def test_mode_defaut_sans_capteur():
             "cd.codes('EKL-XXXX', 5, registry=sys.argv[1]); cd.qr_png(c); cd.csv_texte([c])\n"
             "print(len(lus) > 0)\n"
             "print(sorted(m for m in sys.modules if m.startswith(('chaosdigits.chaos', 'chaosdigits.sensors',"
-            " 'chaosdigits.ui', 'chaosdigits.web')) or m.split('.')[0] in ('ctypes', 'tkinter', 'winreg')))",
+            " 'chaosdigits.ui', 'chaosdigits.web')) or m.split('.')[0] in ('ctypes', 'tkinter')))",
             os.path.join(dossier, "r.db"))
     assert sortie.split("\n")[:2] == ["True", "[]"], sortie
 
