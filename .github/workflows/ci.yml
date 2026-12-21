@@ -217,9 +217,8 @@ jobs:
           . .venv/bin/activate
           grep -v "pip install" build.sh > build-ci.sh
           sh build-ci.sh
-          (cd avant && pyinstaller --noconsole --onefile --collect-data customtkinter \
-            --add-data "assets/icon.ico:assets" --name avant main.py > /dev/null 2>&1)
-          avant=$(stat -c %s avant/dist/avant); apres=$(stat -c %s dist/ChaosDigits-linux)
+          (cd avant && grep -v "pip install" build.sh > build-ci.sh && sh build-ci.sh > /dev/null 2>&1)
+          avant=$(stat -c %s avant/dist/ChaosDigits-linux); apres=$(stat -c %s dist/ChaosDigits-linux)
           echo "Taille avant (master) : $avant octets"
           echo "Taille après (v5)     : $apres octets"
           echo "Écart                 : $((apres - avant)) octets"
