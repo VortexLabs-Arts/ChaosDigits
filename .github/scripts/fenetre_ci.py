@@ -64,11 +64,12 @@ def main():
         app.after(int(duree * 1000), fin)
 
     etapes = []
+    ASYNCHRONE = object()
 
     def suite():
         if etapes:
             attente, action = etapes.pop(0)
-            app.after(attente, lambda: (action(), suite()))
+            app.after(attente, lambda: None if action() is ASYNCHRONE else suite())
 
     def generer(i):
         app.boutons_presets[i].invoke()
@@ -77,8 +78,11 @@ def main():
     def mesurer_cpu(nom, duree, effets):
         def action():
             app.aquarium.appliquer(effets)
-            etapes.insert(0, (int(duree * 1000) + 300, lambda: None))
-            cpu(nom, duree, lambda: None)
+            if app.recolte_en_cours:
+                app.after(100, action)
+            else:
+                app.after(300, lambda: cpu(nom, duree, lambda: app.after(300, suite)))
+            return ASYNCHRONE
         return action
 
     etapes += [
