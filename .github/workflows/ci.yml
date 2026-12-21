@@ -139,8 +139,8 @@ jobs:
 
       - name: Fenêtre sous xvfb (captures, démarrage, CPU), puis la version master pour comparer
         run: |
-          xvfb-run -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
-          xvfb-run -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py mesures-avant
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py mesures-avant
           .venv/bin/python - <<'PY'
           import json
           m = json.load(open("captures/mesures-fenetre.json"))
@@ -186,7 +186,7 @@ jobs:
           sha256sum dist/ChaosDigits-linux
           test $((apres - avant)) -le 512000
           env -u DISPLAY ./dist/ChaosDigits-linux 2>&1 | grep -q "no screen detected"
-          timeout 5 xvfb-run -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
+          timeout 5 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
 
       - uses: actions/upload-artifact@v7
         with:
