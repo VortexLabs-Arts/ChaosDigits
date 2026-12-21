@@ -312,6 +312,11 @@ jobs:
           Write-Host "Écart                 : $($apres - $avant) octets"
           Write-Host "SHA-256 : $((Get-FileHash dist/ChaosDigits.exe -Algorithm SHA256).Hash)"
           if ($apres - $avant -gt 512000) { throw "l'exécutable grossit de plus de 500 Ko" }
+          $contenu = pyi-archive_viewer -r -b dist/ChaosDigits.exe | Out-String
+          foreach ($m in "chaosdigits.core", "chaosdigits.chaos", "chaosdigits.sensors_windows", "chaosdigits.ui.fenetre") {
+            if ($contenu -notmatch [regex]::Escape($m)) { throw "$m absent de ChaosDigits.exe" }
+            Write-Host "$m : présent dans l'exécutable"
+          }
 
       - uses: actions/upload-artifact@v7
         with:
