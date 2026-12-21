@@ -299,7 +299,7 @@ def test_qr_decodable():
     textes += cd.codes(n=4, memorable=True) + ["Café-é", "日本語-XXXX"]
     for t in textes:
         image = Image.open(io.BytesIO(cd.qr_png(t, echelle=4)))
-        lus = zxingcpp.read_barcodes(image)
+        lus = zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode)
         assert [r.text for r in lus] == [t], (t, [r.text for r in lus])
     print(f"  {len(textes)} QR codes décodés par zxing-cpp")
     assert len(textes) >= 50
