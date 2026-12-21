@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chaosdigits"
-version = "3.0.0"
-description = "Codes uniques (promo, licences, invitations) à partir d'un motif comme EKL-XXXX, sans aucune dépendance."
+version = "4.0.0"
+description = "Unique codes (promo, licenses, invitations, tickets) from a pattern like EKL-XXXX, with QR codes, check characters and 10 languages, without any dependency."
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.8"
