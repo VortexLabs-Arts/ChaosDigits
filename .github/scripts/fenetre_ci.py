@@ -82,7 +82,8 @@ def main():
         return action
 
     etapes += [
-        (3000, lambda: capture("fenetre-en")),
+        (3000, lambda: generer(1)),
+        (800, lambda: capture("fenetre-en")),
         (100, mesurer_cpu("effets_complets", 5, "complets")),
         (200, app._basculer_menu_langue),
         (500, lambda: capture("menu-langue")),

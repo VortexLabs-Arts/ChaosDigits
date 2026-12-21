@@ -137,10 +137,12 @@ jobs:
           git fetch -q --depth 1 origin master
           git worktree add -q avant FETCH_HEAD
 
-      - name: Fenêtre sous xvfb (captures, démarrage, CPU), puis la version master pour comparer
+      - name: Fenêtre sous xvfb (captures, démarrage, CPU), comparée à master (après un lancement de préchauffage)
         run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
+          .venv/bin/python -m compileall -q chaosdigits.py fenetre.py main.py avant/chaosdigits.py avant/fenetre.py
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py rechauffe
           xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python avant/.github/scripts/fenetre_ci.py mesures-avant
+          xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python .github/scripts/fenetre_ci.py captures
           .venv/bin/python - <<'PY'
           import json
           m = json.load(open("captures/mesures-fenetre.json"))
@@ -219,10 +221,12 @@ jobs:
           git fetch -q --depth 1 origin master
           git worktree add -q avant FETCH_HEAD
 
-      - name: Fenêtre (captures PowerShell + System.Drawing), puis la version master pour comparer
+      - name: Fenêtre (captures PowerShell + System.Drawing), comparée à master (après un lancement de préchauffage)
         run: |
-          python .github/scripts/fenetre_ci.py captures
+          python -m compileall -q chaosdigits.py fenetre.py main.py avant/chaosdigits.py avant/fenetre.py
+          python avant/.github/scripts/fenetre_ci.py rechauffe
           python avant/.github/scripts/fenetre_ci.py mesures-avant
+          python .github/scripts/fenetre_ci.py captures
           Write-Host "Après (v4) :"; Get-Content captures/mesures-fenetre.json
           Write-Host "Avant (master) :"; Get-Content mesures-avant/mesures-fenetre.json
 

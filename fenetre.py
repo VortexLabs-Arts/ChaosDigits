@@ -467,7 +467,7 @@ class App(ctk.CTk):
         choix = self.preferences.get("effets")
         self.effets = effets or (choix if choix in cd.EFFETS else "complets")
         self.x11 = self.tk.call("tk", "windowingsystem") == "x11"
-        self.familles = set(tkfont.families(self))
+        self._familles = None
         demande = self.preferences.get("langue")
         self.lang, manquante = self._langue_possible(demande if demande in cd.LANGUES else cd.langue_systeme())
         self.police_defaut = ctk.CTkFont().cget("family")
@@ -519,7 +519,7 @@ class App(ctk.CTk):
         self.bind("<Unmap>", self._focus_change, add="+")
         self.bind("<Map>", self._focus_change, add="+")
         self._appliquer_preset(PRESETS[cd.PRESET_DEFAUT])
-        self._traduire()
+        self._traduire(depart=True)
         self._suivi_passif()
         self._lire_file()
         self.after(1, self._demarrer_effets)
@@ -535,12 +535,17 @@ class App(ctk.CTk):
 
     def _langue_possible(self, lang):
         candidates = POLICES.get(lang)
-        if candidates and not any(f in self.familles for f in candidates):
+        if candidates and not any(f in self._polices_systeme() for f in candidates):
             return "en", lang
         return lang, None
 
     def _famille(self, lang):
-        return next((f for f in POLICES.get(lang, ()) if f in self.familles), None)
+        return next((f for f in POLICES.get(lang, ()) if f in self._polices_systeme()), None)
+
+    def _polices_systeme(self):
+        if self._familles is None:
+            self._familles = set(tkfont.families(self))
+        return self._familles
 
     def _t_en_manque(self, lang):
         return cd.texte("font_missing", "en", language=lang.upper())
@@ -861,13 +866,14 @@ class App(ctk.CTk):
             self.bilan.configure(text=self.t("last_harvest", ok=ok, fail=total - ok, total=total, bytes=octets,
                                              ascii=cd.texte("yes" if tous else "no", self.lang)))
 
-    def _traduire(self, anime=False):
-        self._appliquer_polices()
-        for widget, cle, suffixe in self.textes:
-            try:
-                widget.configure(text=self.t(cle) + suffixe)
-            except tk.TclError:
-                pass
+    def _traduire(self, anime=False, depart=False):
+        if not depart:
+            self._appliquer_polices()
+            for widget, cle, suffixe in self.textes:
+                try:
+                    widget.configure(text=self.t(cle) + suffixe)
+                except tk.TclError:
+                    pass
         self.code_langue.configure(text=self.lang.upper())
         self.toile.itemconfigure("titre_c", text=self.t("app_sous"))
         police = self.polices["gras"]
