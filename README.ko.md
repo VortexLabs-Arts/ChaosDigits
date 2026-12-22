@@ -23,6 +23,8 @@ ChaosDigits는 `PROMO-XXXXX` 같은 패턴으로 원하는 만큼 서로 다른 
 
 ## 📦 설치
 
+> ⚠️ **사전 릴리스**: **Releases** 탭의 다운로드는 *Pre-release*로 표시됩니다. 자동 테스트는 통과했지만 아직 버그가 있을 수 있습니다. 각 릴리스에는 파일의 SHA-256 체크섬이 함께 제공됩니다.
+
 | 환경 | 방법 |
 |---|---|
 | Windows | **Releases** 탭에서 `ChaosDigits.exe`를 받아 두 번 클릭 |

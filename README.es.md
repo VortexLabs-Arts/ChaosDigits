@@ -23,6 +23,8 @@ ChaosDigits convierte un patrón como `PROMO-XXXXX` en todos los códigos distin
 
 ## 📦 Instalación
 
+> ⚠️ **Versión preliminar**: las descargas de la pestaña **Releases** están marcadas como *Pre-release*. Pasan las pruebas automáticas, pero aún pueden contener errores. Cada versión incluye las huellas SHA-256 de sus archivos.
+
 | Tienes | Haz esto |
 |---|---|
 | Windows | descarga `ChaosDigits.exe` en la pestaña **Releases** y haz doble clic |
