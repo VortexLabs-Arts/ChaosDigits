@@ -353,9 +353,15 @@ lus = wintypes.DWORD()
 k.ReadConsoleOutputCharacterW(con, texte, 160 * 300, wintypes._COORD(0, 0), ctypes.byref(lus))
 open(r"{resultat}", "w", encoding="utf-8").write(str(code) + "\\n" + texte.value)
 """)
-    subprocess.run([sys.executable, lecteur], creationflags=subprocess.CREATE_NEW_CONSOLE, env=env, timeout=120)
-    with open(resultat, encoding="utf-8") as f:
-        vu = f.read()
+    proc = subprocess.Popen([sys.executable, lecteur], creationflags=subprocess.CREATE_NEW_CONSOLE, env=env)
+    vu = ""
+    try:
+        proc.wait(40)
+        with open(resultat, encoding="utf-8") as f:
+            vu = f.read()
+    except subprocess.TimeoutExpired:
+        ImageGrab.grab().save(os.path.join(DOSSIER, "00-diagnostic-bloque.png"))
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
     note("--diagnostic affiché dans un terminal", "HMAC-DRBG" in vu, " ".join(vu.split())[:120])
 
 
