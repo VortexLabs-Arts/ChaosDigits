@@ -144,6 +144,13 @@ class Pilote:
         (x, y), (l, h) = self.origine(), self.taille()
         return ImageGrab.grab((x, y, x + l, y + h))
 
+    def couleur_dans(self, widget, couleur):
+        x, y = widget.winfo_rootx() - self.miroir.winfo_rootx(), widget.winfo_rooty() - self.miroir.winfo_rooty()
+        zone = self.image().crop((x, y, x + widget.winfo_width(), y + widget.winfo_height())).convert("RGB")
+        voulu = tuple(int(couleur[i:i + 2], 16) for i in (1, 3, 5))
+        proches = [p for p in zone.getdata() if max(abs(a - b) for a, b in zip(p, voulu)) < 25]
+        return len(proches) > 10
+
     def capture(self, nom):
         self.image().save(os.path.join(DOSSIER, nom + ".png"))
 
@@ -292,8 +299,12 @@ def tester_fenetre(p):
     p.generer()
     lus = p.tout_copier()
     note("caractère de contrôle", all(cd.verify(c) for c in lus), lus[0])
-    p.clic(m.verif)
-    p.ecrire(lus[0])
+    p.vivre(2)
+    faux = lus[0][:-1] + ("A" if lus[0][-1] != "A" else "B")
+    for code, couleur, nom in ((faux, "erreur", "refusé"), (lus[0], "succes", "accepté")):
+        p.clic(m.verif)
+        p.ecrire(code)
+        note(f"vérifier un code : {nom}", p.couleur_dans(m.resultat_verif, fenetre.T[couleur]), code)
     p.capture("05-options")
     zone = [w - o for w, o in zip((m.verif.winfo_rootx(), m.verif.winfo_rooty()), (m.winfo_rootx(), m.winfo_rooty()))]
     note("champ « vérifier » dans la fenêtre", zone[1] + m.verif.winfo_height() <= p.taille()[1], zone)
