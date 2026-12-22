@@ -11,6 +11,7 @@ import time
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, RACINE)
 import chaosdigits as cd  # noqa: E402
+from chaosdigits import chaos, sensors_common, sensors_linux, sensors_windows  # noqa: E402
 
 SCRIPT = os.path.join(RACINE, "chaosdigits.py")
 
@@ -30,39 +31,39 @@ def cli(*args):
 
 
 def test_formules_et_sources():
-    assert len(cd.FORMULES) == 27 and len(cd.SOURCES) == 33 and len(cd.SOURCES_LINUX) == 17
-    assert len(cd.sources_du_systeme("win32")) == 33
-    assert len(cd.sources_du_systeme("linux")) == 24 and len(cd.sources_du_systeme("darwin")) == 7
+    assert len(chaos.FORMULES) == 27 and len(sensors_windows.SOURCES) == 33 and len(sensors_linux.SOURCES_LINUX) == 17
+    assert len(chaos.sources_du_systeme("win32")) == 33
+    assert len(chaos.sources_du_systeme("linux")) == 24 and len(chaos.sources_du_systeme("darwin")) == 7
     for plateforme in ("win32", "linux", "darwin"):
-        cles = {s[0] for s in cd.sources_du_systeme(plateforme)}
-        assert set(cd.profil_recommande(plateforme)) <= cles and set(cd.profil_rapide(plateforme)) <= cles
-    for nom, f in cd.FORMULES:
-        for x in (0, 1, cd.M64, 0x8000000000000000, int.from_bytes(os.urandom(8), "little")):
+        cles = {s[0] for s in chaos.sources_du_systeme(plateforme)}
+        assert set(chaos.profil_recommande(plateforme)) <= cles and set(chaos.profil_rapide(plateforme)) <= cles
+    for nom, f in chaos.FORMULES:
+        for x in (0, 1, chaos.M64, 0x8000000000000000, int.from_bytes(os.urandom(8), "little")):
             y = f(x)
-            assert isinstance(y, int) and 0 <= y <= cd.M64, (nom, x)
+            assert isinstance(y, int) and 0 <= y <= chaos.M64, (nom, x)
 
 
 def test_ascii():
     for v in (123, -5, 3.14, "héllo ° é", b"\xff\x00", (1, "à"), None):
-        assert all(b < 128 for b in cd.vers_ascii(v)), v
-    graine, resultats = cd.recolter(cd.profil_rapide())
-    assert len(resultats) == len(cd.profil_rapide())
+        assert all(b < 128 for b in chaos.vers_ascii(v)), v
+    graine, resultats = chaos.recolter(chaos.profil_rapide())
+    assert len(resultats) == len(chaos.profil_rapide())
     assert all(b < 128 for b in graine)
 
 
 def test_echec_sans_plantage():
-    graine, resultats = cd.recolter([s[0] for s in cd.sources_du_systeme() if s[0] != "micro"])
-    assert len(resultats) == len(cd.sources_du_systeme()) - (sys.platform == "win32")
+    graine, resultats = chaos.recolter([s[0] for s in chaos.sources_du_systeme() if s[0] != "micro"])
+    assert len(resultats) == len(chaos.sources_du_systeme()) - (sys.platform == "win32")
     assert all(b < 128 for b in graine)
-    ctx = cd.Contexte(ps=cd.PowerShellCache())
-    for source in cd.SOURCES + cd.SOURCES_LINUX:
+    ctx = sensors_common.Contexte(ps=sensors_windows.PowerShellCache())
+    for source in sensors_windows.SOURCES + sensors_linux.SOURCES_LINUX:
         if source[0] != "micro":
-            statut, _valeurs, resume, _duree = cd.executer_source(source, ctx)
+            statut, _valeurs, resume, _duree = sensors_common.executer_source(source, ctx)
             assert statut in ("ok", "echec") and isinstance(resume, str), source[0]
 
 
 def test_etat_jamais_fige():
-    mo = cd.MoulinMathematique(b"test")
+    mo = chaos.MoulinMathematique(b"test")
     for _ in range(500):
         mo.tour()
     avant = list(mo.s)
@@ -72,16 +73,17 @@ def test_etat_jamais_fige():
 
 
 def test_sans_biais():
-    for nom, alphabet in cd.ALPHABETS.items():
-        texte = "".join(cd.codes("X" * 20, 5000, nom, safe=False))
-        assert set(texte) == set(alphabet), nom
-        valeur, limite = chi2(texte, alphabet), seuil_chi2(len(alphabet) - 1)
-        print(f"  chi2 {nom:<8} = {valeur:6.1f} (< {limite:.1f})")
-        assert valeur < limite, nom
-        premiers = "".join(c[0] for c in cd.codes("X" * 6, 20000, nom, safe=False))
-        assert chi2(premiers, alphabet) < seuil_chi2(len(alphabet) - 1), nom
-    dense = "".join(cd.codes("XXXX", 6000, "chiffres", safe=False))
-    assert chi2(dense, "0123456789") < seuil_chi2(9)
+    for mode in cd.MODES:
+        for nom, alphabet in cd.ALPHABETS.items():
+            texte = "".join(cd.codes("X" * 20, 5000, nom, safe=False, mode=mode))
+            assert set(texte) == set(alphabet), (mode, nom)
+            valeur, limite = chi2(texte, alphabet), seuil_chi2(len(alphabet) - 1)
+            print(f"  chi2 {mode:<6} {nom:<8} = {valeur:6.1f} (< {limite:.1f})")
+            assert valeur < limite, (mode, nom)
+            premiers = "".join(c[0] for c in cd.codes("X" * 6, 20000, nom, safe=False, mode=mode))
+            assert chi2(premiers, alphabet) < seuil_chi2(len(alphabet) - 1), (mode, nom)
+        dense = "".join(cd.codes("XXXX", 6000, "chiffres", safe=False, mode=mode))
+        assert chi2(dense, "0123456789") < seuil_chi2(9), mode
 
 
 def test_autocorrelation_et_avalanche():
@@ -90,9 +92,9 @@ def test_autocorrelation_et_avalanche():
     auto = (sum((chiffres[i] - moy) * (chiffres[i + 1] - moy) for i in range(n - 1))
             / sum((x - moy) ** 2 for x in chiffres))
     assert abs(auto) < 4 / math.sqrt(n)
-    a, b = cd.MoulinMathematique(b"graine-A"), cd.MoulinMathematique(b"graine-B")
-    da, db = a.symboles("0123456789", 200), b.symboles("0123456789", 200)
-    assert sum(x == y for x, y in zip(da, db)) < 50
+    a, b = chaos.MoulinMathematique(b"graine-A"), chaos.MoulinMathematique(b"graine-B")
+    bits = sum(bin(a.mot() ^ b.mot()).count("1") for _ in range(200))
+    assert 0.45 < bits / (200 * 64) < 0.55
 
 
 def test_alphabets_sans_confusion():
@@ -113,6 +115,7 @@ def test_motifs():
         assert re.fullmatch(regex, cd.code(motif, alphabet)), motif
         assert all(re.fullmatch(regex, c) for c in cd.codes(motif, 200, alphabet)), motif
     assert len({cd.code("X" * 12) for _ in range(200)}) == 200
+    assert len({cd.code("X" * 12, mode="chaos") for _ in range(200)}) == 200
 
 
 def test_aucun_doublon():
@@ -140,13 +143,14 @@ def test_erreurs_claires():
 
 
 def test_vitesse():
-    cd.code("EKL-XXXX")
-    for motif in ("XXXXX-XXXXX-XXXXX-XXXXX", "PROMO-XXXX", "X" * 16):
-        t0 = time.perf_counter()
-        cd.codes(motif, 1000)
-        duree = time.perf_counter() - t0
-        print(f"  1000 × {motif} : {duree * 1000:.0f} ms")
-        assert duree < 0.5, motif
+    cd.code("EKL-XXXX", mode="chaos")
+    for mode in cd.MODES:
+        for motif in ("XXXXX-XXXXX-XXXXX-XXXXX", "PROMO-XXXX", "X" * 16):
+            t0 = time.perf_counter()
+            cd.codes(motif, 1000, mode=mode)
+            duree = time.perf_counter() - t0
+            print(f"  1000 × {motif} ({mode}) : {duree * 1000:.0f} ms")
+            assert duree < 0.5, (mode, motif)
 
 
 def test_cli():

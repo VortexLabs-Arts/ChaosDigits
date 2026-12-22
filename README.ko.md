@@ -4,16 +4,16 @@
 
 # 🎲 ChaosDigits
 
-> **클릭 한 번으로 중복 없는 코드**: 프로모션 코드, 라이선스 키, PIN 코드, 초대장, 티켓, 식별자…
-> 모든 것이 내 컴퓨터(Windows, Linux, macOS) 안에 머뭅니다. 계정도, 원격 서버도, 인터넷도 필요 없습니다.
+> **클릭 한 번으로 고유한 코드**: 프로모션 코드, 라이선스 키, PIN 코드, 초대장, 티켓, 식별자…
+> **기본적으로 안전**(`os.urandom`)하고 즉시 만들어지며, 모든 것이 내 컴퓨터에 남습니다: 계정도, 서버도, 인터넷도 필요 없습니다.
+
+ChaosDigits는 `PROMO-XXXXX` 같은 패턴으로 원하는 만큼 서로 다른 코드를 만듭니다. 창 프로그램(Windows, Linux, macOS), 명령, 브라우저 페이지, 작은 Python 라이브러리로 쓸 수 있습니다. 선택 사항인 학습용 **카오스 모드**는 컴퓨터 센서의 엔트로피를 보여 줍니다.
 
 ![ChaosDigits 창과 ASCII 수족관](docs/captures/fenetre-en-linux.png)
 
-ChaosDigits는 **프로모션 코드, 라이선스, 초대장, 티켓, 식별자**를 위해 만들어졌습니다. **비밀번호**에는 비밀번호 관리자(Bitwarden, KeePass 등)를 쓰세요.
-
-| 언어 메뉴 | 옵션 | QR 코드 |
+| 옵션 | QR 코드 | 카오스 모드(자세히) |
 |---|---|---|
-| ![언어 메뉴](docs/captures/menu-langue-linux.png) | ![옵션 패널](docs/captures/options-linux.png) | ![QR 코드](docs/captures/qr-linux.png) |
+| ![옵션 패널](docs/captures/options-linux.png) | ![QR 코드](docs/captures/qr-linux.png) | ![자세히 패널의 카오스 모드](docs/captures/mode-chaos-linux.png) |
 
 | 프랑스어 | 일본어 | 아랍어 `--web` |
 |---|---|---|
@@ -21,172 +21,113 @@ ChaosDigits는 **프로모션 코드, 라이선스, 초대장, 티켓, 식별자
 
 ---
 
-## 🚀 3단계 사용법
+## 📦 설치
 
-1. **내려받기**: **Releases** 탭에서 `ChaosDigits.exe`(Windows) 또는 `ChaosDigits-linux`를 받아 두 번 클릭합니다.
-2. **템플릿 고르기**: *숫자*, *프로모션 코드*, *라이선스 키*, *PIN 코드*, *문자 + 숫자*, *기억하기 쉬운*, *QR 티켓*.
-3. **생성 누르기**: 코드가 바로 나타납니다. 코드를 누르면 복사되고, **모두 복사** / **저장**(텍스트, Excel용 CSV, 모든 QR 코드를 .zip으로)도 쓸 수 있습니다.
+| 환경 | 방법 |
+|---|---|
+| Windows | **Releases** 탭에서 `ChaosDigits.exe`를 받아 두 번 클릭 |
+| 데스크톱이 있는 Linux | `ChaosDigits-linux`를 받은 뒤 `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
+| Python 3.8+ (모든 시스템) | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits`(또는 `pip install …`) 후 `chaosdigits "EKL-XXXX" -n 10` |
+| 소스 코드 | `pip install customtkinter` 후 `python main.py`(창) 또는 `python -m chaosdigits`(명령) |
 
-그 밖에 할 일은 없습니다. ChaosDigits는 시스템 언어로 열리고(10개 언어, 왼쪽 위 🌐 버튼, 선택은 기억됩니다) 무작위 값을 백그라운드에서 준비합니다.
-
-카드 뒤에서는 ASCII 문자로 만든 물고기가 헤엄칩니다(코드로 그린 수족관이며 이미지는 없습니다). 움직이지 않는 창을 원하면: **자세히 → 효과 → 없음**(기억됨), `python main.py --no-effects`, 또는 `CHAOSDIGITS_EFFECTS=off`.
+Linux에서 소스 코드로 창을 열려면 `sudo apt install python3-tk`도 필요합니다. 엔진, 명령, `--web`은 Python만 있으면 됩니다.
 
 ---
 
-## 🧰 템플릿
+## 🚀 3단계
 
-| 템플릿 | 접두사 | 구분 기호 | 길이 | 예시 |
-|---|---|---|---|---|
-| 숫자 | (없음) | (없음) | 16 | `4821937560482193` |
-| 프로모션 코드 | `PROMO` | `-` | 5 | `PROMO-7K3P9` |
-| 라이선스 키 | (없음) | `-` | 20 | `7K3P9-QM4C2-HXR6T-WNF8J` |
-| PIN 코드 | (없음) | (없음) | 6 | `482193` |
-| 문자 + 숫자 | (없음) | (없음) | 12 | `7K3P9QM4C2HX` |
-| 기억하기 쉬운 | (없음) | `-` | 단어 2개 | `blue-tiger-4821` |
-| QR 티켓 | `TICKET` | `-` | 10 | `TICKET-7K3P9-QM4C2` + QR 코드 |
+1. **ChaosDigits 열기**: 시스템 언어로 시작합니다(10개 언어, 🌐 버튼, 선택은 기억됩니다).
+2. **템플릿 고르기**: *숫자*, *프로모션 코드*, *라이선스 키*, *PIN 코드*, *문자 + 숫자*, *기억하기 쉬운*, *QR 티켓*.
+3. **생성 누르기**: 코드가 바로 나타납니다. 코드를 누르면 복사되고, **모두 복사** / **저장**(텍스트, Excel용 CSV, 모든 QR 코드를 .zip으로)도 쓸 수 있습니다.
 
 ---
 
 ## 🏷️ 접두사, 구분 기호, 길이
 
-기본 화면에는 간단한 입력 칸 3개가 있습니다: **접두사**(예: `PROMO`), **구분 기호**(`-`, 없음, 공백, `_`, `.`), **길이**. 패턴은 자동으로 만들어집니다: `PROMO` + `-` + 5자 = `PROMO-XXXXX`. `PROMO`를 `SALE`로 바꾸면 모든 것이 따라 바뀝니다.
+세 칸이 패턴을 만들어 줍니다: **접두사** `PROMO` + **구분 기호** `-` + **길이** 5 = `PROMO-XXXXX`. 오른쪽의 회색 **예시**(`PROMO-7K3P9`)는 코드 모양만 보여 주며 절대 생성되지 않습니다.
 
-오른쪽에는 회색 기울임꼴 **예시**가 코드 모양을 보여 줍니다(`SALE-7K3P9`). 예시는 항상 같은 채움 문자를 쓰며, 생성기가 이 예시를 만들어 내는 일은 없습니다.
+사용자 패턴(**옵션**)에서는 `X`마다 무작위 문자, `#`마다 연속 번호가 되고, 나머지는 그대로 남습니다:
 
-고급 사용자: **옵션 → 사용자 패턴**에서 패턴을 직접 입력할 수 있습니다. `X`는 무작위 문자, `#`은 번호가 되고, 나머지는 그대로 남습니다.
-
-| 패턴 | 결과 예시 |
+| 패턴 | 예시 |
 |---|---|
 | `EKL-XXXX` | `EKL-7K3P` |
 | `PROMO-XXXX-XXXX` | `PROMO-9QM4-C2HX` |
 | `XXXXX-XXXXX-XXXXX` | `4F7TK-9QMC2-HXP6R` |
-| `INV-XXXXXX` | `INV-3PK7MQ` |
-
-문자는 대문자이며, 헷갈리지 않도록 `0`, `O`, `1`, `I`는 쓰지 않습니다. 한 번에 생성한 코드는 항상 모두 다릅니다. **부적절한 단어 거르기**(기본값 켜짐, 옵션에 있음)는 숫자로 쓴 경우(`0`=O, `1`=I, `3`=E, `4`=A, `5`=S)까지 포함해 욕설이 되는 코드를 걸러 냅니다.
+| `LOT-####-XXXX` | `LOT-0001-7MMV` |
 
 ---
 
-## 🔢 번호 매기기
+## ✨ 기능
 
-`#`은 이어지는 번호가 됩니다: `LOT-####-XXXX`는 `LOT-0001-7MMV`, `LOT-0002-CPB5`…가 됩니다. 첫 번호는 **옵션 → 시작 번호**(기본값 1)에서 고릅니다.
-
----
-
-## 📱 QR 코드
-
-코드마다 **QR** 버튼이 있어 큰 QR 코드와 **PNG로 저장**을 보여 줍니다. **저장 → 모든 QR을 .zip으로**는 한 번에 모두 저장합니다. *QR 티켓* 템플릿은 목록 바로 옆에 QR 코드를 보여 줍니다. QR 인코더와 PNG 작성기는 순수 Python으로 작성되었습니다(라이브러리 없음).
-
----
-
-## 🧠 기억하기 쉬운 코드
-
-*기억하기 쉬운* 템플릿은 `blue-tiger-4821` 같은 코드를 만듭니다: 쉬운 단어 2~3개와 숫자 4개로, 전화로 불러 주기 쉽습니다. 영어 단어 약 600개와 프랑스어 단어 약 600개를 쉽고 무해한 단어로 골랐으며, 인터페이스가 프랑스어일 때는 프랑스어 단어를 씁니다.
+- **템플릿 7개**와 사용자 패턴. 헷갈리지 않도록 문자에 `0`, `O`, `1`, `I`를 쓰지 않습니다.
+- **모두 다름**: 한 번에 만든 코드는 절대 겹치지 않고, 선택 사항인 **등록부**(로컬 SQLite)는 다시 시작한 뒤에도 같은 코드를 두 번 주지 않습니다.
+- **부적절한 단어 필터**(en, fr, es, de, it, `0`/`1`/`3`/`4`/`5`로 쓴 경우 포함), 기본으로 켜짐.
+- **검사 문자**(Damm 알고리즘): 한 글자 오타와 이웃한 두 글자가 바뀐 경우를 모두 잡아냅니다. **코드 확인**은 ✅ 또는 ❌로 답합니다.
+- `#`와 *시작 번호*로 **번호 매기기**.
+- `blue-tiger-4821` 같은 **기억하기 쉬운 코드**(영어 또는 프랑스어 단어).
+- 순수 Python으로 만든 **QR 코드**: 코드마다 PNG 하나, 또는 모두 .zip으로.
+- **Excel용 CSV**(번호, 코드, 날짜와 시간, BOM 포함 UTF-8).
+- **10개 언어**: 영어, 프랑스어, 독일어, 아랍어(웹 페이지에서는 오른쪽에서 왼쪽), 일본어, 중국어, 한국어, 이탈리아어, 스페인어, 힌디어.
+- 카드 뒤의 **ASCII 수족관**. 움직임 없는 창을 원하면 **자세히 → 효과 → 없음**(또는 `--no-effects`). 마우스 휠로 목록을 스크롤합니다.
 
 ---
 
-## ✅ 코드 확인
-
-**옵션 → 검사 문자 추가**는 각 코드 끝에 문자 하나를 붙입니다(`EKL-7K3P-F`). 한 글자 오타와 이웃한 두 글자가 뒤바뀐 경우를 모두 잡아냅니다. **옵션 → 코드 확인**은 ✅ 유효 또는 ❌ 유효하지 않음을 알려 줍니다.
-
-**옵션 → 이미 준 코드는 절대 반복하지 않기**는 작은 로컬 기록(SQLite, 사용자 폴더)을 유지합니다. 이미 준 코드는 다시 시작해도 다시 나오지 않습니다. **기록 비우기**는 먼저 확인을 받습니다.
-
----
-
-## 🧩 내 프로젝트에서 (Python)
-
-`chaosdigits.py`를 프로젝트에 복사하기만 하면 됩니다. 설치도, 의존성도 없습니다.
+## 🧩 라이브러리
 
 ```python
 from chaosdigits import code, codes, verify, qr_png
-code("EKL-XXXX")                        # "EKL-7K3P"
-codes("EKL-XXXX", 50)                   # 모두 다른 코드 50개
-codes("XXXXXX", 10, alphabet="digits")  # PIN 코드 10개
-codes("LOT-####-XXXX", 3, start=1)      # LOT-0001-…, LOT-0002-…, LOT-0003-…
-codes(n=10, memorable=True)             # blue-tiger-4821, …
-codes("EKL-XXXX", 5, check=True)        # EKL-7K3P-F, …
-verify("EKL-7K3P-F")                    # True
-qr_png("EKL-7K3P", "code.png")          # code.png를 쓰고 그 바이트를 돌려줌
+codes("EKL-XXXX", 50)   # 서로 다른 코드 50개
 ```
 
-다른 옵션: `alphabet="digits"`, `"letters"`, `"alnum"`(기본값), `safe=False`(단어 거르기 없음), `registry="codes.db"`, `words=3`, `lang="ko"`. 오류가 나면 한 문장으로 된 명확한 메시지와 함께 `ValueError` 또는 `TypeError`가 발생합니다.
+옵션: `alphabet="digits"|"letters"|"alnum"`, `check=True`, `start=1`, `memorable=True`, `words=3`, `registry="codes.db"`, `safe=False`, `lang="ko"`, `mode="chaos"`. 오류는 한 문장 메시지가 담긴 `ValueError` 또는 `TypeError`입니다.
 
 ---
 
 ## ⌨️ 명령줄
 
 ```bash
-python chaosdigits.py "EKL-XXXX" -n 50
-python chaosdigits.py "EKL-XXXX" -n 50 --json
-python chaosdigits.py "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
-python chaosdigits.py --memorable -n 10
-python chaosdigits.py --verify EKL-7K3P-F
-python chaosdigits.py "TICKET-XXXXX" -n 20 --qr qr
+python -m chaosdigits "EKL-XXXX" -n 50
+python -m chaosdigits "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
+python -m chaosdigits --memorable -n 10
+python -m chaosdigits --verify EKL-7K3P-F
+python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
 ```
 
-한 줄에 코드 하나만 출력하므로 스크립트에 연결하기 쉽습니다. 다른 옵션: `--alphabet digits|letters|alnum`, `--start`, `--no-filter`, `--registry [파일]`, `--words 2|3`, `--lang ko`, `--help`. 성공하면 종료 코드 `0`, 오류면 `1`입니다. `--csv`는 번호, 코드, 날짜와 시간 열을 씁니다(파일에 쓸 때는 Excel용으로 BOM이 있는 UTF-8).
-
-명령으로 설치: `pip install git+https://github.com/VortexLabs-Arts/ChaosDigits`(또는 `pipx install …`), 그다음 `chaosdigits "EKL-XXXX" -n 50`.
+한 줄에 코드 하나, 그 밖에는 아무것도 출력하지 않습니다. 다른 옵션: `--json`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang ko`, `--chaos`, `--help`. 성공하면 종료 코드 `0`, 오류면 `1`. pip/pipx로 설치하면 명령 이름은 그냥 `chaosdigits`입니다.
 
 ---
 
-## 🐧 Linux와 🌐 `--web`
+## 🌐 웹 모드
 
-| 가진 환경 | 실행할 것 |
-|---|---|
-| 데스크톱(Ubuntu, Fedora, Mint 등) | `sudo apt install python3-tk`, `pip install customtkinter`, 그다음 `python3 main.py` |
-| 데스크톱, 아무것도 설치하지 않고 | 실행 파일 **`ChaosDigits-linux`**: `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
-| 화면 없는 VM이나 서버 | `python3 chaosdigits.py --web` 또는 명령줄 |
-| 명령만 | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits` |
+`python -m chaosdigits --web`은 같은 화면을 브라우저에서 엽니다. 내 컴퓨터가 `127.0.0.1`에서만 제공합니다(Ctrl+C로 중지): 템플릿, 옵션, QR 코드, CSV, .zip, 10개 언어. 모든 것이 패키지 안에 있습니다: CDN도 외부 파일도 없습니다.
 
-`python chaosdigits.py --web`은 **내 컴퓨터에서만**(`127.0.0.1`) 작은 서버를 띄우고 브라우저를 엽니다. 같은 템플릿, 같은 옵션, QR 코드, CSV, .zip을 10개 언어로 쓸 수 있습니다(아랍어는 오른쪽에서 왼쪽으로). 모든 것이 `chaosdigits.py` 안에 있어 CDN도 외부 파일도 없습니다. `--host 0.0.0.0`을 쓰면 페이지가 **비밀번호 없이** 네트워크에 보입니다(경고가 표시됩니다).
-
-Linux에서 ChaosDigits는 `/proc`와 `/sys`에서 네이티브 센서 16개를 읽습니다(root 없이, 외부 명령 없이). 없는 것은 "실패"로 표시되고 나머지는 계속 동작합니다. `python chaosdigits.py --diagnostic`으로 각 소스의 상태를 볼 수 있습니다.
+다른 `--host`는 모두 거부됩니다. 일부러 네트워크에 열려면 `--host 0.0.0.0 --allow-remote`를 쓰세요. 그러면 주소에 무작위 토큰이 필요해지고, 경고가 표시되며, 원격 방문자에게는 카오스 모드가 꺼집니다.
 
 ---
 
-## 🤖 AI나 자동화 도구로 쓰기 쉬움
+## 🌀 카오스 모드
 
-추측할 인터페이스가 없습니다. 함수 몇 개, 명령 하나, 패턴 하나, 숫자 하나뿐입니다. [`AGENTS.md`](AGENTS.md)가 몇 줄로 모든 것을 설명합니다. 도우미에게 "chaosdigits.py의 codes("MY-PREFIX-XXXX", n)을 써 줘"라고 말하기만 하면 됩니다.
+**자세히**에서 **카오스 모드**를 체크하거나(창이나 웹 페이지 모두), `--chaos` 또는 `mode="chaos"`를 쓰세요. 그러면 ChaosDigits가 컴퓨터의 센서(마우스, 시계, CPU 지터, 네트워크, 디스크…: Windows에서 33개, Linux에서 24개, macOS에서 7개 소스)를 읽고, 각 측정값을 ASCII로 바꾼 뒤, 수학 공식 27개로 된 "맷돌"에서 섞고, 소스마다 상태(OK / 실패)를 보여 줍니다. `python -m chaosdigits --diagnostic`은 같은 내용을 터미널에 보여 줍니다.
 
----
-
-## 🔬 무작위성은 어디서 오나요?
-
-ChaosDigits는 컴퓨터의 센서(마우스, 시계, CPU 지터, 네트워크, 창 등)를 읽습니다: Windows에서 **소스 33개**, Linux에서 **24개**, macOS에서 **7개**. 각 측정값은 **ASCII**로 바뀌고, **27개의 수학 공식으로 된 분쇄기**에서 섞인 뒤, 항상 `os.urandom`과 섞입니다. 문자는 **치우침 없이** 뽑힙니다. **자세히** 버튼은 소스와 그 OK / 실패 상태를 보여 줍니다. 아무것도 컴퓨터 밖으로 나가지 않습니다. 클립보드 내용, 창 제목, 누른 키는 절대 읽지 않습니다.
+**카오스 모드는 학습용입니다. PC의 엔트로피를 보여 주지만 보안은 `os.urandom`에서 나옵니다.** 센서와 맷돌의 결과는 항상 `os.urandom(32)`과 함께 BLAKE2b로 섞이고, 문자는 그 혼합값으로 시드한 HMAC-DRBG(SHA-256)가 뽑습니다. DRBG는 생성할 때마다 `os.urandom`으로 새로 고쳐집니다. 카오스 모드가 아니면 센서는 하나도 읽지 않습니다.
 
 ---
 
-## ✅ 프로젝트 진행 상황
+## 🤖 AI와 함께 쓰기
 
-- [x] 템플릿 7개: 숫자, 프로모션 코드, 라이선스 키, PIN 코드, 문자 + 숫자, 기억하기 쉬운, QR 티켓
-- [x] 접두사, 구분 기호, 길이 칸과 실시간 회색 예시(생성되지 않음)
-- [x] 10개 언어(en, fr, de, ar, ja, zh, ko, it, es, hi), 🌐 메뉴, 첫 실행 시 시스템 언어
-- [x] 부적절한 단어 거르기(en, fr, es, de, it, 0/1/3/4/5 변형 포함)
-- [x] 순수 Python QR 코드, 코드별 PNG, 모든 QR 코드를 .zip으로
-- [x] 기억하기 쉬운 코드(단어 2~3개 + 숫자 4개, 영어와 프랑스어)
-- [x] 검사 문자(Damm 알고리즘)와 "코드 확인"
-- [x] 코드 절대 반복하지 않기(로컬 SQLite 기록)
-- [x] `#`으로 번호 매기기와 "시작 번호"
-- [x] Excel용 CSV(번호, 코드, 날짜와 시간, BOM이 있는 UTF-8)
-- [x] `--web`에서도 같은 기능, 아랍어는 오른쪽에서 왼쪽으로
-- [x] 창을 먼저 표시, 센서는 백그라운드에서 읽기, 마우스는 50ms마다 읽기
-- [x] 라이브러리, 명령줄, `--diagnostic`, `pip`/`pipx`, `AGENTS.md`
-- [x] Windows, Ubuntu, macOS와 tkinter 없는 Python 3.8 컨테이너에서 CI, 자동 스크린샷
-- [ ] 원어민의 번역 검토([CONTRIBUTING.md](CONTRIBUTING.md) 참고)
-- [ ] 아랍어용 Tk 창의 오른쪽에서 왼쪽 배치(`--web` 페이지는 이미 지원)
-- [ ] 실제 Windows PC와 실제 Linux 노트북에서 소스 테스트
-- [ ] `ChaosDigits.exe`와 `ChaosDigits-linux`(+ SHA-256) 릴리스
+추측할 화면이 없습니다: 패턴 하나, 개수 하나, 함수 하나 또는 명령 하나뿐입니다. [`AGENTS.md`](AGENTS.md)가 몇 줄로 모두 설명합니다. 도우미에게 "chaosdigits의 `codes("MY-PREFIX-XXXX", n)`을 써 줘"라고 말하세요.
 
 ---
 
-## 🛠️ 소스 코드에서
+## 🔒 보안
 
-Python 3.8 이상과 창을 위한 의존성 하나(엔진, 명령줄, `--web`에는 의존성이 없음): `pip install customtkinter`, 그다음 `python main.py`. 빌드: `build.bat`(Windows) 또는 `./build.sh`(Linux). 테스트: `python tests/test_moulin.py`, `python tests/test_v3.py`, `python tests/test_v4.py`.
+- 모든 코드는 `os.urandom`(`secrets` 모듈)에서 **치우침 없이**(기각 샘플링) 뽑습니다.
+- 어떤 것도 컴퓨터 밖으로 나가지 않습니다. 웹 모드는 `--allow-remote`를 붙이지 않는 한 `127.0.0.1`에서만 기다립니다(붙이면 토큰 필요).
+- 카오스 모드는 클립보드, 창 제목, 입력한 키를 절대 읽지 않습니다.
+- ChaosDigits는 코드용이며 **비밀번호나 암호화 키용이 아닙니다**: 비밀번호 관리자(Bitwarden, KeePass 등)나 `secrets` 모듈을 쓰세요.
 
 ---
 
-## 🙏 만든 이와 라이선스
+## 📄 라이선스와 만든 이
 
-VortexLabs Arts가 만들었습니다. ASCII 수족관, QR 인코더, PNG 작성기, 단어 목록은 ChaosDigits를 위해 작성되었으며 제3자 코드는 없습니다. 번역: [CONTRIBUTING.md](CONTRIBUTING.md) 참고.
-
-MIT 라이선스: 마음껏 쓰세요!
+MIT 라이선스: 마음대로 쓰세요. VortexLabs Arts가 만들었습니다. ASCII 수족관, QR 인코더, PNG 작성기, 단어 목록은 ChaosDigits를 위해 직접 작성했습니다: 외부 코드는 없습니다. 번역과 기여: [CONTRIBUTING.md](CONTRIBUTING.md). 테스트: `python tests/test_v5.py`(그리고 `test_moulin.py`, `test_v3.py`, `test_v4.py`), 빌드: `build.bat`(Windows) 또는 `./build.sh`(Linux).

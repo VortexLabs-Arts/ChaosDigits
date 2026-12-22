@@ -12,10 +12,14 @@ import urllib.request
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, RACINE)
 import chaosdigits as cd  # noqa: E402
+from chaosdigits import chaos, web  # noqa: E402
+from chaosdigits.sensors_common import Contexte, executer_source, horloges_de_base  # noqa: E402
+from chaosdigits.sensors_linux import SOURCES_LINUX  # noqa: E402
+from chaosdigits.ui.theme import PRESETS, effets_forces  # noqa: E402
 
 SCRIPT = os.path.join(RACINE, "chaosdigits.py")
 MAIN = os.path.join(RACINE, "main.py")
-LINUX = {s[0]: s for s in cd.SOURCES_LINUX}
+LINUX = {s[0]: s for s in SOURCES_LINUX}
 
 FAUX = {
     "proc/stat": "cpu  4705 356 584 3699 23 23 0 0 0 0\ncpu0 1393 32 287 1837 11 6 0 0 0 0\n"
@@ -100,33 +104,33 @@ def lancer(*args, env=None, code=None):
 def test_sources_linux_completes():
     with tempfile.TemporaryDirectory() as racine:
         faux_systeme(racine, FAUX)
-        ctx = cd.Contexte(racine=racine)
+        ctx = Contexte(racine=racine)
         for cle, attendu in ATTENDU.items():
-            statut, valeurs, resume, _duree = cd.executer_source(LINUX[cle], ctx)
+            statut, valeurs, resume, _duree = executer_source(LINUX[cle], ctx)
             assert statut == "ok", (cle, resume)
             assert attendu in resume, (cle, resume)
-            assert valeurs and all(b < 128 for b in cd.donnees_ascii(valeurs)), cle
+            assert valeurs and all(b < 128 for b in chaos.donnees_ascii(valeurs)), cle
 
 
 def test_sources_linux_absentes_ou_illisibles():
     with tempfile.TemporaryDirectory() as racine:
-        ctx = cd.Contexte(racine=racine)
+        ctx = Contexte(racine=racine)
         for cle in ATTENDU:
-            statut, valeurs, resume, _duree = cd.executer_source(LINUX[cle], ctx)
+            statut, valeurs, resume, _duree = executer_source(LINUX[cle], ctx)
             assert statut == "echec" and valeurs == [] and resume, (cle, resume)
     with tempfile.TemporaryDirectory() as racine:
         illisibles = {chemin: "" for chemin in FAUX if chemin.startswith("proc/") and chemin.count("/") == 1}
         faux_systeme(racine, {chemin + "/x": "" for chemin in illisibles})
-        ctx = cd.Contexte(racine=racine)
+        ctx = Contexte(racine=racine)
         for cle in ("proc_stat", "proc_interrupts", "meminfo", "vmstat", "loadavg", "uptime_linux",
                     "diskstats", "schedstat"):
-            statut, _valeurs, resume, _duree = cd.executer_source(LINUX[cle], ctx)
+            statut, _valeurs, resume, _duree = executer_source(LINUX[cle], ctx)
             assert statut == "echec", (cle, resume)
     with tempfile.TemporaryDirectory() as racine:
         faux_systeme(racine, {chemin: "n'importe quoi\n\x00\xff" for chemin in FAUX})
-        ctx = cd.Contexte(racine=racine)
+        ctx = Contexte(racine=racine)
         for cle in ATTENDU:
-            statut, _valeurs, resume, _duree = cd.executer_source(LINUX[cle], ctx)
+            statut, _valeurs, resume, _duree = executer_source(LINUX[cle], ctx)
             assert statut in ("ok", "echec") and isinstance(resume, str), cle
 
 
@@ -134,15 +138,17 @@ def test_recolte_linux_sur_faux_systeme():
     with tempfile.TemporaryDirectory() as racine:
         faux_systeme(racine, FAUX)
         cles = list(ATTENDU)
-        graine = cd.construire_graine(cd.horloges_de_base(),
-                                      {c: cd.executer_source(LINUX[c], cd.Contexte(racine=racine)) for c in cles})
+        graine = chaos.construire_graine(horloges_de_base(),
+                                      {c: executer_source(LINUX[c], Contexte(racine=racine)) for c in cles})
         assert len(graine) > 500 and all(b < 128 for b in graine)
-        cd.ensemencer(graine)
-        assert len(set(cd.codes("XXXXXXXX", 200))) == 200
+        chaos.ensemencer(graine)
+        assert len(set(cd.codes("XXXXXXXX", 200, mode="chaos"))) == 200
 
 
 def test_python_38():
-    for nom in ("chaosdigits.py", "main.py", "fenetre.py"):
+    noms = ["chaosdigits.py", "main.py"] + [os.path.join(dossier, f) for dossier in ("chaosdigits", "chaosdigits/ui")
+                                            for f in os.listdir(os.path.join(RACINE, dossier)) if f.endswith(".py")]
+    for nom in noms:
         with open(os.path.join(RACINE, nom), encoding="utf-8") as f:
             arbre = ast.parse(f.read(), filename=nom, feature_version=(3, 8))
         for noeud in ast.walk(arbre):
@@ -161,6 +167,9 @@ def test_diagnostic():
     assert "Summary:" in r.stdout and "ASCII seed" in r.stdout and "Examples:" in r.stdout
     r = lancer(SCRIPT, "--diagnostic", "--lang", "fr")
     assert "Bilan :" in r.stdout and "Graine ASCII" in r.stdout and "Exemples :" in r.stdout
+    assert "HMAC-DRBG" in r.stdout and "os.urandom(32)" in r.stdout
+    r = lancer("-m", "chaosdigits", "--diagnostic")
+    assert r.returncode == 0 and "Summary:" in r.stdout, r.stderr
     code = ("import sys, runpy; sys.modules['customtkinter'] = None; sys.modules['tkinter'] = None; "
             "sys.argv = ['main.py', '--diagnostic']; runpy.run_path(r'%s', run_name='__main__')" % MAIN)
     r = lancer(code=code, env={"CHAOSDIGITS_LANG": "fr"})
@@ -176,7 +185,7 @@ def test_main_sans_tkinter_ni_ecran():
         lignes = r.stderr.strip().splitlines()
         assert len(lignes) == 3 and "n'est pas installé" in lignes[0], lignes
         assert "sudo apt install python3-tk" in lignes[1] and "pip install customtkinter" in lignes[1]
-        assert "--web" in lignes[2] and "chaosdigits.py" in lignes[2]
+        assert "--web" in lignes[2] and "python -m chaosdigits" in lignes[2]
     if sys.platform.startswith("linux"):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
         env["CHAOSDIGITS_LANG"] = "en"
@@ -188,12 +197,12 @@ def test_main_sans_tkinter_ni_ecran():
 def test_effets():
     ancien = os.environ.pop("CHAOSDIGITS_EFFECTS", None)
     try:
-        assert cd.effets_forces() is None and cd.effets_forces(True) == "aucun"
+        assert effets_forces() is None and effets_forces(True) == "aucun"
         for valeur in ("off", "OFF", "0", "non", "aucun", "none"):
             os.environ["CHAOSDIGITS_EFFECTS"] = valeur
-            assert cd.effets_forces() == "aucun", valeur
+            assert effets_forces() == "aucun", valeur
         os.environ["CHAOSDIGITS_EFFECTS"] = "on"
-        assert cd.effets_forces() is None
+        assert effets_forces() is None
     finally:
         os.environ.pop("CHAOSDIGITS_EFFECTS", None)
         if ancien is not None:
@@ -201,22 +210,35 @@ def test_effets():
 
 
 def test_page_web_autonome():
-    page = cd.page_web().decode("utf-8")
+    page = web.page_web().decode("utf-8")
     assert "https://" not in page and "http://" not in page and "@import" not in page
     assert "<script src" not in page and "<link" not in page and "url(" not in page
     assert "prefers-reduced-motion" in page and "#070B14" in page and "/*CONFIG*/" not in page
-    assert '"effets": "aucun"' in cd.page_web("aucun").decode("utf-8")
-    for preset in cd.PRESETS:
+    assert '"effets": "aucun"' in web.page_web("aucun").decode("utf-8")
+    assert '"chaos": false' in page and '"distant": false' in page and '"chaos": true' in web.page_web(chaos=True).decode()
+    assert '"chaos": false, "distant": true' in web.page_web(chaos=True, distant=True).decode()
+    assert '"/api/' not in page.split("<script>")[1]
+    for preset in PRESETS:
         assert preset[0] in page
 
 
 def _demarrer_web(*args):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-    p = subprocess.Popen([sys.executable, SCRIPT, "--web", "--no-browser", "--port", "0", *args],
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env)
+    p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0", *args],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env,
+                         cwd=RACINE)
     ligne = p.stdout.readline()
     assert ligne.startswith("ChaosDigits Web: http://"), (ligne, p.stderr.read() if p.poll() is not None else "")
     return p, ligne.split(": ", 1)[1].strip()
+
+
+def _arreter(p):
+    p.terminate()
+    p.wait(timeout=20)
+    erreur = p.stderr.read()
+    p.stdout.close()
+    p.stderr.close()
+    return erreur
 
 
 def _requete(url, donnees=None, entetes=None, methode=None):
@@ -254,32 +276,49 @@ def test_web():
         assert _requete(url + "api/codes", b"{pas du json", json_)[0] == 400
         assert _requete(url + "api/etat", entetes={"Host": "attaquant.example:80"})[0] == 421
         assert _requete(url + "inconnu")[0] == 404
+        etat = json.loads(_requete(url + "api/etat")[1])
+        assert etat == {"pret": False, "chaos_permis": True}
+        statut, corps, _ = _requete(url + "api/codes", {"motif": "EKL-XXXX", "n": 20, "chaos": True}, json_)
+        assert statut == 200 and len(set(json.loads(corps)["codes"])) == 20
         for _ in range(300):
-            etat = json.loads(_requete(url + "api/etat")[1])
+            etat = json.loads(_requete(url + "api/etat?recolter=1")[1])
             if etat.get("pret"):
                 break
             time.sleep(0.1)
-        assert etat["pret"] and etat["total"] == len(cd.profil_recommande()) and etat["ok"] >= 1
+        assert etat["pret"] and etat["total"] == len(chaos.profil_recommande()) and etat["ok"] >= 1
     finally:
-        p.terminate()
-        p.wait(timeout=20)
-        p.stdout.close()
-        p.stderr.close()
+        _arreter(p)
 
 
-def test_web_host_avertit():
-    p, url = _demarrer_web("--host", "0.0.0.0")
+def test_web_host_refuse_sans_allow_remote():
+    for hote in ("0.0.0.0", "192.168.1.20", "::", "localhost"):
+        r = lancer("-m", "chaosdigits", "--web", "--no-browser", "--host", hote)
+        assert r.returncode == 1 and r.stdout == "", r
+        assert r.stderr.startswith("Error: --web only listens on 127.0.0.1") and "--allow-remote" in r.stderr, r.stderr
+    r = lancer("-m", "chaosdigits", "--web", "--no-browser", "--host", "0.0.0.0", "--lang", "fr")
+    assert r.returncode == 1 and "--web n'écoute que sur 127.0.0.1" in r.stderr, r.stderr
+
+
+def test_web_allow_remote_exige_le_jeton():
+    p, url = _demarrer_web("--host", "0.0.0.0", "--allow-remote", "--chaos")
     try:
-        assert url.startswith("http://127.0.0.1:")
-        statut, _, _ = _requete(url + "api/etat")
-        assert statut == 200
+        port, jeton = url.split(":")[2].split("/")[0], url.rstrip("/").rsplit("/", 1)[1]
+        assert len(jeton) >= 32 and url.endswith("/" + jeton + "/"), url
+        base = f"http://127.0.0.1:{port}/"
+        json_ = {"Content-Type": "application/json"}
+        for chemin in ("", "api/etat", "index.html", "x" * len(jeton) + "/", jeton[:-1] + "/", jeton.upper() + "/"):
+            statut, corps, _ = _requete(base + chemin)
+            assert statut == 403 and "secret token" in json.loads(corps)["erreur"], chemin
+        assert _requete(base + "api/codes", {"motif": "EKL-XXXX"}, json_)[0] == 403
+        assert _requete(base + jeton + "/")[0] == 200
+        assert _requete(base + jeton + "/api/qr?code=AB")[0] == 200
+        statut, corps, _ = _requete(base + jeton + "/api/codes", {"motif": "EKL-XXXX", "n": 3, "chaos": True}, json_)
+        assert statut == 200 and len(json.loads(corps)["codes"]) == 3
+        assert json.loads(_requete(base + jeton + "/api/etat?recolter=1")[1]) == {"pret": False, "chaos_permis": False}
+        assert '"distant": true' in _requete(base + jeton + "/")[1].decode()
     finally:
-        p.terminate()
-        p.wait(timeout=20)
-        erreur = p.stderr.read()
-        p.stdout.close()
-        p.stderr.close()
-    assert erreur.startswith("Warning: with --host 0.0.0.0"), erreur
+        erreur = _arreter(p)
+    assert erreur.startswith("WARNING: ChaosDigits can be reached from the network on 0.0.0.0"), erreur
 
 
 def test_web_port_occupe():
@@ -290,10 +329,7 @@ def test_web_port_occupe():
         assert r.returncode == 1 and r.stderr.startswith("Error: Cannot listen"), r.stderr
         assert "Traceback" not in r.stderr
     finally:
-        p.terminate()
-        p.wait(timeout=20)
-        p.stdout.close()
-        p.stderr.close()
+        _arreter(p)
 
 
 if __name__ == "__main__":
