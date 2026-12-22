@@ -3,8 +3,6 @@ name: Release
 run-name: Pre-release ${{ inputs.version }}
 
 on:
-  push:
-    branches: [release-auto]
   workflow_dispatch:
     inputs:
       version:
@@ -28,8 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      VERSION: 5.0.0-essai
-      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -37,7 +34,7 @@ jobs:
         shell: bash
         run: |
           refuser() { echo "::error::$1"; exit 1; }
-          true || refuser "Run this workflow from the master branch."
+          [ "$GITHUB_REF" = "refs/heads/master" ] || refuser "Run this workflow from the master branch."
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] || refuser "Invalid version: write 5.0.0 or 5.0.0-beta.1, without v."
           code=$(python3 -c "import chaosdigits; print(chaosdigits.__version__)")
           paquet=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
@@ -143,9 +140,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
+      contents: write
     env:
-      VERSION: 5.0.0-essai
+      VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -178,4 +175,5 @@ jobs:
       - name: Publier
         shell: bash
         run: |
-          ls -l fichiers; echo ESSAI, rien est publié
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --title "ChaosDigits $VERSION" --notes-file notes.md \
+            fichiers/ChaosDigits.exe fichiers/ChaosDigits-linux fichiers/SHA256SUMS.txt
