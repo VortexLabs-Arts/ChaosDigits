@@ -175,6 +175,12 @@ jobs:
           git fetch -q --depth 1 origin master
           git worktree add -q avant FETCH_HEAD
 
+      - name: Fenêtre entière à l'écran (768 px de haut, Windows à 125 % et 150 %)
+        run: |
+          xvfb-run -a -s "-screen 0 1366x768x24" .venv/bin/python .github/scripts/tailles_ci.py 1
+          xvfb-run -a -s "-screen 0 1920x1080x24" .venv/bin/python .github/scripts/tailles_ci.py 1.25
+          xvfb-run -a -s "-screen 0 1920x1080x24" .venv/bin/python .github/scripts/tailles_ci.py 1.5
+
       - name: Fenêtre sous xvfb (captures, démarrage, CPU), comparée à master (après un lancement de préchauffage)
         run: |
           .venv/bin/python -m compileall -q chaosdigits main.py avant/chaosdigits.py avant/fenetre.py

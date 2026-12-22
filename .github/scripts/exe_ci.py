@@ -24,8 +24,8 @@ EXE = os.path.abspath(sys.argv[1])
 DOSSIER = os.path.abspath(sys.argv[2])
 APPDATA = tempfile.mkdtemp(prefix="exe-")
 A = "[2-9A-HJ-NP-Z]"
-FORMES = [r"\d{16}", f"PROMO-{A}{{5}}", f"{A}{{20}}", r"\d{6}", f"{A}{{12}}", r"[a-z]+-[a-z]+-\d{4}",
-          f"TICKET-{A}{{10}}"]
+FORMES = [r"\d{16}", f"PROMO-{A}{{5}}", "-".join([f"{A}{{5}}"] * 4), r"\d{6}", f"{A}{{12}}", r"[a-z]+-[a-z]+-\d{4}",
+          f"TICKET-{A}{{5}}-{A}{{5}}"]
 u32 = ctypes.windll.user32
 u32.FindWindowW.restype = wintypes.HWND
 u32.OpenClipboard.argtypes = [wintypes.HWND]
@@ -295,6 +295,8 @@ def tester_fenetre(p):
     p.clic(m.verif)
     p.ecrire(lus[0])
     p.capture("05-options")
+    zone = [w - o for w, o in zip((m.verif.winfo_rootx(), m.verif.winfo_rooty()), (m.winfo_rootx(), m.winfo_rooty()))]
+    note("champ « vérifier » dans la fenêtre", zone[1] + m.verif.winfo_height() <= p.taille()[1], zone)
     p.clic(widget_de(p, "opt_check"), 12)
     m.var_controle.set(False)
     p.panneau("options")
@@ -314,6 +316,8 @@ def tester_fenetre(p):
     m._chaos_change()
     p.vivre(9)
     p.capture("08-chaos")
+    bas = m.zone_chaos.winfo_rooty() - m.winfo_rooty() + m.zone_chaos.winfo_height()
+    note("liste des capteurs dans la fenêtre", bas <= p.taille()[1], bas)
     note("Mode Chaos coché et enregistré", config().get("chaos") is True, config())
     p.generer()
     lus = p.tout_copier()
@@ -347,7 +351,7 @@ k = ctypes.windll.kernel32
 k.CreateFileW.restype = wintypes.HANDLE
 con = wintypes.HANDLE(k.CreateFileW("CONOUT$", 0xC0000000, 3, None, 3, 0, None))
 k.SetConsoleScreenBufferSize(con, wintypes._COORD(160, 300))
-code = subprocess.run('cmd /c start /wait "" /b "{EXE}" --diagnostic').returncode
+code = subprocess.run('cmd /c start /wait "" /b "' + {EXE!r} + '" --diagnostic').returncode
 texte = ctypes.create_unicode_buffer(160 * 300 + 1)
 lus = wintypes.DWORD()
 k.ReadConsoleOutputCharacterW(con, texte, 160 * 300, wintypes._COORD(0, 0), ctypes.byref(lus))
