@@ -1,0 +1,180 @@
+name: Release
+
+run-name: Pre-release ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example 5.0.0 or 5.0.0-beta.1 (without v)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  verifier:
+    name: Vérifier la version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Branche, format, version du code et tag libre
+        shell: bash
+        run: |
+          refuser() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = "refs/heads/master" ] || refuser "Run this workflow from the master branch."
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] || refuser "Invalid version: write 5.0.0 or 5.0.0-beta.1, without v."
+          code=$(python3 -c "import chaosdigits; print(chaosdigits.__version__)")
+          paquet=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          [ "$code" = "$paquet" ] || refuser "chaosdigits/__init__.py says $code but pyproject.toml says $paquet."
+          [ "${VERSION%%-*}" = "$code" ] || refuser "The code is version $code: enter $code or $code-beta.1, or change the version in the code first."
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then refuser "Version v$VERSION already exists."; fi
+
+  tests:
+    name: Tests (${{ matrix.os }})
+    needs: verifier
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        shell: bash
+        run: |
+          python -m pip install -q zxing-cpp pillow pyflakes
+          python -m pyflakes chaosdigits tests main.py chaosdigits.py .github/scripts
+          python tests/test_moulin.py
+          python tests/test_v3.py
+          python tests/test_v4.py
+          python tests/test_v5.py
+
+  windows:
+    name: ChaosDigits.exe
+    needs: tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Construire
+        shell: cmd
+        run: call build.bat < NUL
+
+      - name: La fenêtre s'ouvre
+        shell: pwsh
+        run: |
+          Start-Process dist/ChaosDigits.exe
+          $titre = ""
+          for ($i = 0; $i -lt 60 -and -not $titre; $i++) {
+            Start-Sleep -Seconds 1
+            $titre = (Get-Process ChaosDigits -ErrorAction SilentlyContinue).MainWindowTitle | Where-Object { $_ } | Select-Object -First 1
+          }
+          Stop-Process -Name ChaosDigits -Force -ErrorAction SilentlyContinue
+          Write-Host "Fenêtre : $titre"
+          if ($titre -ne "ChaosDigits") { throw "ChaosDigits.exe n'ouvre pas sa fenêtre" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: dist/ChaosDigits.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  linux:
+    name: ChaosDigits-linux
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Construire
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q python3-tk python3-venv xvfb
+          python3 -m venv .venv
+          . .venv/bin/activate
+          sh build.sh
+
+      - name: Le programme démarre
+        shell: bash
+        run: |
+          ./dist/ChaosDigits-linux --diagnostic | grep "HMAC-DRBG"
+          code=0
+          timeout 10 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || code=$?
+          test "$code" = 124
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: dist/ChaosDigits-linux
+          retention-days: 7
+          if-no-files-found: error
+
+  publier:
+    name: Publier la pre-release
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: fichiers
+          merge-multiple: true
+
+      - name: Empreintes SHA-256 et notes
+        shell: bash
+        run: |
+          cd fichiers
+          sha256sum ChaosDigits.exe ChaosDigits-linux > SHA256SUMS.txt
+          cat > ../notes.md <<NOTES
+          **This is a pre-release**: it passed the automated tests, but it may still contain bugs. Please report problems in the Issues tab.
+
+          - **Windows**: download \`ChaosDigits.exe\` and double-click it. The file is not signed, so Windows may show a warning.
+          - **Linux**: download \`ChaosDigits-linux\`, then run \`chmod +x ChaosDigits-linux && ./ChaosDigits-linux\`.
+
+          Codes are secure by default (\`os.urandom\`), and everything stays on your computer.
+
+          **SHA-256**
+          \`\`\`
+          $(cat SHA256SUMS.txt)
+          \`\`\`
+          NOTES
+          cat ../notes.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier
+        shell: bash
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --title "ChaosDigits $VERSION" --notes-file notes.md \
+            fichiers/ChaosDigits.exe fichiers/ChaosDigits-linux fichiers/SHA256SUMS.txt

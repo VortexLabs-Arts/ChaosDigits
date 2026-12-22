@@ -23,6 +23,8 @@ ChaosDigits 能把 `PROMO-XXXXX` 这样的格式变成任意数量、互不相�
 
 ## 📦 安装
 
+> ⚠️ **预发布版本**：**Releases** 标签页中的下载均标记为 *Pre-release*。它们已通过自动测试，但仍可能存在错误。每个版本都附有文件的 SHA-256 校验值。
+
 | 你的环境 | 这样做 |
 |---|---|
 | Windows | 在 **Releases** 标签页下载 `ChaosDigits.exe`，双击运行 |

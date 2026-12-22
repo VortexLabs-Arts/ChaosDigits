@@ -23,6 +23,8 @@ ChaosDigits transforme un motif comme `PROMO-XXXXX` en autant de codes différen
 
 ## 📦 Installation
 
+> ⚠️ **Pré-version** : les téléchargements de l'onglet **Releases** sont marqués *Pre-release*. Ils passent les tests automatiques, mais peuvent encore contenir des bugs. Chaque version donne les empreintes SHA-256 de ses fichiers.
+
 | Tu as | Fais ceci |
 |---|---|
 | Windows | télécharge `ChaosDigits.exe` dans l'onglet **Releases** et double-clique dessus |

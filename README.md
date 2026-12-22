@@ -21,6 +21,8 @@ ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as y
 
 ## 📦 Installation
 
+> ⚠️ **Pre-release**: the downloads in the **Releases** tab are marked *Pre-release*. They pass the automated tests but may still contain bugs. Each release gives the SHA-256 checksums of its files.
+
 | You have | Do this |
 |---|---|
 | Windows | download `ChaosDigits.exe` from the **Releases** tab and double-click it |

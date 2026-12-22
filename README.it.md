@@ -23,6 +23,8 @@ ChaosDigits trasforma un modello come `PROMO-XXXXX` in tutti i codici diversi ch
 
 ## 📦 Installazione
 
+> ⚠️ **Versione preliminare**: i download nella scheda **Releases** sono contrassegnati come *Pre-release*. Superano i test automatici, ma possono ancora contenere bug. Ogni versione riporta le impronte SHA-256 dei suoi file.
+
 | Hai | Fai così |
 |---|---|
 | Windows | scarica `ChaosDigits.exe` dalla scheda **Releases** e fai doppio clic |
