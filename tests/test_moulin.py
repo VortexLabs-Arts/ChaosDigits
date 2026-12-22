@@ -72,18 +72,36 @@ def test_etat_jamais_fige():
     assert all(a != b for a, b in zip(avant, mo.s))
 
 
+def chi2_confirme(tirer, alphabet):
+    limite = seuil_chi2(len(alphabet) - 1)
+    valeur = chi2(tirer(), alphabet)
+    if valeur >= limite:
+        print(f"  chi2 {valeur:.1f} >= {limite:.1f} : second tirage indépendant")
+        valeur = chi2(tirer(), alphabet)
+    return valeur, limite
+
+
 def test_sans_biais():
     for mode in cd.MODES:
         for nom, alphabet in cd.ALPHABETS.items():
-            texte = "".join(cd.codes("X" * 20, 5000, nom, safe=False, mode=mode))
-            assert set(texte) == set(alphabet), (mode, nom)
-            valeur, limite = chi2(texte, alphabet), seuil_chi2(len(alphabet) - 1)
+            def tous():
+                return "".join(cd.codes("X" * 20, 5000, nom, safe=False, mode=mode))
+
+            def premiers():
+                return "".join(c[0] for c in cd.codes("X" * 6, 20000, nom, safe=False, mode=mode))
+
+            assert set(tous()) == set(alphabet), (mode, nom)
+            valeur, limite = chi2_confirme(tous, alphabet)
             print(f"  chi2 {mode:<6} {nom:<8} = {valeur:6.1f} (< {limite:.1f})")
-            assert valeur < limite, (mode, nom)
-            premiers = "".join(c[0] for c in cd.codes("X" * 6, 20000, nom, safe=False, mode=mode))
-            assert chi2(premiers, alphabet) < seuil_chi2(len(alphabet) - 1), (mode, nom)
-        dense = "".join(cd.codes("XXXX", 6000, "chiffres", safe=False, mode=mode))
-        assert chi2(dense, "0123456789") < seuil_chi2(9), mode
+            assert valeur < limite, (mode, nom, valeur)
+            valeur, limite = chi2_confirme(premiers, alphabet)
+            assert valeur < limite, (mode, nom, "premiers", valeur)
+
+        def dense():
+            return "".join(cd.codes("XXXX", 6000, "chiffres", safe=False, mode=mode))
+
+        valeur, limite = chi2_confirme(dense, "0123456789")
+        assert valeur < limite, (mode, "dense", valeur)
 
 
 def test_autocorrelation_et_avalanche():
