@@ -22,6 +22,7 @@ from .theme import EFFETS as NOMS_EFFETS, MAX_CODES_INTERFACE, MONO, PRESET_DEFA
 TYPES = (("type_digits", "chiffres"), ("type_letters", "lettres"), ("type_alnum", "alnum"))
 EFFETS = (("eff_full", "complets"), ("eff_light", "legers"), ("eff_none", "aucun"))
 MAX_CODES = MAX_CODES_INTERFACE
+MARGE_ECRAN, BARRE_TACHES = 90, 48
 CASCADE = ["#24324F", "#3E5273", "#7D90AE", "#B8C6DA", T["texte"]]
 GRIS_EXEMPLE = "#7D8DA6"
 POLICES = {
@@ -156,8 +157,12 @@ class App(ctk.CTk):
         super().__init__(fg_color=T["fond"])
         ctk.set_appearance_mode("dark")
         self.title("ChaosDigits")
-        self.geometry(f"{min(980, self.winfo_screenwidth() - 40)}x{min(860, self.winfo_screenheight() - 90)}")
-        self.minsize(780, 640)
+        z = self._zoom()
+        ecran_l, ecran_h = self.winfo_screenwidth(), self.winfo_screenheight()
+        largeur, hauteur = min(980, int((ecran_l - 40) / z)), min(860, int((ecran_h - MARGE_ECRAN) / z))
+        self.geometry(f"{largeur}x{hauteur}+{max(0, int(ecran_l - largeur * z) // 2)}"
+                      f"+{max(0, int(ecran_h - MARGE_ECRAN - hauteur * z) // 2)}")
+        self.minsize(min(780, largeur), min(640, hauteur))
         self._icone = None
         try:
             if sys.platform == "win32":
@@ -179,7 +184,7 @@ class App(ctk.CTk):
         self.police_defaut = ctk.CTkFont().cget("family")
         self.polices = {nom: ctk.CTkFont(size=taille, weight=poids) for nom, (taille, poids) in {
             "normal": (13, "normal"), "petit": (12, "normal"), "gras": (14, "bold"), "titre": (13, "bold"),
-            "generer": (22, "bold"), "toast": (14, "normal")}.items()}
+            "generer": (22, "bold"), "toast": (14, "normal"), "sous_titre": (round(12 * z), "normal")}.items()}
         self.mono = ctk.CTkFont(family=MONO, size=16)
         self.exemple_police = ctk.CTkFont(family=MONO, size=16, slant="italic")
         self._appliquer_polices()
@@ -237,6 +242,9 @@ class App(ctk.CTk):
         except Exception:
             pass
 
+    def _zoom(self):
+        return self._get_window_scaling()
+
     def _langue_possible(self, lang):
         candidates = POLICES.get(lang)
         if candidates and not any(f in self._polices_systeme() for f in candidates):
@@ -261,7 +269,9 @@ class App(ctk.CTk):
 
     def _aff(self, texte):
         texte = texte.replace("✅", "✓").replace("❌", "✗")
-        return arabe_visuel(texte) if self.lang == "ar" and self.x11 else texte
+        if self.lang != "ar":
+            return texte
+        return arabe_visuel(texte) if self.x11 else f"\u200f{texte}\u200f"
 
     def t(self, cle, **valeurs):
         return self._aff(cd.texte(cle, self.lang, **valeurs))
@@ -315,15 +325,15 @@ class App(ctk.CTk):
     def _construire(self):
         self.grid_columnconfigure(0, weight=1, minsize=24)
         self.grid_columnconfigure(2, weight=1, minsize=24)
-        self.grid_rowconfigure(0, minsize=78)
-        self.grid_rowconfigure(5, weight=1, minsize=150)
+        self.grid_rowconfigure(0, minsize=round(78 * self._zoom()))
+        self.grid_rowconfigure(5, weight=1, minsize=round(150 * self._zoom()))
 
         self.toile.create_text(0, 0, text="Chaos", anchor="nw", fill=T["texte"], font=(MONO, 22, "bold"),
                                tags=("titre", "titre_a"))
         self.toile.create_text(0, 0, text="Digits", anchor="nw", fill=T["primaire"], font=(MONO, 22, "bold"),
                                tags=("titre", "titre_b"))
-        self.toile.create_text(0, 0, text="", anchor="nw", fill=T["texte_doux"], font=self.polices["petit"],
-                               tags=("titre", "titre_c"))
+        self.toile.create_text(0, 0, text="", anchor="nw", fill=T["texte_doux"],
+                               font=self.polices["sous_titre"], tags=("titre", "titre_c"))
         self._construire_langue()
 
         haut = self._carte()
@@ -557,7 +567,7 @@ class App(ctk.CTk):
                             ("recommended", lambda: self._cocher(lambda c: c in chaos.profil_recommande())),
                             ("check_all", lambda: self._cocher(lambda c: True))):
             self._bouton(ligne, cle, action, width=110, height=28).pack(side="right", padx=(6, 0))
-        corps = ctk.CTkScrollableFrame(zone, height=240 if self.winfo_screenheight() >= 1000 else 90,
+        corps = ctk.CTkScrollableFrame(zone, height=180 if self.winfo_screenheight() >= 1000 * self._zoom() else 90,
                                        fg_color=T["champ"], corner_radius=10, scrollbar_button_color=T["bordure"],
                                        scrollbar_button_hover_color=T["secondaire"])
         corps.grid(row=1, column=0, sticky="ew", pady=(4, 0))
@@ -610,12 +620,38 @@ class App(ctk.CTk):
     def _reajuster_panneau(self):
         if self.ouvert != "details" or self._anime:
             return
-        self.update_idletasks()
         base = self.winfo_height() - self._delta
-        delta = min(self.details.winfo_reqheight() + 14, max(0, self.winfo_screenheight() - 80 - base))
-        self._delta = delta
-        tk.Tk.wm_geometry(self, f"{self.winfo_width()}x{base + delta}")
+        self._delta = self._faire_place(self.details, base)
+        self._redimensionner(self.winfo_width(), base + self._delta)
         self._disposition_changee()
+
+    def _faire_place(self, panneau, base):
+        self.update_idletasks()
+        z, haut = self._zoom(), self.cartes[0]
+        maximum = max(base, self.winfo_screenheight() - MARGE_ECRAN)
+        besoin = panneau.winfo_reqheight() + round(14 * z)
+        reste = maximum - besoin - self.bouton.winfo_reqheight() - round(98 * z)
+        reste_complet = reste - haut.winfo_reqheight() - round(10 * z)
+        if reste_complet >= 150 * z:
+            self._montrer_reglages()
+        elif haut.winfo_ismapped():
+            self.grid_columnconfigure(1, minsize=haut.winfo_width())
+            haut.grid_remove()
+        self.grid_rowconfigure(5, minsize=round(min(150 * z, max(56 * z, reste))))
+        return min(besoin, maximum - base)
+
+    def _montrer_reglages(self):
+        self.cartes[0].grid()
+        self.grid_columnconfigure(1, minsize=0)
+        self.grid_rowconfigure(5, minsize=round(150 * self._zoom()))
+
+    def _redimensionner(self, largeur, hauteur):
+        bas = self.winfo_screenheight() - BARRE_TACHES
+        position = ""
+        if self.winfo_rooty() + hauteur > bas:
+            y = max(0, bas - hauteur - (self.winfo_rooty() - self.winfo_y()))
+            position = f"+{self.winfo_x()}+{y}"
+        tk.Tk.wm_geometry(self, f"{largeur}x{hauteur}{position}")
 
     def _traduire_details(self):
         if self.details is None:
@@ -755,19 +791,19 @@ class App(ctk.CTk):
 
     def _placer_titre(self, _evt=None):
         self._minuteur_masque = None
-        x = self.bouton.winfo_x()
+        x, z = self.bouton.winfo_x(), self._zoom()
         if x <= 0:
             return
         cartes = self.cartes + [p for p in (self.options, self.details) if p is not None]
         self.aquarium.definir_masque([(w.winfo_x(), w.winfo_y(), w.winfo_x() + w.winfo_width(),
                                        w.winfo_y() + w.winfo_height()) for w in cartes if w.winfo_ismapped()])
-        tk.Place.place_configure(self.btn_langue, x=x, y=20)
+        tk.Place.place_configure(self.btn_langue, x=x, y=round(20 * z))
         self.update_idletasks()
-        x2 = x + self.btn_langue.winfo_width() + 16
-        self.toile.coords("titre_a", x2, 14)
+        x2 = x + self.btn_langue.winfo_width() + round(16 * z)
+        self.toile.coords("titre_a", x2, round(14 * z))
         bbox = self.toile.bbox("titre_a")
-        self.toile.coords("titre_b", bbox[2] if bbox else x2 + 80, 14)
-        self.toile.coords("titre_c", x2 + 2, 46)
+        self.toile.coords("titre_b", bbox[2] if bbox else x2 + 80, round(14 * z))
+        self.toile.coords("titre_c", x2 + 2, round(46 * z))
         self.toile.tag_raise("titre")
 
     def _demarrer_effets(self):
@@ -830,15 +866,17 @@ class App(ctk.CTk):
         largeur, hauteur = self.winfo_width(), self.winfo_height()
         panneau = self.options if nom == "options" else self._construire_details()
         if self.ouvert == nom:
-            delta, fin, self.ouvert = -self._delta, panneau.grid_remove, None
+            delta, self.ouvert = -self._delta, None
+
+            def fin():
+                panneau.grid_remove()
+                self._montrer_reglages()
         else:
             if self.ouvert is not None:
                 (self.options if self.ouvert == "options" else self.details).grid_remove()
                 hauteur -= self._delta
-                tk.Tk.wm_geometry(self, f"{largeur}x{hauteur}")
             panneau.grid(row=6, column=1, sticky="ew", pady=(0, 14))
-            self.update_idletasks()
-            delta = min(panneau.winfo_reqheight() + 14, max(0, self.winfo_screenheight() - 80 - hauteur))
+            delta = self._faire_place(panneau, hauteur)
             self._delta, fin, self.ouvert = delta, None, nom
             if nom == "details":
                 self._traduire_details()
@@ -847,7 +885,7 @@ class App(ctk.CTk):
         self._anime = True
 
         def pas(i):
-            tk.Tk.wm_geometry(self, f"{largeur}x{hauteur + round(delta * i / etapes)}")
+            self._redimensionner(largeur, hauteur + round(delta * i / etapes))
             if i < etapes:
                 self.after(30, pas, i + 1)
             else:
