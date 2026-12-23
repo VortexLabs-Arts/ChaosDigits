@@ -23,7 +23,7 @@ ChaosDigits macht aus einem Muster wie `PROMO-XXXXX` so viele verschiedene Codes
 
 ## 📦 Installation
 
-> ⚠️ **Vorabversion**: Die Downloads im Reiter **Releases** sind als *Pre-release* gekennzeichnet. Sie bestehen die automatischen Tests, können aber noch Fehler enthalten. Zu jeder Version gibt es die SHA-256-Prüfsummen der Dateien.
+> **Downloads**: Die neueste Version steht im Reiter **Releases**, zusammen mit den SHA-256-Prüfsummen der Dateien.
 
 | Du hast | Dann so |
 |---|---|
