@@ -375,7 +375,7 @@ def tirage():
 
 def diagnostic(lang=None):
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")
+        sys.stdout.reconfigure(encoding=None if sys.stdout.isatty() else "utf-8", errors="replace")
     sources = sources_du_systeme()
     ctx = Contexte(ps=_cache_powershell(sources))
     systeme = {"windows": "Windows", "linux": "Linux", "autre": sys.platform}[famille()]

@@ -170,6 +170,9 @@ def test_diagnostic():
     assert "HMAC-DRBG" in r.stdout and "os.urandom(32)" in r.stdout
     r = lancer("-m", "chaosdigits", "--diagnostic")
     assert r.returncode == 0 and "Summary:" in r.stdout, r.stderr
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    r = subprocess.run([sys.executable, SCRIPT, "--diagnostic", "--lang", "ja"], capture_output=True, env=env, timeout=120)
+    assert cd.texte("diag_mix", "ja") in r.stdout.decode("utf-8"), r.stdout[:200]
     code = ("import sys, runpy; sys.modules['customtkinter'] = None; sys.modules['tkinter'] = None; "
             "sys.argv = ['main.py', '--diagnostic']; runpy.run_path(r'%s', run_name='__main__')" % MAIN)
     r = lancer(code=code, env={"CHAOSDIGITS_LANG": "fr"})
@@ -273,6 +276,9 @@ def test_web():
             statut, corps, _ = _requete(url + "api/codes", demande, json_)
             assert statut == 400 and attendu in json.loads(corps)["erreur"], (demande, corps)
         assert _requete(url + "api/codes", b"motif=X", {"Content-Type": "application/x-www-form-urlencoded"})[0] == 415
+        for _ in range(60):
+            assert _requete(url + "api/codes", b"x" * 60000, {"Content-Type": "text/plain"})[0] == 415
+        assert _requete(url + "api/codes", b"x" * 3000000, json_)[0] == 413
         assert _requete(url + "api/codes", b"{pas du json", json_)[0] == 400
         assert _requete(url + "api/etat", entetes={"Host": "attaquant.example:80"})[0] == 421
         assert _requete(url + "inconnu")[0] == 404

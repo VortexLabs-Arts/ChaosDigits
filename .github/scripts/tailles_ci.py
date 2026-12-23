@@ -10,9 +10,55 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 import customtkinter as ctk  # noqa: E402
 
+import chaosdigits as cd  # noqa: E402
 from chaosdigits.ui import fenetre  # noqa: E402
 
 ZOOM = float(sys.argv[1])
+
+
+def saisies():
+    app = fenetre.App(effets="complets")
+    erreurs = []
+    fenetre.App.report_callback_exception = lambda _s, exc, val, _tb: erreurs.append(f"{exc.__name__} : {val}")
+
+    def nombre(valeur):
+        app.nombre.delete(0, "end")
+        app.nombre.insert(0, valeur)
+        app._nombre_change()
+        app.generer()
+
+    app.update()
+    nombre("1000")
+    app.update()
+    nombre("1")
+    fin = time.time() + .5
+    while time.time() < fin:
+        app.update()
+        time.sleep(.005)
+    nombre("²")
+    app.debut.insert("end", "²")
+    app._reglage_change()
+    app.debut.delete(1, "end")
+    app.var_controle.set(True)
+    nombre("10")
+    app.verif.insert(0, next(c for c in app.codes if not cd.verify(c, "chiffres")))
+    app._verifier()
+    app.type.set(app.t("type_digits"))
+    app._type_choisi()
+    if app.resultat_verif.cget("text") != app.t("invalid"):
+        erreurs.append("« vérifier » garde l'ancien résultat")
+    app.effets = "aucun"
+    app.geometry("100x640")
+    for lang in cd.LANGUES:
+        app._choisir_langue(lang)
+        app.update()
+        carte = app.cartes[0]
+        if carte.winfo_x() < 0 or carte.winfo_x() + carte.winfo_width() > app.winfo_width():
+            erreurs.append(f"{lang} : contenu coupé à la largeur minimale")
+    app.destroy()
+    print("Saisies :", erreurs or "OK", flush=True)
+    if erreurs:
+        sys.exit(1)
 
 
 def main():
@@ -60,5 +106,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+        if ZOOM == 1:
+            saisies()
     except tk.TclError as e:
         sys.exit(str(e))
