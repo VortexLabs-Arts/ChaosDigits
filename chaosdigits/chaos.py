@@ -7,6 +7,7 @@ import threading
 import time
 
 from .core import HmacDrbg, Tirage, code, codes
+from .details import traduire_detail
 from .i18n import texte
 from .sensors_common import CATEGORIES, Contexte, executer_source, horloges_de_base
 
@@ -390,7 +391,7 @@ def diagnostic(lang=None):
             res = executer_source(s, ctx)
             resultats[s[0]] = res
             marque = texte("status_ok", lang) if res[0] == "ok" else texte("diag_failed", lang)
-            print(f"  {marque:<7}{texte(s[2], lang):<50} {res[3]:7.0f} ms  {res[2][:90]}", flush=True)
+            print(f"  {marque:<7}{texte(s[2], lang):<50} {res[3]:7.0f} ms  {traduire_detail(res[2], lang or 'en')[:90]}", flush=True)
     ok = sum(1 for r in resultats.values() if r[0] == "ok")
     graine = construire_graine(horloges_de_base(), resultats)
     ensemencer(graine)
