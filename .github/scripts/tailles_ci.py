@@ -50,17 +50,18 @@ def saisies():
     lents, aquarium = [], app.aquarium
     aquarium.quand_lent = lambda: lents.append(1)
     aquarium.rendu = lambda _dt: time.sleep(.05)
-    for redimensionne in (True, False):
+    for duree, redimensionne, attendu in ((1.3, True, False), (.4, False, False), (1.3, False, True)):
         aquarium.arreter()
         aquarium.actif, aquarium.lents = True, 0
-        for _ in range(3):
+        fin = time.time() + duree
+        while time.time() < fin and not lents:
             if aquarium.minuteur_taille:
                 app.after_cancel(aquarium.minuteur_taille)
             aquarium.minuteur_taille = app.after(5000, aquarium.mesurer) if redimensionne else None
             aquarium._image()
             aquarium.toile.after_cancel(aquarium.apres)
-        if bool(lents) == redimensionne:
-            erreurs.append("effets réduits en redimensionnant" if redimensionne else "animation lente non détectée")
+        if bool(lents) != attendu:
+            erreurs.append(f"effets réduits : {bool(lents)} après {duree} s, redimensionne={redimensionne}")
     del aquarium.rendu
     app.effets = "aucun"
     app.aquarium.appliquer("aucun")

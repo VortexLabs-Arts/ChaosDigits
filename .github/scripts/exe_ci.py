@@ -95,7 +95,7 @@ class Pilote:
     def __init__(self):
         os.environ["APPDATA"] = tempfile.mkdtemp(prefix="miroir-")
         self.miroir = fenetre.App(effets="aucun")
-        fenetre.tk.Tk.wm_geometry(self.miroir, "+0+0")
+        fenetre.tk.Tk.wm_geometry(self.miroir, "+-5000+0")
         self.vivre(.8)
         self.proc = self.h = None
 
