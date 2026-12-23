@@ -3,6 +3,7 @@ import ctypes
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -220,6 +221,17 @@ def config():
         return {}
 
 
+def registre():
+    chemin = os.path.join(APPDATA, "ChaosDigits", "registre.db")
+    if not os.path.isfile(chemin):
+        return None
+    base = sqlite3.connect(chemin, timeout=5)
+    try:
+        return {r[0] for r in base.execute("SELECT code FROM codes")}
+    finally:
+        base.close()
+
+
 def widget_de(p, cle):
     return next(w for w, c, _s in p.miroir.textes if c == cle)
 
@@ -317,6 +329,22 @@ def tester_fenetre(p):
     note("champ « vérifier » dans la fenêtre", zone[1] + m.verif.winfo_height() <= p.taille()[1], zone)
     p.clic(widget_de(p, "opt_check"), 12)
     m.var_controle.set(False)
+    note("registre absent tant que la case est décochée", registre() is None)
+    p.clic(widget_de(p, "opt_unique"), 12)
+    m.var_unique.set(True)
+    lots = []
+    for _ in range(2):
+        p.generer()
+        lots += p.tout_copier()
+    note("ne jamais répéter un code : codes retenus", len(set(lots)) == 20 and registre() == set(lots), lots[:2])
+    p.clic(widget_de(p, "clear_registry"))
+    p.vivre(.7)
+    touche("entree")
+    note("ne jamais répéter un code : liste vidée", attendre(lambda: registre() == set(), 3), registre())
+    p.clic(widget_de(p, "opt_unique"), 12)
+    m.var_unique.set(False)
+    p.generer()
+    note("case décochée : codes non retenus", len(p.tout_copier()) == 10 and registre() == set(), registre())
     p.panneau("options")
 
     for lang in list(cd.LANGUES)[1:] + ["en"]:

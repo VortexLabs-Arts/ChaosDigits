@@ -233,6 +233,39 @@ def test_vitesse_1000_codes():
     assert chaos._ETAT.drbg is not None
 
 
+
+def test_details_traduits():
+    from chaosdigits import details, sensors_common, sensors_linux, sensors_windows
+    francais = details.MODELES["fr"]
+    assert set(details.MODELES) == set(cd.LANGUES) and len(set(francais)) == len(francais)
+    for lang, modeles in details.MODELES.items():
+        assert len(modeles) == len(francais), lang
+        for modele, fr in zip(modeles, francais):
+            assert sorted(re.findall(r"\{\d\}", modele)) == sorted(re.findall(r"\{\d\}", fr)), (lang, fr)
+            assert details.traduire_detail(fr.format(*range(11, 19)), lang) == modele.format(*range(11, 19)), (lang, fr)
+    t = details.traduire_detail
+    assert t("OSError: aucun micro", "en") == "OSError: no microphone"
+    assert t("RAM libre 5 Mo (7 % utilisée) ; batterie 80 %", "en") == "5 MB of RAM free (7% used) ; battery 80%"
+    assert t("CPU: X, Y ; Carte mère: B 1", "en") == "CPU: X, Y ; Motherboard: B 1"
+    assert t("batterie 80 % (Full), secteur branché", "en") == "battery 80% (Full), mains plugged in"
+    assert t("OSError: [Errno 2] introuvable", "ja") == "OSError: [Errno 2] introuvable" and t("", "de") == ""
+    for module in (sensors_common, sensors_linux, sensors_windows):
+        with open(module.__file__, encoding="utf-8") as f:
+            source = f.read()
+        for message in re.findall(r'raise \w+Error\("([^"]+)"\)', source):
+            assert t(message, "en") != message, message
+
+
+def test_diagnostic_traduit():
+    r = subprocess.run([sys.executable, "-m", "chaosdigits", "--diagnostic", "--lang", "en"], capture_output=True,
+                       text=True, encoding="utf-8", cwd=RACINE, timeout=120)
+    assert r.returncode == 0, r.stderr
+    details = [ligne.split(" ms  ", 1)[1] for ligne in r.stdout.splitlines() if re.search(r"\d ms  ", ligne)]
+    francais = re.compile(r"mesures|adresses|libre|inactif|éléments|caractères|dérive|aucun|donnée|écritures|allumé"
+                          r"|reçu|envoyé|perdus|fréquence |fenêtres|\blus\b|détectée|Carte mère|Modèle|précision|séquence")
+    assert details and not [d for d in details if francais.search(d)], details
+
+
 if __name__ == "__main__":
     for nom, test in list(globals().items()):
         if nom.startswith("test_") and callable(test):

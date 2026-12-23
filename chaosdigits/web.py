@@ -8,6 +8,7 @@ import sys
 import threading
 
 from .core import LONGUEURS, SEPARATEURS, codes, exemple, motif_simple, verify
+from .details import traduire_detail
 from .export import csv_texte
 from .i18n import LANGUES, LANGUES_RTL, NOMS_LANGUES, TEXTES, texte
 from .qr import qr_png, qr_zip
@@ -368,7 +369,7 @@ async function chargerEtat() {
     return;
   }
   try {
-    const d = await (await fetch("api/etat" + (chaosCoche() ? "?recolter=1" : ""))).json();
+    const d = await (await fetch("api/etat?lang=" + lang + (chaosCoche() ? "&recolter=1" : ""))).json();
     if (!d.pret) { $("#bilan").textContent = t("harvesting"); setTimeout(chargerEtat, 500); return; }
     $("#bilan").textContent = t("web_summary", {system: d.systeme, ok: d.ok, fail: d.total - d.ok, total: d.total, bytes: d.octets});
     table.textContent = ""; let cat = "";
@@ -703,7 +704,7 @@ class EtatWeb:
                 "ok": sum(1 for r in resultats.values() if r[0] == "ok"),
                 "total": len(resultats),
                 "octets": len(graine),
-                "sources": [[c, par_cle[c][1], r[0], r[2][:120]]
+                "sources": [[c, par_cle[c][1], r[0], r[2]]
                             for c, r in sorted(resultats.items(), key=lambda e: ordre(par_cle[e[0]][1]))],
             }
         except Exception:
@@ -793,7 +794,11 @@ def _gestionnaire(page, etat, jeton=None):
             elif chemin == "/api/etat":
                 if parse_qs(requete).get("recolter") and not etat.resume["pret"]:
                     etat.recolter()
-                self._envoyer(200, dict(etat.resume, chaos_permis=etat.chaos_permis))
+                lang = parse_qs(requete).get("lang", ["en"])[0]
+                resume = dict(etat.resume, chaos_permis=etat.chaos_permis)
+                if "sources" in resume:
+                    resume["sources"] = [[*s[:3], traduire_detail(s[3], lang)[:120]] for s in resume["sources"]]
+                self._envoyer(200, resume)
             elif chemin == "/api/qr":
                 valeur = parse_qs(requete).get("code", [""])[0]
                 try:
