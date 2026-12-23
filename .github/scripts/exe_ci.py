@@ -78,10 +78,16 @@ def touche(*noms):
 
 
 def presse_papiers(texte=None):
-    commande = "Get-Clipboard -Raw" if texte is None else f"Set-Clipboard -Value '{texte}'"
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
-                        + commande], capture_output=True, encoding="utf-8", timeout=60)
-    return r.stdout.strip().replace("\r\n", "\n")
+    ecrire = "" if texte is None else f"Set-Clipboard -Value '{texte}';"
+    for _ in range(5):
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+                            + ecrire + "Get-Clipboard -Raw"], capture_output=True, encoding="utf-8", timeout=60)
+        lu = r.stdout.strip().replace("\r\n", "\n")
+        if lu and texte in (None, lu):
+            break
+        print(f"presse-papiers occupé, nouvel essai {r.stderr.strip()[:200]}", flush=True)
+        time.sleep(.3)
+    return lu
 
 
 class Pilote:
@@ -304,7 +310,8 @@ def tester_fenetre(p):
     for code, couleur, nom in ((faux, "erreur", "refusé"), (lus[0], "succes", "accepté")):
         p.clic(m.verif)
         p.ecrire(code)
-        note(f"vérifier un code : {nom}", p.couleur_dans(m.resultat_verif, fenetre.T[couleur]), code)
+        note(f"vérifier un code : {nom}", attendre(lambda: p.couleur_dans(m.resultat_verif, fenetre.T[couleur]), 3),
+             code)
     p.capture("05-options")
     zone = [w - o for w, o in zip((m.verif.winfo_rootx(), m.verif.winfo_rooty()), (m.winfo_rootx(), m.winfo_rooty()))]
     note("champ « vérifier » dans la fenêtre", zone[1] + m.verif.winfo_height() <= p.taille()[1], zone)
