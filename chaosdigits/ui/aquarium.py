@@ -168,6 +168,7 @@ class Aquarium:
     def _image(self):
         if not self.actif:
             return
+        self.toile.update_idletasks()
         maintenant = time.perf_counter()
         dt = min(.2, maintenant - self.derniere)
         self.derniere = maintenant
