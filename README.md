@@ -1,5 +1,3 @@
-🌐 **English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [日本語](README.ja.md) · [中文](README.zh.md) · [한국어](README.ko.md) · [Italiano](README.it.md) · [Español](README.es.md) · [हिन्दी](README.hi.md)
-
 # 🎲 ChaosDigits
 
 > **Unique codes in one click**: promo codes, license keys, PIN codes, invitations, tickets, identifiers…

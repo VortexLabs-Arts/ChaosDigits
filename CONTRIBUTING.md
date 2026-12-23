@@ -18,7 +18,7 @@ ChaosDigits speaks 10 languages: English, Français, Deutsch, العربية, �
 3. Keep button labels short: the 7 preset buttons share one row.
 4. Run the tests: `python tests/test_v4.py` checks that no key or placeholder is missing in any language.
 
-**The README** exists in each language (`README.fr.md`, `README.ja.md`…). The English `README.md` is the reference: if you change its content, please say so in your pull request so the other languages can follow.
+**The README** is in English only.
 
 **Arabic**: the `--web` page is right to left. The Tk window shapes Arabic letters itself on Linux, but its layout stays left to right: help is welcome there too.
 
