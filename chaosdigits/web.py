@@ -818,8 +818,9 @@ def _gestionnaire(page, etat, jeton=None):
             if not 0 < taille <= limite:
                 self._erreur(413, "web_too_big")
                 return None
+            corps, self.a_lire = self.rfile.read(taille), 0
             try:
-                demande = json.loads(self.rfile.read(taille).decode("utf-8"))
+                demande = json.loads(corps.decode("utf-8"))
                 if not isinstance(demande, dict):
                     raise ValueError
             except ValueError:
@@ -829,7 +830,24 @@ def _gestionnaire(page, etat, jeton=None):
                 self.lang = demande["lang"]
             return demande
 
+        def _finir_lecture(self):
+            self.connection.settimeout(2)
+            try:
+                while self.a_lire > 0:
+                    lu = len(self.rfile.read(min(65536, self.a_lire)))
+                    self.a_lire = self.a_lire - lu if lu else 0
+            except OSError:
+                pass
+
         def do_POST(self):
+            taille = self.headers.get("Content-Length") or ""
+            self.a_lire = min(int(taille), 8 << 20) if taille.isdecimal() else 0
+            try:
+                self._traiter_post()
+            finally:
+                self._finir_lecture()
+
+        def _traiter_post(self):
             demande = self._chemin()
             if demande is None:
                 return

@@ -162,7 +162,7 @@ class App(ctk.CTk):
         largeur, hauteur = min(980, int((ecran_l - 40) / z)), min(860, int((ecran_h - MARGE_ECRAN) / z))
         self.geometry(f"{largeur}x{hauteur}+{max(0, int(ecran_l - largeur * z) // 2)}"
                       f"+{max(0, int(ecran_h - MARGE_ECRAN - hauteur * z) // 2)}")
-        self.minsize(min(780, largeur), min(640, hauteur))
+        self.minsize(min(860, largeur), min(640, hauteur))
         self._icone = None
         try:
             if sys.platform == "win32":
@@ -210,7 +210,7 @@ class App(ctk.CTk):
         self.ouvert, self._anime, self._delta = None, False, 0
         self._survol_generer, self._focus, self._phase_pouls = False, True, 0.0
         self.menu_langue = self.fenetre_qr = None
-        self._minuteur_masque = None
+        self._minuteur_masque = self._minuteur_cascade = None
 
         self.toile = tk.Canvas(self, bg=T["fond"], highlightthickness=0, borderwidth=0)
         self.toile.place(x=0, y=0, relwidth=1, relheight=1)
@@ -929,12 +929,14 @@ class App(ctk.CTk):
             self.type.set(self.t(dict((v, c) for c, v in TYPES)[alphabet]))
         self.lien_motif.configure(text=self.t("custom_pattern"))
         self._reglage_change()
+        self._verifier()
         if self.codes:
             self._montrer_billet(self.selection)
 
     def _type_choisi(self):
         self.alphabet = dict((self.t(c), v) for c, v in TYPES).get(self.type.get(), "alnum")
         self._reglage_change()
+        self._verifier()
 
     def _basculer_motif(self):
         if not self.personnalise:
@@ -949,7 +951,7 @@ class App(ctk.CTk):
 
     def _debut(self):
         txt = self.debut.get().strip()
-        return int(txt) if txt.isdigit() else 1
+        return int(txt) if txt.isdecimal() else 1
 
     def _reglages(self):
         o = dict(check=self.var_controle.get(), start=self._debut(), lang=self.lang)
@@ -999,7 +1001,7 @@ class App(ctk.CTk):
 
     def _nombre_change(self, _evt=None):
         txt = self.nombre.get().strip()
-        if txt.isdigit():
+        if txt.isdecimal():
             self.curseur.set(min(MAX_CODES, max(1, int(txt))))
 
     def _curseur_change(self, valeur):
@@ -1008,7 +1010,7 @@ class App(ctk.CTk):
 
     def _lire_nombre(self):
         txt = self.nombre.get().strip()
-        if not txt.isdigit() or not 1 <= int(txt) <= MAX_CODES:
+        if not txt.isdecimal() or not 1 <= int(txt) <= MAX_CODES:
             return None
         return int(txt)
 
@@ -1031,6 +1033,9 @@ class App(ctk.CTk):
         self.liste.insert("end", *self.codes)
         self.liste_qr.delete(0, "end")
         self.liste_qr.insert("end", *([self.t("qr")] * len(self.codes)))
+        if self._minuteur_cascade:
+            self.after_cancel(self._minuteur_cascade)
+            self._minuteur_cascade = None
         if self.effets != "aucun":
             self._cascade(0, min(len(self.codes), 30))
         self.etat_texte = ("ready_many" if n > 1 else "ready_one", {"n": n}, T["texte_doux"])
@@ -1043,7 +1048,9 @@ class App(ctk.CTk):
             niveau = max(0, min(len(CASCADE) - 1, etape - i // 8))
             self.liste.itemconfigure(i, fg=CASCADE[niveau])
         if etape < len(CASCADE) - 1 + (visibles - 1) // 8:
-            self.after(15, self._cascade, etape + 1, visibles)
+            self._minuteur_cascade = self.after(15, self._cascade, etape + 1, visibles)
+        else:
+            self._minuteur_cascade = None
 
     def _dessiner_qr(self, toile, texte, cote):
         toile.delete("all")

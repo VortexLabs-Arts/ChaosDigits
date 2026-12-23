@@ -176,7 +176,7 @@ class Aquarium:
         self.images += 1
         cout = (time.perf_counter() - maintenant) * 1000
         self.couts.append(cout)
-        if cout > 40:
+        if cout > 40 and not self.minuteur_taille:
             self.lents += 1
             if self.lents >= 3 and self.mode == "complets":
                 self.lents = 0
