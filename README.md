@@ -1,5 +1,3 @@
-🌐 **English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [日本語](README.ja.md) · [中文](README.zh.md) · [한국어](README.ko.md) · [Italiano](README.it.md) · [Español](README.es.md) · [हिन्दी](README.hi.md)
-
 # 🎲 ChaosDigits
 
 > **Unique codes in one click**: promo codes, license keys, PIN codes, invitations, tickets, identifiers…
@@ -21,7 +19,7 @@ ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as y
 
 ## 📦 Installation
 
-> ⚠️ **Pre-release**: the downloads in the **Releases** tab are marked *Pre-release*. They pass the automated tests but may still contain bugs. Each release gives the SHA-256 checksums of its files.
+> **Downloads**: the latest version is in the **Releases** tab, with the SHA-256 checksums of its files.
 
 | You have | Do this |
 |---|---|

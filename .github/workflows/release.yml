@@ -1,6 +1,6 @@
 name: Release
 
-run-name: Pre-release ${{ inputs.version }}
+run-name: Release ${{ inputs.version }}
 
 on:
   workflow_dispatch:
@@ -135,7 +135,7 @@ jobs:
           if-no-files-found: error
 
   publier:
-    name: Publier la pre-release
+    name: Publier
     needs: [windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -157,8 +157,10 @@ jobs:
         run: |
           cd fichiers
           sha256sum ChaosDigits.exe ChaosDigits-linux > SHA256SUMS.txt
+          intro="Please report problems in the Issues tab."
+          if [[ "$VERSION" == *-* ]]; then intro="**This is a pre-release**: it passed the automated tests, but it may still contain bugs. $intro"; fi
           cat > ../notes.md <<NOTES
-          **This is a pre-release**: it passed the automated tests, but it may still contain bugs. Please report problems in the Issues tab.
+          $intro
 
           - **Windows**: download \`ChaosDigits.exe\` and double-click it. The file is not signed, so Windows may show a warning.
           - **Linux**: download \`ChaosDigits-linux\`, then run \`chmod +x ChaosDigits-linux && ./ChaosDigits-linux\`.
@@ -175,5 +177,7 @@ jobs:
       - name: Publier
         shell: bash
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --title "ChaosDigits $VERSION" --notes-file notes.md \
+          genre=--latest
+          if [[ "$VERSION" == *-* ]]; then genre=--prerelease; fi
+          gh release create "v$VERSION" --target "$GITHUB_SHA" "$genre" --title "ChaosDigits $VERSION" --notes-file notes.md \
             fichiers/ChaosDigits.exe fichiers/ChaosDigits-linux fichiers/SHA256SUMS.txt
