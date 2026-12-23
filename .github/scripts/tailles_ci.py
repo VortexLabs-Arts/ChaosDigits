@@ -47,7 +47,23 @@ def saisies():
     app._type_choisi()
     if app.resultat_verif.cget("text") != app.t("invalid"):
         erreurs.append("« vérifier » garde l'ancien résultat")
+    lents, aquarium = [], app.aquarium
+    aquarium.quand_lent = lambda: lents.append(1)
+    aquarium.rendu = lambda _dt: time.sleep(.05)
+    for redimensionne in (True, False):
+        aquarium.arreter()
+        aquarium.actif, aquarium.lents = True, 0
+        for _ in range(3):
+            if aquarium.minuteur_taille:
+                app.after_cancel(aquarium.minuteur_taille)
+            aquarium.minuteur_taille = app.after(5000, aquarium.mesurer) if redimensionne else None
+            aquarium._image()
+            aquarium.toile.after_cancel(aquarium.apres)
+        if bool(lents) == redimensionne:
+            erreurs.append("effets réduits en redimensionnant" if redimensionne else "animation lente non détectée")
+    del aquarium.rendu
     app.effets = "aucun"
+    app.aquarium.appliquer("aucun")
     app.geometry("100x640")
     for lang in cd.LANGUES:
         app._choisir_langue(lang)
