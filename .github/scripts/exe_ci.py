@@ -388,6 +388,9 @@ def tester_diagnostic():
     sortie = r.stdout.decode("utf-8", "replace")
     print(sortie, r.stderr.decode("utf-8", "replace"))
     note("--diagnostic redirigé", r.returncode == 0 and "HMAC-DRBG" in sortie, f"{len(sortie)} caractères")
+    r = subprocess.run([EXE, "--diagnostic", "--lang", "ja"], capture_output=True, timeout=120, env=env)
+    sortie = r.stdout.decode("utf-8", "replace")
+    note("--diagnostic --lang ja", cd.texte("diag_mix", "ja") in sortie and "回測定" in sortie, f"{len(sortie)} caractères")
     lecteur = os.path.join(APPDATA, "console.py")
     resultat = os.path.join(APPDATA, "console.txt")
     with open(lecteur, "w", encoding="utf-8") as f:

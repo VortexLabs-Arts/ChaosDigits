@@ -256,6 +256,13 @@ def test_details_traduits():
             assert t(message, "en") != message, message
 
 
+def test_langue_du_lanceur():
+    from chaosdigits.ui.lanceur import _langue
+    assert _langue(["--diagnostic", "--lang", "ja"]) == _langue(["--lang=JA"]) == "ja"
+    for argv in ([], ["--lang"], ["--lang", "xx"], ["--diagnostic"]):
+        assert _langue(argv) == cd.langue_systeme(), argv
+
+
 def test_diagnostic_traduit():
     r = subprocess.run([sys.executable, "-m", "chaosdigits", "--diagnostic", "--lang", "en"], capture_output=True,
                        text=True, encoding="utf-8", cwd=RACINE, timeout=120)
