@@ -48,7 +48,7 @@ class Aquarium:
         self.poissons, self.bulles = [], []
         self.avant, self.items, self.libres = {}, {}, []
         self.rects, self.masque = [], bytearray()
-        self.temps, self.lents, self.images = 0.0, 0, 0
+        self.temps, self.lents, self.lent_depuis, self.images = 0.0, 0, 0.0, 0
         self.actif, self.apres, self.minuteur_taille = False, None, None
         self.derniere = time.perf_counter()
         self.couts = deque(maxlen=60)
@@ -147,7 +147,7 @@ class Aquarium:
     def demarrer(self):
         if self.actif or self.mode == "aucun":
             return
-        self.actif = True
+        self.actif, self.lents = True, 0
         self.derniere = time.perf_counter()
         self.apres = self.toile.after(self._periode(), self._image)
 
@@ -178,8 +178,10 @@ class Aquarium:
         cout = (time.perf_counter() - maintenant) * 1000
         self.couts.append(cout)
         if cout > 40 and not self.minuteur_taille:
+            if not self.lents:
+                self.lent_depuis = maintenant
             self.lents += 1
-            if self.lents >= 3 and self.mode == "complets":
+            if self.lents >= 3 and maintenant - self.lent_depuis >= 1 and self.mode == "complets":
                 self.lents = 0
                 self.quand_lent()
                 return
