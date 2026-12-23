@@ -14,6 +14,16 @@ def _sans_fenetre(cle, lang):
     return 1
 
 
+def _langue(argv):
+    for i, option in enumerate(argv):
+        nom, egal, valeur = option.partition("=")
+        if nom == "--lang":
+            valeur = (valeur if egal else "".join(argv[i + 1:i + 2])).lower()
+            if valeur in cd.LANGUES:
+                return valeur
+    return cd.langue_systeme()
+
+
 def _parents_windows():
     import ctypes
     from ctypes import wintypes
@@ -50,7 +60,7 @@ def _ouvrir_terminal():
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    lang = cd.langue_systeme()
+    lang = _langue(argv)
     if "--diagnostic" in argv:
         if sys.platform == "win32" and sys.stdout is None:
             _ouvrir_terminal()
