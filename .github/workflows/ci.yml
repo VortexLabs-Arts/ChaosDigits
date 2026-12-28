@@ -20,9 +20,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -97,7 +97,7 @@ jobs:
     timeout-minutes: 15
     container: python:3.8-slim
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: tkinter est bien absent
         run: python -c "import tkinter" && exit 1 || echo "tkinter absent, comme prévu"
@@ -168,14 +168,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Installer python3-tk, xvfb, ImageMagick et les polices (CJK, devanagari, arabe)
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q python3-tk python3-venv xvfb imagemagick fonts-noto-cjk fonts-noto-core
           python3 -m venv .venv
-          .venv/bin/pip install -q customtkinter pyinstaller
+          .venv/bin/pip install -q -r requirements-build.txt
           git fetch -q --depth 1 origin master
           git worktree add -q avant FETCH_HEAD
 
@@ -242,14 +242,14 @@ jobs:
           grep -q "HMAC-DRBG" diag-exe.txt
           timeout 5 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || test $? = 124
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: captures-linux
           path: captures/
           retention-days: 14
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ChaosDigits-linux
           path: dist/ChaosDigits-linux
@@ -261,15 +261,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Installer customtkinter
         run: |
-          python -m pip install customtkinter
+          python -m pip install -r requirements.txt
           git fetch -q --depth 1 origin master
           git worktree add -q avant FETCH_HEAD
 
@@ -334,7 +334,7 @@ jobs:
             Write-Host "$m : présent dans l'exécutable"
           }
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: captures-windows
           path: captures/
@@ -346,14 +346,14 @@ jobs:
           python -m pip install -q zxing-cpp pillow
           python .github/scripts/exe_ci.py dist/ChaosDigits.exe captures-exe
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: captures-exe
           path: captures-exe/
           retention-days: 14
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ChaosDigits-exe
           path: dist/ChaosDigits.exe

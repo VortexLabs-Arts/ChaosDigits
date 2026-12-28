@@ -26,7 +26,7 @@ ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as y
 | Windows | download `ChaosDigits.exe` from the **Releases** tab and double-click it |
 | Linux with a desktop | download `ChaosDigits-linux`, then `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
 | Python 3.8+ (any system) | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits` (or `pip install …`), then `chaosdigits "EKL-XXXX" -n 10` |
-| The source code | `pip install customtkinter`, then `python main.py` (window) or `python -m chaosdigits` (command) |
+| The source code | `pip install -r requirements.txt`, then `python main.py` (window) or `python -m chaosdigits` (command) |
 
 On Linux, the window from source also needs `sudo apt install python3-tk`. The engine, the command and `--web` need nothing but Python.
 
@@ -115,7 +115,7 @@ One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet d
 
 `python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
 
-Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, Chaos mode is off for remote visitors, and only your computer can clear the registry. The address travels over plain HTTP: people on the same network can read it, so use it on a network you trust.
+Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, Chaos mode is off, and the registry cannot be cleared from that page. The address travels over plain HTTP: people on the same network can read it, so use it on a network you trust.
 
 ---
 

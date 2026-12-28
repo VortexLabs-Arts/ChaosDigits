@@ -1,5 +1,5 @@
 @echo off
-pip install customtkinter pyinstaller
+pip install -r requirements-build.txt
 pyinstaller --noconsole --onefile --collect-data customtkinter --icon assets\icon.ico --add-data "assets\icon.ico;assets" ^
   --exclude-module http.server --exclude-module socketserver --exclude-module webbrowser --exclude-module xmlrpc ^
   --exclude-module unittest --exclude-module pydoc --exclude-module doctest --exclude-module pdb ^
