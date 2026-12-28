@@ -144,4 +144,4 @@ No interface to guess: a pattern, a number, one function or one command. [`AGENT
 
 ## 📄 License and credits
 
-MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ChaosDigits: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v6.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`, `test_v5.py`, and `test_page.py` for the `--web` page); build: `build.bat` (Windows) or `./build.sh` (Linux).
+MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ChaosDigits: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v6.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`, `test_v5.py`, `test_page.py` for the `--web` page and `test_fenetre.py` for the window); build: `build.bat` (Windows) or `./build.sh` (Linux).

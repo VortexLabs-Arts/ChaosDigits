@@ -165,7 +165,7 @@ def verify(code_a_verifier, alphabet="alnum", *, memorable=False, prefix=None):
     """Check the check character of a code: verify("EKL-7K3P-R") -> True or False.
 
     alphabet: the one used to create the code ("alnum" by default). Upper and lower case count as the same letter.
-    memorable=True: for codes made with memorable=True; prefix is their prefix, and every word must be in the word lists.
+    memorable=True: for codes made with memorable=True (prefix is their prefix): every word must be in the word lists.
     """
     alphabet = "chiffres" if memorable else _alphabet_valide(alphabet, None)
     if not isinstance(code_a_verifier, str):

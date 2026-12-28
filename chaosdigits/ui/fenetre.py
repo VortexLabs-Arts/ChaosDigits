@@ -209,7 +209,8 @@ class App(ctk.CTk):
         self.details = None
         self.ouvert, self._anime, self._delta = None, False, 0
         self._survol_generer, self._focus, self._phase_pouls = False, True, 0.0
-        self.menu_langue = self.fenetre_qr = None
+        self.menu_langue = self.fenetre_qr = self._focus_avant = None
+        self.anneau = [tk.Frame(self, bg=T["texte"]) for _ in range(4)]
         self._minuteur_masque = self._minuteur_cascade = None
 
         self.toile = tk.Canvas(self, bg=T["fond"], highlightthickness=0, borderwidth=0)
@@ -299,22 +300,59 @@ class App(ctk.CTk):
         b = ctk.CTkButton(parent, text="", command=commande, **reglages)
         b.bind("<Enter>", lambda _e: b.configure(border_color=T["primaire"]), add="+")
         b.bind("<Leave>", lambda _e: b.configure(border_color=getattr(b, "_bordure_repos", T["bordure"])), add="+")
+        self._clavier(b, {"space Return": b.invoke})
         if cle:
             self._lier(b, cle)
         return b
 
+    def _case(self, parent, cle, **options):
+        reglages = dict(checkbox_width=18, checkbox_height=18, fg_color=T["primaire"],
+                        hover_color=T["primaire_survol"], border_color=T["bordure"], checkmark_color=T["sur_primaire"],
+                        text_color=T["texte"], font=self.polices["normal"])
+        reglages.update(options)
+        case = ctk.CTkCheckBox(parent, text="", **reglages)
+        self._clavier(case, {"space Return": case.toggle})
+        return self._lier(case, cle)
+
+    def _clavier(self, widget, actions):
+        tk.Misc.configure(widget, takefocus=1)
+        for touches, action in actions.items():
+            for touche in touches.split():
+                tk.Misc.bind(widget, f"<{touche}>", lambda _e, a=action: (a(), "break")[1])
+        tk.Misc.bind(widget, "<FocusIn>", lambda _e: self._entourer(widget), add="+")
+        tk.Misc.bind(widget, "<FocusOut>", lambda _e: self._entourer(None), add="+")
+
+    def _entourer(self, widget):
+        cotes = ((0, 0, 1, 0), (0, 1, 1, 0), (0, 0, 0, 1), (1, 0, 0, 1))
+        for trait, (relx, rely, relw, relh) in zip(self.anneau, cotes):
+            trait.place_forget()
+            if widget is not None:
+                trait.place(in_=widget, relx=relx, rely=rely, relwidth=relw, relheight=relh, x=6 * relx - 4,
+                            y=6 * rely - 4, width=8 if relw else 2, height=8 if relh else 2)
+                trait.lift()
+
+    def _choix_au_clavier(self, widget, commande):
+        def bouger(pas):
+            valeurs = widget.cget("values")
+            i = valeurs.index(widget.get()) + pas
+            if widget.cget("state") != "disabled" and 0 <= i < len(valeurs):
+                widget.set(valeurs[i])
+                commande(valeurs[i])
+        self._clavier(widget, {"Left Up": lambda: bouger(-1), "Right Down": lambda: bouger(1)})
+        return widget
+
     def _segments(self, parent, commande):
-        return ctk.CTkSegmentedButton(parent, values=["-"], command=commande, fg_color=T["champ"],
-                                      selected_color=T["secondaire"], selected_hover_color="#7C4DEB",
-                                      unselected_color=T["champ"], unselected_hover_color="#16213A",
-                                      text_color=T["texte"], font=self.polices["normal"])
+        return self._choix_au_clavier(ctk.CTkSegmentedButton(
+            parent, values=["-"], command=commande, fg_color=T["champ"], selected_color=T["secondaire"],
+            selected_hover_color="#7C4DEB", unselected_color=T["champ"], unselected_hover_color="#16213A",
+            text_color=T["texte"], font=self.polices["normal"]), commande)
 
     def _menu_options(self, parent, largeur, commande):
-        return ctk.CTkOptionMenu(parent, values=["-"], width=largeur, height=36, command=commande,
-                                 fg_color=T["champ"], button_color=T["bordure"], button_hover_color=T["secondaire"],
-                                 text_color=T["texte"], font=self.polices["normal"],
-                                 dropdown_font=self.polices["normal"], dropdown_fg_color=T["carte"],
-                                 dropdown_hover_color="#16213A", dropdown_text_color=T["texte"], dynamic_resizing=False)
+        return self._choix_au_clavier(ctk.CTkOptionMenu(
+            parent, values=["-"], width=largeur, height=36, command=commande, fg_color=T["champ"],
+            button_color=T["bordure"], button_hover_color=T["secondaire"], text_color=T["texte"],
+            font=self.polices["normal"], dropdown_font=self.polices["normal"], dropdown_fg_color=T["carte"],
+            dropdown_hover_color="#16213A", dropdown_text_color=T["texte"], dynamic_resizing=False), commande)
 
     def _entree(self, parent, **options):
         reglages = dict(fg_color=T["champ"], border_color=T["bordure"], text_color=T["texte"], corner_radius=9,
@@ -415,6 +453,7 @@ class App(ctk.CTk):
                                     text_color=T["sur_primaire"], font=self.polices["generer"],
                                     command=self.generer)
         self._lier(self.bouton, "generate")
+        self._clavier(self.bouton, {"space Return": self.bouton.invoke})
         self.bouton.grid(row=2, column=1, sticky="ew", pady=(0, 10))
         self.bouton.bind("<Enter>", lambda _e: self._survol(True), add="+")
         self.bouton.bind("<Leave>", lambda _e: self._survol(False), add="+")
@@ -447,9 +486,11 @@ class App(ctk.CTk):
                                       button_hover_color=T["secondaire"], fg_color=T["carte"])
         self.barre.grid(row=1, column=2, sticky="ns", pady=(0, 12), padx=(0, 6))
         self.liste.configure(yscrollcommand=self._liste_defilee)
-        self.liste.bind("<ButtonRelease-1>", self._copier_un)
-        self.liste_qr.bind("<ButtonRelease-1>", self._qr_clique)
-        for lb in (self.liste, self.liste_qr):
+        self.liste_qr.configure(yscrollcommand=lambda debut, _fin: self.liste.yview_moveto(debut))
+        for lb, action in ((self.liste, self._copier_un), (self.liste_qr, self._ouvrir_qr)):
+            lb.bind("<ButtonRelease-1>", lambda e, lb=lb, action=action: action(lb.nearest(e.y)))
+            self._clavier(lb, {"space Return": lambda lb=lb, action=action: action(lb.index("active"))})
+            lb.bind("<FocusIn>", lambda _e, lb=lb: lb.curselection() or lb.selection_set("active"), add="+")
             lb.bind("<MouseWheel>", self._molette_liste)
             lb.bind("<Button-4>", lambda _e: self._defiler(-3))
             lb.bind("<Button-5>", lambda _e: self._defiler(3))
@@ -487,18 +528,15 @@ class App(ctk.CTk):
             w.bind("<Enter>", lambda _e: self.btn_langue.configure(border_color=T["primaire"]), add="+")
             w.bind("<Leave>", lambda _e: self.btn_langue.configure(border_color=T["bordure"]), add="+")
             w.configure(cursor="hand2")
+        self._clavier(self.btn_langue, {"space Return": self._basculer_menu_langue})
 
     def _construire_options(self):
         self.options = self._carte()
         self.options.grid_columnconfigure(1, weight=1)
-        cases = dict(checkbox_width=18, checkbox_height=18, fg_color=T["primaire"], hover_color=T["primaire_survol"],
-                     border_color=T["bordure"], checkmark_color=T["sur_primaire"], text_color=T["texte"],
-                     font=self.polices["normal"])
         r = 0
         for var, cle in ((self.var_filtre, "opt_filter"), (self.var_controle, "opt_check"),
                          (self.var_unique, "opt_unique")):
-            case = ctk.CTkCheckBox(self.options, text="", variable=var, command=self._reglage_change, **cases)
-            self._lier(case, cle)
+            case = self._case(self.options, cle, variable=var, command=self._reglage_change)
             case.grid(row=r, column=0, columnspan=2 if r < 2 else 1, sticky="w", padx=18, pady=(14 if r == 0 else 4, 4))
             r += 1
         self._bouton(self.options, "clear_registry", self._vider_registre, height=28).grid(row=2, column=1, sticky="w")
@@ -518,6 +556,7 @@ class App(ctk.CTk):
         self.lien_motif = ctk.CTkButton(self.options, text="", command=self._basculer_motif, fg_color="transparent",
                                         hover_color=T["carte"], text_color=T["primaire"], anchor="w", height=26,
                                         font=ctk.CTkFont(size=13, underline=True), cursor="hand2")
+        self._clavier(self.lien_motif, {"space Return": self.lien_motif.invoke})
         self.lien_motif.grid(row=5, column=0, columnspan=2, sticky="w", padx=12, pady=(4, 14))
 
     def _construire_details(self):
@@ -533,11 +572,8 @@ class App(ctk.CTk):
         if self.effets_forces:
             self.choix_effets.configure(state="disabled")
             self._label(ligne, "effects_forced").pack(side="left", padx=10)
-        case = ctk.CTkCheckBox(self.details, text="", variable=self.var_chaos, command=self._chaos_change,
-                               checkbox_width=18, checkbox_height=18, fg_color=T["secondaire"],
-                               hover_color=T["primaire_survol"], border_color=T["bordure"],
-                               checkmark_color=T["texte"], text_color=T["texte"], font=self.polices["gras"])
-        self._lier(case, "chaos_mode")
+        case = self._case(self.details, "chaos_mode", variable=self.var_chaos, command=self._chaos_change,
+                          fg_color=T["secondaire"], checkmark_color=T["texte"], font=self.polices["gras"])
         case.grid(row=1, column=0, sticky="w", padx=18, pady=(8, 0))
         self._label(self.details, "chaos_note", couleur=T["texte_doux"], police="petit", anchor="w",
                     justify="left", wraplength=880).grid(row=2, column=0, sticky="ew", padx=18)
@@ -581,11 +617,9 @@ class App(ctk.CTk):
                 row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(8, 2))
             r += 1
             for s in sources:
-                case = ctk.CTkCheckBox(corps, text="", variable=self.vars[s[0]], checkbox_width=18,
-                                       checkbox_height=18, fg_color=T["primaire"], hover_color=T["primaire_survol"],
-                                       border_color=T["bordure"], checkmark_color=T["sur_primaire"],
-                                       text_color=T["texte"], font=self.polices["normal"])
-                self._lier(case, s[2])
+                case = self._case(corps, s[2], variable=self.vars[s[0]])
+                tk.Misc.bind(case, "<FocusIn>", lambda _e, c=case: corps.master.yview_moveto(
+                    max(0, c.winfo_y() - 20) / corps.winfo_height()), add="+")
                 case.grid(row=r, column=0, sticky="w", padx=14, pady=2)
                 lbl = ctk.CTkLabel(corps, text="", width=110, anchor="e", font=self.polices["petit"])
                 lbl.grid(row=r, column=1, sticky="e", padx=8)
@@ -734,7 +768,7 @@ class App(ctk.CTk):
 
     def _basculer_menu_langue(self):
         if self.menu_langue is not None and self.menu_langue.winfo_ismapped():
-            self.menu_langue.place_forget()
+            self._fermer_surcouches()
             return
         if self.menu_langue is None:
             self.menu_langue = self._carte(corner_radius=12)
@@ -748,6 +782,9 @@ class App(ctk.CTk):
                                   font=ctk.CTkFont(family=famille, size=14),
                                   command=lambda l=lang: self._choisir_langue(l))
                 b.pack(padx=6, pady=(6 if lang == "en" else 0, 6 if lang == "hi" else 0))
+                self._clavier(b, {"space Return": b.invoke,
+                                  "Down": lambda b=b: tk.Misc.focus_set(b.tk_focusNext()),
+                                  "Up": lambda b=b: tk.Misc.focus_set(b.tk_focusPrev())})
                 self.items_langue[lang] = b
         for lang, b in self.items_langue.items():
             b.configure(fg_color="#16213A" if lang == self.lang else "transparent",
@@ -755,6 +792,12 @@ class App(ctk.CTk):
         tk.Place.place_configure(self.menu_langue, x=self.btn_langue.winfo_x(),
                                  y=self.btn_langue.winfo_y() + self.btn_langue.winfo_height() + 6)
         self.menu_langue.lift()
+        self._prendre_focus(self.items_langue[self.lang])
+
+    def _prendre_focus(self, widget):
+        self._focus_avant = self.focus_get()
+        self.update_idletasks()
+        tk.Misc.focus_set(widget)
 
     def _dans(self, widget, parent):
         while widget is not None:
@@ -766,13 +809,13 @@ class App(ctk.CTk):
     def _clic_global(self, evt):
         if self.menu_langue is not None and self.menu_langue.winfo_ismapped():
             if not self._dans(evt.widget, self.menu_langue) and not self._dans(evt.widget, self.btn_langue):
-                self.menu_langue.place_forget()
+                self._fermer_surcouches()
 
     def _fermer_surcouches(self):
-        if self.menu_langue is not None:
-            self.menu_langue.place_forget()
-        if self.fenetre_qr is not None:
-            self.fenetre_qr.place_forget()
+        for panneau in (self.menu_langue, self.fenetre_qr):
+            if panneau is not None and panneau.winfo_ismapped():
+                panneau.place_forget()
+                tk.Misc.focus_set(self._focus_avant or self)
 
     def _choisir_langue(self, lang):
         self._fermer_surcouches()
@@ -1031,6 +1074,8 @@ class App(ctk.CTk):
         self.liste.insert("end", *self.codes)
         self.liste_qr.delete(0, "end")
         self.liste_qr.insert("end", *([self.t("qr")] * len(self.codes)))
+        self.liste.activate(0)
+        self.liste_qr.activate(0)
         if self._minuteur_cascade:
             self.after_cancel(self._minuteur_cascade)
             self._minuteur_cascade = None
@@ -1077,6 +1122,8 @@ class App(ctk.CTk):
         self.billet_code.configure(text=self.codes[i])
 
     def _ouvrir_qr(self, i):
+        if not self.codes:
+            return
         code = self.codes[i]
         if self.fenetre_qr is None:
             self.fenetre_qr = self._carte(corner_radius=16)
@@ -1090,16 +1137,13 @@ class App(ctk.CTk):
             ligne.pack(pady=(0, 16))
             self._bouton(ligne, "save_png", lambda: self._enregistrer_png(self.qr_code.cget("text")),
                          width=150).pack(side="left", padx=4)
-            self._bouton(ligne, "close", lambda: self.fenetre_qr.place_forget(), width=100).pack(side="left", padx=4)
+            self.qr_fermer = self._bouton(ligne, "close", self._fermer_surcouches, width=100)
+            self.qr_fermer.pack(side="left", padx=4)
         self._dessiner_qr(self.qr_toile, code, 290)
         self.qr_code.configure(text=code)
         self.fenetre_qr.place(relx=.5, rely=.5, anchor="center")
         self.fenetre_qr.lift()
-
-    def _qr_clique(self, evt):
-        if self.codes:
-            self._ouvrir_qr(self.liste_qr.nearest(evt.y))
-        self.liste_qr.selection_clear(0, "end")
+        self._prendre_focus(self.qr_fermer)
 
     def _afficher_toast(self, texte, couleur=None, duree=None):
         couleur = couleur or T["succes"]
@@ -1123,10 +1167,9 @@ class App(ctk.CTk):
         self.clipboard_clear()
         self.clipboard_append(texte)
 
-    def _copier_un(self, evt):
+    def _copier_un(self, i):
         if not self.codes:
             return
-        i = self.liste.nearest(evt.y)
         self.liste.selection_clear(0, "end")
         self.liste.selection_set(i)
         self._copier(self.codes[i])
@@ -1157,8 +1200,8 @@ class App(ctk.CTk):
         if not self.codes:
             self._afficher_toast(self.t("nothing_save"), T["erreur"])
             return
-        nom, cle = {"txt": ("codes.txt", "file_text"), "xlsx": ("codes.xlsx", "file_xlsx"), "csv": ("codes.csv", "file_csv"),
-                    "zip": ("qr-codes.zip", "file_zip")}[format_fichier]
+        nom, cle = {"txt": ("codes.txt", "file_text"), "xlsx": ("codes.xlsx", "file_xlsx"),
+                    "csv": ("codes.csv", "file_csv"), "zip": ("qr-codes.zip", "file_zip")}[format_fichier]
         chemin = self._demander_fichier(nom, nom[nom.rfind("."):], cle)
         if not chemin:
             return
