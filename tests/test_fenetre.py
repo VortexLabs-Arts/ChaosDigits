@@ -14,8 +14,9 @@ try:
     import customtkinter as ctk
 except ImportError:
     ctk = None
+import chaosdigits as cd  # noqa: E402
 
-APP = None
+APP = fenetre = None
 
 
 def vivre(duree=.15):
@@ -135,6 +136,21 @@ def test_listes_defilent_ensemble():
             assert abs(APP.liste.nearest(0) - APP.liste_qr.nearest(0)) <= 1, nom
 
 
+def test_qr_trop_long_explique():
+    APP.codes = ["A" * 260]
+    APP.genre = "ticket"
+    APP._montrer_billet(0)
+    vivre()
+    assert not APP.billet.winfo_ismapped() and cd.texte("err_qr_long", "en") in APP.toast.cget("text")
+    APP.toast.configure(text="")
+    APP._ouvrir_qr(0)
+    vivre()
+    assert not (APP.fenetre_qr and APP.fenetre_qr.winfo_ismapped())
+    assert cd.texte("err_qr_long", "en") in APP.toast.cget("text")
+    APP._appliquer_preset(fenetre.PRESETS[1])
+    APP.generer()
+
+
 def test_reglages_au_clavier():
     viser(APP.type)
     avant = APP.alphabet
@@ -151,7 +167,7 @@ def test_reglages_au_clavier():
 
 
 def principal():
-    global APP
+    global APP, fenetre
     if ctk is None or (sys.platform.startswith("linux") and not os.environ.get("DISPLAY")):
         print("  (pas d'écran ou de customtkinter : fenêtre non vérifiée ici)")
         return

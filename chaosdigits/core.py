@@ -38,6 +38,8 @@ def _nombre_valide(n, lang):
         raise TypeError(texte("err_n_type", lang))
     if n < 1:
         raise ValueError(texte("err_n_min", lang))
+    if n > 10000000:
+        raise ValueError(texte("err_n_max", lang))
 
 
 def _analyser(motif):
@@ -70,10 +72,14 @@ def _analyser(motif):
     return "".join(modele), nb_x, numero, "".join(forme)
 
 
-def motif_simple(prefixe="", separateur="-", longueur=5):
+def motif_simple(prefixe="", separateur="-", longueur=5, lang=None):
     """Build a pattern from the 3 simple fields: motif_simple("PROMO", "-", 5) -> "PROMO-XXXXX"."""
+    if not isinstance(prefixe, str) or not isinstance(separateur, str):
+        raise TypeError(texte("err_motif_type", lang))
+    if isinstance(longueur, bool) or not isinstance(longueur, int) or longueur < 1:
+        raise ValueError(texte("err_length", lang))
     if longueur <= 6 or not separateur:
-        taille = max(1, longueur)
+        taille = longueur
     else:
         taille = next((t for t in (5, 4, 3) if longueur % t == 0), 5)
     groupes = [taille] * (longueur // taille) + ([longueur % taille] if longueur % taille else [])
@@ -317,7 +323,7 @@ def _verifier_options(motif, n, alphabet, check, start, memorable, words, sep, m
     if isinstance(start, bool) or not isinstance(start, int) or start < 0:
         raise ValueError(texte("err_start", lang))
     if memorable:
-        if words not in (2, 3):
+        if not isinstance(words, int) or words not in (2, 3):
             raise ValueError(texte("err_words", lang))
         if motif is not None and not isinstance(motif, str) or not isinstance(sep, str):
             raise TypeError(texte("err_motif_type", lang))
@@ -499,15 +505,11 @@ def codes(motif=None, n=1, alphabet="alnum", *, safe=True, check=False, registry
 def exemple(motif=None, alphabet="alnum", *, check=False, start=1, memorable=False, words=2, sep="-", lang=None):
     """Return the example code, always the same for a pattern: codes() never returns it."""
     lang = langue(lang) if lang is not None else "en"
+    analyse = _verifier_options(motif, 1, alphabet, check, start, memorable, words, sep, "secure", lang)
     if memorable:
         mots = EXEMPLE_MOTS.get(lang, EXEMPLE_MOTS["en"])[:words]
         c = (motif + sep if motif else "") + sep.join(list(mots) + [EXEMPLE_NOMBRE])
         return c + (sep or "-") + caractere_controle(c, "chiffres") if check else c
-    alphabet = _alphabet_valide(alphabet, lang)
-    if not isinstance(motif, str):
-        raise TypeError(texte("err_motif_type", lang))
-    modele, nb_x, _numero, _forme = _analyser(motif)
-    if nb_x == 0:
-        raise ValueError(texte("err_no_x", lang))
+    alphabet, modele, nb_x = analyse[:3]
     c = modele.format(*_remplissage(alphabet, nb_x), N=start)
     return c + _separateur_controle(motif) + caractere_controle(c, alphabet) if check else c

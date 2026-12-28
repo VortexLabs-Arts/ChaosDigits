@@ -49,7 +49,7 @@ def _rs_reste(donnees, degre):
     return reste
 
 
-def _qr_mots(octets):
+def _qr_mots(octets, lang):
     for version in range(1, 11):
         ec, blocs = _QR_M[version]
         capacite = sum(nb * d for nb, d in blocs)
@@ -57,7 +57,7 @@ def _qr_mots(octets):
         if 4 + bits_compte + 8 * len(octets) <= capacite * 8:
             break
     else:
-        raise ValueError(texte("err_qr_long", None))
+        raise ValueError(texte("err_qr_long", lang))
     bits = "0100" + format(len(octets), "0%db" % bits_compte) + "".join(format(o, "08b") for o in octets)
     bits += "0" * min(4, capacite * 8 - len(bits))
     bits += "0" * (-len(bits) % 8)
@@ -96,9 +96,15 @@ def _qr_penalite(m):
     return total
 
 
-def qr_matrice(texte_code):
+def qr_matrice(texte_code, lang=None):
     """Renvoie le QR code (niveau M, versions 1 à 10) sous forme de lignes de booléens, True = noir."""
-    version, mots = _qr_mots(texte_code.encode("utf-8"))
+    if not isinstance(texte_code, str):
+        raise TypeError(texte("err_qr_text", lang))
+    try:
+        octets = texte_code.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(texte("err_qr_text", lang)) from None
+    version, mots = _qr_mots(octets, lang)
     n = 17 + 4 * version
     m = [[False] * n for _ in range(n)]
     fonction = [[False] * n for _ in range(n)]
@@ -206,9 +212,9 @@ def png_noir_blanc(matrice, echelle=8, marge=4):
             + bloc(b"IDAT", zlib.compress(bytes(lignes), 9)) + bloc(b"IEND", b""))
 
 
-def qr_png(texte_code, fichier=None, echelle=8):
+def qr_png(texte_code, fichier=None, echelle=8, lang=None):
     """Make the PNG image of a text's QR code: qr_png("EKL-7K3P", "file.png"). Returns the PNG bytes."""
-    donnees = png_noir_blanc(qr_matrice(texte_code), echelle)
+    donnees = png_noir_blanc(qr_matrice(texte_code, lang), echelle)
     if fichier is not None:
         with open(fichier, "wb") as f:
             f.write(donnees)
@@ -225,13 +231,14 @@ def nom_fichier_qr(texte_code, pris=None):
     return nom + ".png"
 
 
-def qr_zip(liste, fichier=None):
+def qr_zip(liste, fichier=None, lang=None):
     import zipfile
     tampon = io.BytesIO()
     pris = set()
     with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as archive:
         for c in liste:
-            archive.writestr(nom_fichier_qr(c, pris), qr_png(c))
+            image = qr_png(c, lang=lang)
+            archive.writestr(nom_fichier_qr(c, pris), image)
     donnees = tampon.getvalue()
     if fichier is not None:
         with open(fichier, "wb") as f:

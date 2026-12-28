@@ -63,12 +63,16 @@ def _cellule_texte(reference, valeur):
     return f'<c r="{reference}" s="1" t="inlineStr"><is><t xml:space="preserve">{valeur}</t></is></c>'
 
 
+def verifier_taille_xlsx(nombre, longueur, lang=None):
+    if nombre > XLSX_LIGNES or longueur > XLSX_CARACTERES:
+        raise ValueError(texte("err_xlsx_limit", lang))
+
+
 def xlsx_octets(liste, lang=None):
     """Return an Excel file (.xlsx) with the columns number, code, date and time: every code is stored as text."""
     import zipfile
     liste = list(liste)
-    if len(liste) > XLSX_LIGNES or any(len(c) > XLSX_CARACTERES for c in liste):
-        raise ValueError(texte("err_xlsx_limit", lang))
+    verifier_taille_xlsx(len(liste), max(map(len, liste), default=0), lang)
     entetes = (texte(cle, lang) for cle in ("csv_numero", "csv_code", "csv_date"))
     date = (time.time() + time.localtime().tm_gmtoff) / 86400 + 25569
     largeur = min(60, max([12] + [len(c) + 4 for c in liste]))

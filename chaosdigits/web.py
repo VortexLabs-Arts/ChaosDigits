@@ -730,7 +730,7 @@ def _options_demande(demande, lang):
         prefixe, sep, longueur = demande.get("prefixe"), demande.get("sep", "-"), demande.get("longueur", 5)
         if not isinstance(prefixe, str) or not isinstance(sep, str) or longueur not in LONGUEURS:
             raise TypeError(texte("err_motif_type", lang))
-        motif = motif_simple(prefixe[:40], sep[:3], longueur)
+        motif = motif_simple(prefixe[:40], sep[:3], longueur, lang)
     return dict(motif=motif, alphabet=demande.get("alphabet", "alnum"), check=bool(demande.get("check")),
                 start=demande.get("start", 1), memorable=memorable, words=demande.get("words", 2),
                 sep=demande.get("sep", "-"), lang=lang)
@@ -808,9 +808,10 @@ def _gestionnaire(page, etat, jeton=None):
                     resume["sources"] = [[*s[:3], traduire_detail(s[3], lang)[:120]] for s in resume["sources"]]
                 self._envoyer(200, resume)
             elif chemin == "/api/qr":
-                valeur = parse_qs(requete).get("code", [""])[0]
+                valeurs = parse_qs(requete)
                 try:
-                    self._envoyer(200, qr_png(valeur[:300], echelle=10), "image/png")
+                    self._envoyer(200, qr_png(valeurs.get("code", [""])[0], echelle=10,
+                                              lang=valeurs.get("lang", ["en"])[0]), "image/png")
                 except ValueError as e:
                     self._envoyer(400, {"erreur": str(e)})
             elif chemin == "/favicon.ico":
@@ -834,12 +835,13 @@ def _gestionnaire(page, etat, jeton=None):
             corps, self.a_lire = self.rfile.read(taille), 0
             try:
                 demande = json.loads(corps.decode("utf-8"))
+                json.dumps(demande, ensure_ascii=False).encode("utf-8")
                 if not isinstance(demande, dict):
                     raise ValueError
-            except ValueError:
+            except (ValueError, RecursionError):
                 self._erreur(400, "web_bad_json")
                 return None
-            if demande.get("lang") in TEXTES:
+            if demande.get("lang") in LANGUES:
                 self.lang = demande["lang"]
             return demande
 
@@ -915,7 +917,7 @@ def _gestionnaire(page, etat, jeton=None):
             return liste[:MAX_CODES_INTERFACE]
 
         def _zip(self, demande):
-            self._envoyer(200, qr_zip(self._liste(demande)), "application/zip", "qr-codes.zip")
+            self._envoyer(200, qr_zip(self._liste(demande), lang=self.lang), "application/zip", "qr-codes.zip")
 
         def _csv(self, demande):
             donnees = ("\ufeff" + csv_texte(self._liste(demande), self.lang)).encode("utf-8")

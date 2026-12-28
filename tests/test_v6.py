@@ -355,6 +355,90 @@ def test_registre_prive():
         assert stat.S_IMODE(os.stat(choisi).st_mode) == 0o755
 
 
+def test_registre_garde_rien_si_l_ecriture_est_impossible():
+    with dossier_isole() as dossier:
+        chemin = os.path.join(dossier, "codes.db")
+        absent = os.path.join(dossier, "absent", "codes.txt")
+        fichier = os.path.join(dossier, "fichier")
+        with open(fichier, "w") as f:
+            f.write("garde")
+        long = "A" * 210 + "XXXX"
+        for args in ((*"EKL-XXXX -n 5 -o".split(), absent), (*"EKL-XXXX -n 5 -o".split(), dossier),
+                     ("EKL-XXXX", "--qr", os.path.join(fichier, "qr")), (long, "--qr", os.path.join(dossier, "qr")),
+                     ("--memorable", "A" * 195, "--words", "3", "--qr", os.path.join(dossier, "qr")),
+                     ("A" * 32764 + "XXXX", "--xlsx", "-o", os.path.join(dossier, "codes.xlsx"))):
+            r = cli(*args, "--registry", chemin)
+            assert r.returncode == 1 and r.stdout == "" and "Traceback" not in r.stderr, (args[0][:9], r.stderr)
+            assert len(r.stderr.splitlines()) == 1, r.stderr
+        r = cli("X", "-n", "500", "-o", os.path.join(dossier, "trop.txt"))
+        assert r.returncode == 1 and not os.path.exists(os.path.join(dossier, "trop.txt"))
+        r = cli("X", "-n", "500", "-o", fichier)
+        with open(fichier) as f:
+            assert r.returncode == 1 and f.read() == "garde"
+        assert not os.path.exists(chemin) or sqlite3.connect(chemin).execute("SELECT COUNT(*) FROM codes").fetchone() == (0,)
+
+
+def test_sortie_pleine_message_clair():
+    if not os.path.exists("/dev/full"):
+        return
+    code = cd.codes("EKL-XXXX", check=True)[0]
+    for args in (("EKL-XXXX", "-n", "5"), ("EKL-XXXX", "--json"), ("--verify", code)):
+        with open("/dev/full", "w") as plein:
+            r = subprocess.run([sys.executable, "-m", "chaosdigits", *args], stdout=plein, stderr=subprocess.PIPE,
+                               text=True, cwd=RACINE, timeout=60)
+        assert r.returncode == 1 and len(r.stderr.splitlines()) == 1 and "Traceback" not in r.stderr, r.stderr
+
+
+def test_verifier_un_code_memorable_en_commande():
+    c, = cd.codes("VIP", memorable=True, check=True, lang="fr")
+    assert cli("--verify", c, "--memorable", "VIP").returncode == 0
+    assert cli("--verify", c, "--memorable", "AUTRE").returncode == 1
+    c, = cd.codes(memorable=True, check=True)
+    assert cli("--verify", c, "--memorable").returncode == 0
+    c = cli("--memorable", "--check").stdout.strip()
+    assert cli("--memorable", "--verify", c).stdout.strip() == cd.texte("cli_valid", "en")
+
+
+def test_erreurs_toujours_claires():
+    phrases = {cd.texte(cle, "en") for cle in ("err_words", "err_start", "err_motif_type", "err_n_max", "err_qr_text",
+                                               "err_length")}
+    for appel in (lambda: cd.codes(memorable=True, words=2.0), lambda: cd.exemple("XXXX", start="a"),
+                  lambda: cd.exemple("XXXX", start=-1), lambda: cd.exemple(memorable=True, words=5),
+                  lambda: cd.exemple(memorable=True, sep=None), lambda: cd.motif_simple(None),
+                  lambda: cd.motif_simple("A", None), lambda: cd.motif_simple("A", "-", "5"),
+                  lambda: cd.motif_simple("A", "-", 5.0), lambda: cd.motif_simple("A", "-", 0),
+                  lambda: cd.codes("X" * 16, 10 ** 9), lambda: cd.qr_png(None), lambda: cd.qr_matrice(5),
+                  lambda: cd.qr_png("\ud800"), lambda: cd.qr_zip([None])):
+        try:
+            appel()
+        except (TypeError, ValueError) as e:
+            assert str(e) in phrases, e
+        else:
+            raise AssertionError("erreur attendue")
+
+
+def test_web_demandes_abimees():
+    with serveur_web() as url:
+        profond = b'{"codes": ' + b"[" * 60000 + b"]" * 60000 + b"}"
+        for chemin, corps in (("csv", profond), ("codes", b'{"lang": [], "motif": 5}'), ("codes", b'{"lang": {}}'),
+                              ("csv", b'{"codes": ["\\ud800"]}'), ("codes", b'{"motif": "\\ud800XXXX"}'),
+                              ("codes", b'{"prefixe": "A", "longueur": 5.0}'), ("exemple", b'{"motif": "XX", "start": "a"}'),
+                              ("codes", b'{"memorable": true, "words": 2.0}')):
+            statut, reponse, _entetes = requete(url + "api/" + chemin, corps)
+            assert statut == 400 and "object" not in json.loads(reponse)["erreur"], (chemin, corps[:40], reponse)
+
+
+def test_qr_trop_long_dans_la_langue():
+    attendu = cd.texte("err_qr_long", "fr")
+    r = cli("A" * 220 + "XXXX", "--qr", os.path.join(tempfile.gettempdir(), "jamais"), "--lang", "fr")
+    assert r.returncode == 1 and attendu in r.stderr, r.stderr
+    with serveur_web() as url:
+        statut, corps, _entetes = requete(url + "api/qr?lang=fr&code=" + "A" * 260)
+        assert statut == 400 and json.loads(corps) == {"erreur": attendu}, corps
+        statut, corps, _entetes = requete(url + "api/zip", {"codes": ["A" * 260], "lang": "fr"})
+        assert statut == 400 and json.loads(corps) == {"erreur": attendu}, corps
+
+
 if __name__ == "__main__":
     for nom, test in list(globals().items()):
         if nom.startswith("test_") and callable(test):

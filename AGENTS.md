@@ -37,6 +37,7 @@ python -m chaosdigits "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
 python -m chaosdigits "XXXXXX" -n 100 --alphabet digits --xlsx -o codes.xlsx
 python -m chaosdigits --memorable -n 10 --words 3
 python -m chaosdigits --verify EKL-7K3P-F       # prints valid/invalid, exit code 0/1
+python -m chaosdigits --verify VIP-blue-tiger-4821-2 --memorable VIP   # memorable code (with its prefix)
 python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
 python -m chaosdigits "EKL-XXXX" -n 5 --chaos   # Chaos mode
 ```

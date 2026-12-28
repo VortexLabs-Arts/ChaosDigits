@@ -1096,8 +1096,12 @@ class App(ctk.CTk):
             self._minuteur_cascade = None
 
     def _dessiner_qr(self, toile, texte, cote):
+        try:
+            m = cd.qr_matrice(texte, self.lang)
+        except ValueError as e:
+            self._afficher_toast(self._aff(str(e)), T["erreur"])
+            return False
         toile.delete("all")
-        m = cd.qr_matrice(texte)
         n = len(m)
         k = max(1, cote // (n + 8))
         marge = (cote - n * k) // 2
@@ -1111,14 +1115,14 @@ class App(ctk.CTk):
                     toile.create_rectangle(marge + debut * k, marge + y * k, marge + x * k, marge + (y + 1) * k,
                                            fill="#000000", width=0)
                 x += 1
+        return True
 
     def _montrer_billet(self, i):
         self.selection = i
-        if self.genre != "ticket" or not self.codes:
+        if self.genre != "ticket" or not self.codes or not self._dessiner_qr(self.billet_toile, self.codes[i], 190):
             self.billet.grid_remove()
             return
         self.billet.grid(row=1, column=3, sticky="n", padx=(8, 16), pady=(0, 12))
-        self._dessiner_qr(self.billet_toile, self.codes[i], 190)
         self.billet_code.configure(text=self.codes[i])
 
     def _ouvrir_qr(self, i):
@@ -1139,7 +1143,8 @@ class App(ctk.CTk):
                          width=150).pack(side="left", padx=4)
             self.qr_fermer = self._bouton(ligne, "close", self._fermer_surcouches, width=100)
             self.qr_fermer.pack(side="left", padx=4)
-        self._dessiner_qr(self.qr_toile, code, 290)
+        if not self._dessiner_qr(self.qr_toile, code, 290):
+            return
         self.qr_code.configure(text=code)
         self.fenetre_qr.place(relx=.5, rely=.5, anchor="center")
         self.fenetre_qr.lift()
@@ -1216,7 +1221,7 @@ class App(ctk.CTk):
             elif format_fichier == "xlsx":
                 cd.ecrire_xlsx(liste, chemin, self.lang)
             else:
-                cd.qr_zip(liste, chemin)
+                cd.qr_zip(liste, chemin, self.lang)
         self._ecrire_en_fond(ecrire, chemin)
 
     def _ecrire_en_fond(self, ecrire, chemin):
@@ -1231,7 +1236,7 @@ class App(ctk.CTk):
     def _enregistrer_png(self, code):
         chemin = self._demander_fichier(cd.nom_fichier_qr(code), ".png", "file_png")
         if chemin:
-            self._ecrire_en_fond(lambda: cd.qr_png(code, chemin), chemin)
+            self._ecrire_en_fond(lambda: cd.qr_png(code, chemin, lang=self.lang), chemin)
 
     def _vider_registre(self):
         if not messagebox.askyesno("ChaosDigits", cd.texte("confirm_clear", self.lang), parent=self):
