@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+import contextlib
+import os
+import sys
+import tempfile
+
+DOSSIER = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [DOSSIER, os.path.dirname(DOSSIER)]
+
+from chaosdigits.ui.theme import PRESETS  # noqa: E402
+from test_v6 import cd, serveur_web  # noqa: E402
+
+try:
+    from playwright.sync_api import Error, expect, sync_playwright
+except ImportError:
+    sync_playwright = None
+
+NAVIGATEUR = None
+PRESETS = [p[0] for p in PRESETS]
+
+
+@contextlib.contextmanager
+def page_ouverte(largeur=1000, hauteur=800, lang="en", args=(), **options):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier, \
+            serveur_web(*args, env={"XDG_DATA_HOME": dossier, "APPDATA": dossier, "HOME": dossier}) as url:
+        contexte = NAVIGATEUR.new_context(viewport={"width": largeur, "height": hauteur}, **options)
+        contexte.add_init_script("try { localStorage.setItem('chaosdigits.effets', 'aucun'); } catch (e) { }")
+        page = contexte.new_page()
+        page.erreurs = []
+        page.on("pageerror", lambda e: page.erreurs.append(str(e)))
+        try:
+            page.goto(url + "?lang=" + lang)
+            yield page
+            assert not page.erreurs, page.erreurs
+        finally:
+            contexte.close()
+
+
+def preset(page, nom):
+    page.locator("#presets button").nth(PRESETS.index(nom)).click()
+
+
+def ouvrir(page, panneau):
+    page.click("#btn-" + panneau)
+    page.wait_for_timeout(200)
+
+
+def test_verification_suit_les_reglages():
+    with page_ouverte() as page:
+        ouvrir(page, "options")
+        resultat, champ = page.locator("#resultat-verif"), page.locator("#verifier")
+        valide, invalide = (cd.texte(cle, "en") for cle in ("valid", "invalid"))
+        champ.fill(cd.codes("PROMO-XXXXX", 1, check=True)[0])
+        expect(resultat).to_have_text(valide)
+        champ.fill(next(c for c in cd.codes("XXXXXX", 50, "digits", check=True) if not cd.verify(c)))
+        expect(resultat).to_have_text(invalide)
+        preset(page, "pin")
+        expect(resultat).to_have_text(valide)
+        page.locator("#types button").nth(2).click()
+        expect(resultat).to_have_text(invalide)
+        champ.fill(cd.codes(n=1, memorable=True, check=True)[0])
+        preset(page, "memorable")
+        expect(resultat).to_have_text(valide)
+        champ.fill("")
+        expect(resultat).to_have_text("")
+
+
+def test_verification_ignore_une_reponse_en_retard():
+    with page_ouverte() as page:
+        ouvrir(page, "options")
+        lents = []
+
+        def ralentir(route):
+            if "LENT" in route.request.post_data:
+                lents.append(route)
+            else:
+                route.continue_()
+        page.route("**/api/verifier", ralentir)
+        champ, resultat = page.locator("#verifier"), page.locator("#resultat-verif")
+        for suite, attendu in ((cd.codes("PROMO-XXXXX", 1, check=True)[0], cd.texte("valid", "en")), ("", "")):
+            champ.fill("LENT-XXXX")
+            page.wait_for_timeout(300)
+            champ.fill(suite)
+            expect(resultat).to_have_text(attendu)
+            lents.pop().fulfill(json={"valide": False})
+            page.wait_for_timeout(200)
+            expect(resultat).to_have_text(attendu)
+
+
+def principal():
+    global NAVIGATEUR
+    if sync_playwright is None:
+        if os.environ.get("CI"):
+            sys.exit("playwright manque")
+        print("  (playwright absent : page vérifiée seulement dans la CI)")
+        return
+    choix = sys.argv[1:]
+    with sync_playwright() as p:
+        try:
+            NAVIGATEUR = p.chromium.launch()
+        except Error:
+            NAVIGATEUR = p.chromium.launch(channel="chrome")
+        for nom, test in list(globals().items()):
+            if nom.startswith("test_") and callable(test) and (not choix or any(c in nom for c in choix)):
+                test()
+                print(f"OK  {nom}", flush=True)
+        NAVIGATEUR.close()
+
+
+if __name__ == "__main__":
+    principal()
+    print("TOUS LES TESTS SONT PASSÉS")

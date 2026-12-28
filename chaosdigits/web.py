@@ -188,7 +188,7 @@ const $ = s => document.querySelector(s);
 const TYPES = [["type_digits", "chiffres"], ["type_letters", "lettres"], ["type_alnum", "alnum"]];
 const EFFETS = [["eff_full", "complets"], ["eff_light", "legers"], ["eff_none", "aucun"]];
 let lang = "en", alphabet = "alnum", genre = "simple", personnalise = false, liste = [], selection = 0;
-let minuteurExemple = 0, minuteurToast = 0, minuteurVerif = 0, numeroExemple = 0;
+let minuteurExemple = 0, minuteurToast = 0, minuteurVerif = 0, numeroExemple = 0, numeroVerif = 0;
 const t = (cle, v) => { let s = (C.textes[lang] || C.textes.en)[cle] ?? C.textes.en[cle] ?? cle; for (const k in v || {}) s = s.split("{" + k + "}").join(v[k]); return s; };
 
 function globe() {
@@ -249,7 +249,7 @@ function traduire() {
   $("#nombre").title = $("#curseur").title = t("how_many");
   $("#btn-langue").title = t("language");
   if (Aquarium.mode() === "aucun" && C.effets === "aucun") $("#note-effets").textContent = t("effects_forced");
-  verifier(); reglageChange();
+  reglageChange();
   if ($("#details").classList.contains("ouvert")) chargerEtat();
 }
 function choisirLangue(l, anime) {
@@ -285,6 +285,7 @@ function reglageChange() {
     try { const d = await poster("api/exemple", reglages()); if (numero === numeroExemple) { sortie.textContent = d.exemple; sortie.classList.remove("erreur"); } }
     catch (e) { if (numero === numeroExemple) { sortie.textContent = e.message; sortie.classList.add("erreur"); } }
   }, 60);
+  verifier();
 }
 function lireNombre() {
   const v = $("#nombre").value.trim();
@@ -351,11 +352,14 @@ function ouvrirQr(i) {
 }
 function verifier() {
   clearTimeout(minuteurVerif);
-  const v = $("#verifier").value.trim(), sortie = $("#resultat-verif");
+  const v = $("#verifier").value.trim(), sortie = $("#resultat-verif"), numero = ++numeroVerif;
   if (!v) { sortie.textContent = ""; return; }
   minuteurVerif = setTimeout(async () => {
-    try { const d = await poster("api/verifier", {code: v, alphabet, memorable: genre === "memorable", prefixe: $("#prefixe").value}); sortie.textContent = t(d.valide ? "valid" : "invalid"); sortie.style.color = d.valide ? C.theme.succes : C.theme.erreur; }
-    catch (e) { sortie.textContent = ""; }
+    let valide = null;
+    try { valide = (await poster("api/verifier", {code: v, alphabet, memorable: genre === "memorable", prefixe: $("#prefixe").value})).valide; } catch (e) { }
+    if (numero !== numeroVerif) return;
+    sortie.textContent = valide === null ? "" : t(valide ? "valid" : "invalid");
+    sortie.style.color = valide ? C.theme.succes : C.theme.erreur;
   }, 120);
 }
 async function chargerEtat() {

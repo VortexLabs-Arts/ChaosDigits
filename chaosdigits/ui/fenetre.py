@@ -703,7 +703,6 @@ class App(ctk.CTk):
             self.fenetre_qr.destroy()
             self.fenetre_qr = None
         self._reglage_change()
-        self._verifier()
         self._placer_titre()
         if anime and self.effets != "aucun":
             self._cascade_textes(0)
@@ -929,14 +928,12 @@ class App(ctk.CTk):
             self.type.set(self.t(dict((v, c) for c, v in TYPES)[alphabet]))
         self.lien_motif.configure(text=self.t("custom_pattern"))
         self._reglage_change()
-        self._verifier()
         if self.codes:
             self._montrer_billet(self.selection)
 
     def _type_choisi(self):
         self.alphabet = dict((self.t(c), v) for c, v in TYPES).get(self.type.get(), "alnum")
         self._reglage_change()
-        self._verifier()
 
     def _basculer_motif(self):
         if not self.personnalise:
@@ -992,6 +989,7 @@ class App(ctk.CTk):
             cible.configure(text=self._aff(str(e)), text_color=T["erreur"], font=self.polices["petit"])
         if self.genre != "ticket":
             self.billet.grid_remove()
+        self._verifier()
 
     def _lier_titre_longueur(self, cle):
         for i, (w, _c, s) in enumerate(self.textes):
