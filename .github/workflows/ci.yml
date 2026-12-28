@@ -279,6 +279,13 @@ jobs:
           git fetch -q --depth 1 origin master
           git worktree add -q avant FETCH_HEAD
 
+      - name: Mesure temporaire du processeur à poissons identiques
+        run: |
+          git fetch -q --depth 1 origin a331cbb99b557f5019988d4bf21a6edef6b1ad9e
+          git worktree add -q audit FETCH_HEAD
+          foreach ($i in 1..3) { foreach ($d in "avant", "audit", ".") { python .github/scripts/cpu_ci.py $d } }
+          exit 1
+
       - name: Fenêtre au clavier
         run: python tests/test_fenetre.py
 
