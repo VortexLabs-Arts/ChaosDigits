@@ -1237,8 +1237,8 @@ class App(ctk.CTk):
         if not messagebox.askyesno("ChaosDigits", cd.texte("confirm_clear", self.lang), parent=self):
             return
         try:
-            cd.vider_registre()
-        except Exception as e:
+            cd.vider_registre(lang=self.lang)
+        except ValueError as e:
             self._afficher_toast(self._aff(str(e)), T["erreur"])
             return
         self._afficher_toast(self.t("registry_cleared"))

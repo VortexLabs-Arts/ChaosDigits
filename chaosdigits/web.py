@@ -905,7 +905,7 @@ def _gestionnaire(page, etat, jeton=None):
             self._envoyer(200, {"valide": valide})
 
         def _vider(self, _demande):
-            vider_registre()
+            vider_registre(lang=self.lang)
             self._envoyer(200, {"ok": True})
 
         def _liste(self, demande):

@@ -337,42 +337,35 @@ def _verifier_options(motif, n, alphabet, check, start, memorable, words, sep, m
 def _generer(motif, n, alphabet, safe, check, registre, start, memorable, mots, sep, lang, mode):
     lang = langue(lang) if lang is not None else "en"
     analyse = _verifier_options(motif, n, alphabet, check, start, memorable, mots, sep, mode, lang)
-    base = None
-    if registre not in (None, False):
-        from .registry import Registre, registre_par_defaut
-        try:
-            base = Registre(registre)
-        except Exception as e:
-            chemin = registre_par_defaut() if registre is True else registre
-            raise ValueError(texte("err_registry", lang, chemin=chemin, erreur=e)) from None
-    try:
-        if mode == "chaos":
-            from . import chaos
-            tirage = chaos.tirage()
+    if mode == "chaos":
+        from . import chaos
+        tirage = chaos.tirage()
+    else:
+        tirage = TIRAGE_SUR
+    if registre in (None, False):
+        contexte = contextlib.nullcontext()
+    else:
+        from .registry import ouvrir_registre
+        contexte = ouvrir_registre(registre, lang)
+    with contexte as base, _VERROU:
+        if memorable:
+            cle = "memorable:" + (motif or "") + sep + str(mots) + (":C" if check else "")
+            sortie = _memorables(tirage, motif, n, mots, sep, check, base, lang)
         else:
-            tirage = TIRAGE_SUR
-        with base.reserver() if base else contextlib.nullcontext(), _VERROU:
-            if memorable:
-                cle = "memorable:" + (motif or "") + sep + str(mots) + (":C" if check else "")
-                sortie = _memorables(tirage, motif, n, mots, sep, check, base, lang)
+            alphabet, modele, nb_x, numero, forme, total = analyse
+            cle = alphabet + ":" + motif + (":C" if check else "")
+            if numero:
+                sortie = _numerotes(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base,
+                                    start, lang)
             else:
-                alphabet, modele, nb_x, numero, forme, total = analyse
-                cle = alphabet + ":" + motif + (":C" if check else "")
-                if numero:
-                    sortie = _numerotes(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base,
-                                        start, lang)
-                else:
-                    utilises = base.compter(cle) if base else 0
-                    if n > total - 1 - utilises:
-                        raise ValueError(texte("err_full", lang))
-                    sortie = _uniques(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total,
-                                      utilises, lang)
-            if base:
-                base.ajouter(sortie, cle)
-        return sortie
-    finally:
+                utilises = base.compter(cle) if base else 0
+                if n > total - 1 - utilises:
+                    raise ValueError(texte("err_full", lang))
+                sortie = _uniques(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total,
+                                  utilises, lang)
         if base:
-            base.fermer()
+            base.ajouter(sortie, cle)
+    return sortie
 
 
 def _uniques(m, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total, utilises, lang):

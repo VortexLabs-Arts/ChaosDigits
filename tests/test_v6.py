@@ -5,6 +5,8 @@ import io
 import itertools
 import json
 import os
+import sqlite3
+import stat
 import string
 import subprocess
 import sys
@@ -40,6 +42,20 @@ def serveur_web(*args, env=None):
     finally:
         p.terminate()
         p.communicate(timeout=20)
+
+
+def dossier_isole():
+    return tempfile.TemporaryDirectory(ignore_cleanup_errors=True) if sys.version_info >= (3, 10) \
+        else tempfile.TemporaryDirectory()
+
+
+def maison(dossier):
+    return {"XDG_DATA_HOME": dossier, "APPDATA": dossier, "HOME": dossier}
+
+
+def registre_isole(dossier):
+    sous = {"win32": "ChaosDigits", "darwin": "Library/Application Support/ChaosDigits"}.get(sys.platform, "chaosdigits")
+    return os.path.join(dossier, sous, "registre.db")
 
 
 def requete(url, donnees=None, entetes=None):
@@ -237,8 +253,7 @@ def test_registre_deux_programmes_en_meme_temps():
 
 
 def test_registre_deux_demandes_web_en_meme_temps():
-    with tempfile.TemporaryDirectory() as dossier, serveur_web(env={"XDG_DATA_HOME": dossier, "APPDATA": dossier,
-                                                                    "HOME": dossier}) as url:
+    with dossier_isole() as dossier, serveur_web(env=maison(dossier)) as url:
         demande = {"motif": "XXXX", "n": 300, "alphabet": "digits", "unique": True}
         listes = []
         for _ in range(10):
@@ -270,6 +285,74 @@ def test_web_refuse_un_autre_site():
             statut, corps, _entetes = requete(url + "api/codes", codes, {"Origin": autre})
             assert statut == 403 and "erreur" in json.loads(corps), autre
         assert requete(url + "api/codes", codes, {"Origin": origine})[0] == 200
+
+
+def test_registre_occupe_message_clair():
+    with dossier_isole() as dossier, serveur_web(env=maison(dossier)) as url:
+        chemin = registre_isole(dossier)
+        assert cli("EKL-XXXX", "--registry", env=maison(dossier)).returncode == 0
+        verrou = sqlite3.connect(chemin, isolation_level=None)
+        verrou.execute("BEGIN EXCLUSIVE")
+        attendu = cd.texte("err_registry_busy", "fr", chemin=chemin)
+        r, codes_web, vider_web = en_meme_temps(lambda i: (
+            lambda: cli("EKL-XXXX", "--registry", "--lang", "fr", env=maison(dossier)),
+            lambda: requete(url + "api/codes", {"motif": "EKL-XXXX", "unique": True, "lang": "fr"}),
+            lambda: requete(url + "api/vider", {"lang": "fr"}))[i](), 3)
+        verrou.close()
+        assert r.returncode == 1 and r.stdout == "" and r.stderr.splitlines()[0].endswith(attendu), r.stderr
+        for statut, corps, _entetes in (codes_web, vider_web):
+            assert statut == 400 and json.loads(corps) == {"erreur": attendu}, corps
+
+
+def abimer(chemin, comment):
+    with open(chemin, "r+b") as f:
+        if comment == "entete":
+            f.write(b"pas une base")
+        else:
+            f.seek(4096)
+            f.write(b"\xff" * 8192)
+
+
+def test_registre_abime_on_peut_repartir():
+    for comment in ("entete", "pages"):
+        with dossier_isole() as dossier, serveur_web(env=maison(dossier)) as url:
+            chemin = registre_isole(dossier)
+            assert cli("EKL-XXXX", "-n", "500", "--registry", env=maison(dossier)).returncode == 0
+            abimer(chemin, comment)
+            with open(chemin, "rb") as f:
+                avant = f.read()
+            r = cli("EKL-XXXX", "--registry", env=maison(dossier))
+            attendu = cd.texte("err_registry_damaged", "en", chemin=chemin)
+            assert r.returncode == 1 and r.stderr.splitlines()[0].endswith(attendu), r.stderr
+            statut, corps, _entetes = requete(url + "api/codes", {"motif": "EKL-XXXX", "unique": True})
+            assert statut == 400 and json.loads(corps) == {"erreur": attendu}, corps
+            r = cli("EKL-XXXX", "--registry", chemin)
+            assert r.returncode == 1 and cd.texte("err_registry_file", "en", chemin=chemin) in r.stderr, r.stderr
+            assert requete(url + "api/vider", {})[0] == 200
+            assert requete(url + "api/codes", {"motif": "EKL-XXXX", "unique": True})[0] == 200
+            gardes = [n for n in os.listdir(os.path.dirname(chemin)) if ".damaged-" in n]
+            assert len(gardes) == 1
+            with open(os.path.join(os.path.dirname(chemin), gardes[0]), "rb") as f:
+                assert f.read() == avant
+
+
+def test_registre_prive():
+    if os.name != "posix":
+        return
+    with dossier_isole() as dossier:
+        os.chmod(dossier, 0o755)
+        chemin = registre_isole(dossier)
+        for _ in range(2):
+            assert cli("EKL-XXXX", "--registry", env=maison(dossier)).returncode == 0
+            assert stat.S_IMODE(os.stat(chemin).st_mode) == 0o600
+            assert stat.S_IMODE(os.stat(os.path.dirname(chemin)).st_mode) == 0o700
+            os.chmod(chemin, 0o644)
+            os.chmod(os.path.dirname(chemin), 0o755)
+        assert stat.S_IMODE(os.stat(dossier).st_mode) == 0o755
+        choisi = os.path.join(dossier, "choisi")
+        os.mkdir(choisi, 0o755)
+        assert cli("EKL-XXXX", "--registry", os.path.join(choisi, "codes.db")).returncode == 0
+        assert stat.S_IMODE(os.stat(choisi).st_mode) == 0o755
 
 
 if __name__ == "__main__":
