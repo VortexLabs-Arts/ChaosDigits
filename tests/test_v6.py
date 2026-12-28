@@ -248,6 +248,28 @@ def test_registre_deux_demandes_web_en_meme_temps():
         assert len(set(listes)) == len(listes) == 6000
 
 
+def test_web_refuse_les_faux_noms_locaux():
+    with serveur_web() as url:
+        port = url.rstrip("/").rsplit(":", 1)[1]
+        codes = {"motif": "XXXX"}
+        for hote in ("127.evil.example", "127.0.0.1.evil.example", "127.0.0.1.", "127.1.evil", "localhost.evil.example"):
+            for corps in (None, codes):
+                assert requete(url + "api/codes", corps, {"Host": f"{hote}:{port}"})[0] == 421, hote
+        for hote in ("127.0.0.1", "127.0.0.2", "localhost", "[::1]"):
+            assert requete(url + "api/codes", codes, {"Host": f"{hote}:{port}"})[0] == 200, hote
+
+
+def test_web_refuse_un_autre_site():
+    with serveur_web() as url:
+        origine = url.rstrip("/")
+        port = origine.rsplit(":", 1)[1]
+        codes = {"motif": "XXXX"}
+        for autre in ("http://evil.example", "null", "http://127.0.0.1:1", f"http://localhost:{port}", origine + ".evil"):
+            statut, corps, _entetes = requete(url + "api/codes", codes, {"Origin": autre})
+            assert statut == 403 and "erreur" in json.loads(corps), autre
+        assert requete(url + "api/codes", codes, {"Origin": origine})[0] == 200
+
+
 if __name__ == "__main__":
     for nom, test in list(globals().items()):
         if nom.startswith("test_") and callable(test):

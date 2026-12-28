@@ -679,7 +679,7 @@ def _est_ip(hote):
 
 
 def _hote_local(hote):
-    return hote in (HOTE_LOCAL, "localhost", "::1") or hote.startswith("127.")
+    return hote in ("localhost", "::1") or hote.startswith("127.") and _est_ip(hote)
 
 
 class EtatWeb:
@@ -864,6 +864,9 @@ def _gestionnaire(page, etat, jeton=None):
             demande = self._chemin()
             if demande is None:
                 return
+            origine = self.headers.get("Origin")
+            if origine is not None and origine.lower() != "http://" + self.headers["Host"].strip().lower():
+                return self._erreur(403, "web_bad_host")
             chemin = demande[0]
             actions = {"/api/codes": self._codes, "/api/exemple": self._exemple, "/api/verifier": self._verifier,
                        "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv,
