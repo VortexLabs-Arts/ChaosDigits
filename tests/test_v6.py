@@ -359,6 +359,31 @@ def test_registre_prive():
         assert stat.S_IMODE(os.stat(choisi).st_mode) == 0o755
 
 
+def test_sortie_jamais_sur_le_registre():
+    with dossier_isole() as dossier:
+        env = maison(dossier)
+        defaut, choisi = registre_isole(dossier), os.path.join(dossier, "codes.db")
+        cd.codes("EKL-XXXX", 5, registry=choisi)
+        assert cli("EKL-XXXX", "-n", "5", "--registry", env=env).returncode == 0
+        lien = os.path.join(dossier, "lien.db")
+        os.link(choisi, lien)
+        detour = os.path.join(dossier, "absent", os.pardir, "codes.db")
+        nouveau = os.path.join(dossier, "nouveau.db")
+        for registre, sortie in ((choisi, choisi), (choisi, detour), (choisi, lien), (choisi, defaut), (True, defaut),
+                                 (None, defaut), (nouveau, os.path.join(dossier, os.curdir, "nouveau.db"))):
+            options = [] if registre is None else ["--registry"] if registre is True else ["--registry", registre]
+            for lang in cd.LANGUES if sortie == choisi else ("en",):
+                r = cli("EKL-XXXX", "-n", "3", *options, "-o", sortie, "--lang", lang, env=env)
+                message = cd.texte("cli_error", lang, message=cd.texte("cli_output_registry", lang, file=sortie))
+                assert (r.returncode, r.stdout, r.stderr) == (1, "", message + "\n"), (registre, sortie, r)
+        assert not os.path.exists(nouveau)
+        for base in (choisi, defaut):
+            with contextlib.closing(sqlite3.connect(base)) as connexion:
+                assert connexion.execute("SELECT COUNT(*) FROM codes").fetchone() == (5,)
+        r = cli("EKL-XXXX", "--registry", choisi, "-o", os.path.join(dossier, "codes.txt"), env=env)
+        assert r.returncode == 0, r.stderr
+
+
 def test_registre_garde_rien_si_l_ecriture_est_impossible():
     with dossier_isole() as dossier:
         chemin = os.path.join(dossier, "codes.db")

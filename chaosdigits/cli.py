@@ -9,6 +9,7 @@ from .core import ALIAS_ALPHABETS, ALPHABETS, codes, exemple, verify
 from .export import csv_texte, verifier_taille_xlsx, xlsx_octets
 from .i18n import LANGUES, TEXTES, texte
 from .qr import nom_fichier_qr, qr_matrice, qr_png
+from .registry import registre_par_defaut
 from .words import MOTS
 
 USAGE = ('chaosdigits "PATTERN" [-n N] [--alphabet digits|letters|alnum] [--check] [--start N] [--no-filter]\n'
@@ -74,6 +75,13 @@ def _plus_long_code(args, lang):
         mot = max(MOTS.get(lang, MOTS["en"]).split(), key=len)
         return "-".join([args.motif or ""] + [mot] * args.words + ["0000"] + ["0"] * args.check)
     return exemple(args.motif, args.alphabet, check=args.check, start=args.start + args.nombre - 1, lang=lang)
+
+
+def _meme_fichier(a, b):
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def _verifier_ecriture(chemin):
@@ -178,6 +186,9 @@ def _principal(argv):
         p.error(t("cli_missing"))
     if args.xlsx and not args.sortie:
         p.error(t("cli_xlsx_file"))
+    registres = [registre_par_defaut()] + [args.registry] * isinstance(args.registry, str)
+    if args.sortie and any(_meme_fichier(args.sortie, registre) for registre in registres):
+        return erreur(t("cli_output_registry", file=args.sortie))
     try:
         if args.xlsx or args.qr:
             plus_long = _plus_long_code(args, lang)
