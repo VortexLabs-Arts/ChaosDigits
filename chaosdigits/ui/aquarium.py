@@ -5,7 +5,7 @@ import time
 import tkinter.font as tkfont
 from collections import deque
 
-from .theme import GLYPHES_POISSON, MONO, POISSONS, THEME as T
+from .theme import GLYPHES_POISSON, MONO, POISSONS, THEMES
 
 
 def largeur_poisson(u):
@@ -35,9 +35,10 @@ class Poisson:
 
 class Aquarium:
 
-    def __init__(self, toile, quand_lent):
+    def __init__(self, toile, quand_lent, theme):
         self.toile = toile
         self.quand_lent = quand_lent
+        self.couleurs, self.teintes = THEMES[theme], POISSONS[theme]
         self.police = tkfont.Font(family=MONO, size=10)
         self.cw = max(6, self.police.measure("M"))
         self.ch = self.police.metrics("linespace") + 2
@@ -56,10 +57,16 @@ class Aquarium:
 
     def _fond(self, c, r):
         if c % 16 == 0 and r % 8 == 0:
-            return "+", T["grille_forte"]
+            return "+", self.couleurs["grille_forte"]
         if c % 4 == 0 and r % 2 == 0:
-            return "·", T["grille"]
+            return "·", self.couleurs["grille"]
         return None
+
+    def colorer(self, theme):
+        self.couleurs, self.teintes = THEMES[theme], POISSONS[theme]
+        self._calculer_masque()
+        if self.mode != "aucun":
+            self.rendu(0)
 
     def _taille_changee(self, _evt):
         if self.minuteur_taille:
@@ -265,7 +272,7 @@ class Aquarium:
     def rendu(self, dt):
         self.temps += dt
         cols, rows, k = self.cols, self.rows, self.k
-        etats, cases = {}, {}
+        etats, cases, couleurs = {}, {}, self.couleurs
         for f in self.poissons:
             self._diriger(f, dt)
         if self.mode == "complets":
@@ -286,13 +293,13 @@ class Aquarium:
                 restantes.append(b)
                 if 0 <= c < cols and r < rows:
                     glyphe = "·" if b[3] < 1.2 else "°" if b[3] < 2.6 else "o"
-                    etats[r * cols + c] = (glyphe, T["bulle_douce"] if glyphe == "·" else T["bulle"], T["fond"])
+                    etats[r * cols + c] = (glyphe, couleurs["bulle_douce" if glyphe == "·" else "bulle"], couleurs["fond"])
             self.bulles = restantes
         for f in self.poissons:
             self._poser(cases, f)
         glyphes = GLYPHES_POISSON
         for cle, (niveau, couleur) in cases.items():
-            fonds, devants = POISSONS[couleur]
+            fonds, devants = self.teintes[couleur]
             c, r = cle % cols, cle // cols
             glyphe = "o" if niveau == 4 else glyphes[(c * 7 + r * 13) % len(glyphes)]
             etats[cle] = (glyphe, devants[niveau], fonds[niveau])

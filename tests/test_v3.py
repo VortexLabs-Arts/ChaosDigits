@@ -216,7 +216,7 @@ def test_page_web_autonome():
     page = web.page_web().decode("utf-8")
     assert "https://" not in page and "http://" not in page and "@import" not in page
     assert "<script src" not in page and "<link" not in page and "url(" not in page
-    assert "prefers-reduced-motion" in page and "#070B14" in page and "/*CONFIG*/" not in page
+    assert "prefers-reduced-motion" in page and "#121416" in page and "#F6F7F8" in page and "/*CONFIG*/" not in page
     assert '"effets": "aucun"' in web.page_web("aucun").decode("utf-8")
     assert '"chaos": false' in page and '"distant": false' in page and '"chaos": true' in web.page_web(chaos=True).decode()
     assert '"chaos": false, "distant": true' in web.page_web(chaos=True, distant=True).decode()

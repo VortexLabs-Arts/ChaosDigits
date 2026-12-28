@@ -211,7 +211,7 @@ def test_aucun_historique_sans_mode_chaos():
 
 def contraste(couleur, fond):
     def lumiere(nom):
-        parts = [v / 65535 for v in APP.winfo_rgb(nom)]
+        parts = [v / 65535 for v in APP.winfo_rgb(APP._apply_appearance_mode(nom))]
         r, v, b = (p / 12.92 if p <= .03928 else ((p + .055) / 1.055) ** 2.4 for p in parts)
         return .2126 * r + .7152 * v + .0722 * b
     clair, sombre = sorted((lumiere(couleur), lumiere(fond)), reverse=True)
