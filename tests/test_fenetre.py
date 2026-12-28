@@ -81,9 +81,8 @@ def test_tab_atteint_chaque_commande():
         assert APP.btn_langue in vus and APP.bouton in commandes
         assert not set(commandes) - set(vus), [(w, w.winfo_class()) for w in set(commandes) - set(vus)]
         for w in vus:
-            if not isinstance(w, tk.Entry):
-                viser(w)
-                assert anneau_autour(w), w
+            viser(w)
+            assert anneau_autour(w.master if isinstance(w, tk.Entry) else w), w
     APP._basculer("details")
     vivre(.4)
 
@@ -150,6 +149,20 @@ def test_qr_trop_long_explique():
     assert cd.texte("err_qr_long", "en") in APP.toast.cget("text")
     APP._appliquer_preset(fenetre.PRESETS[1])
     APP.generer()
+
+
+def test_tab_reste_dans_la_fenetre_qr():
+    APP._ouvrir_qr(0)
+    vivre()
+    for nom in ("Tab", "Tab", "Tab", "Shift-Tab", "Shift-Tab"):
+        avant = focus()
+        touche(nom)
+        assert focus() is not avant and APP._dans(focus(), APP.fenetre_qr), focus()
+    APP._basculer_menu_langue()
+    vivre()
+    assert not APP.fenetre_qr.winfo_ismapped() and APP.menu_langue.winfo_ismapped()
+    touche("Escape")
+    assert focus().winfo_viewable() and not APP.menu_langue.winfo_ismapped()
 
 
 def test_reglages_au_clavier():

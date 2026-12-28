@@ -72,6 +72,8 @@ def xlsx_octets(liste, lang=None):
     """Return an Excel file (.xlsx) with the columns number, code, date and time: every code is stored as text."""
     import zipfile
     liste = list(liste)
+    if not all(isinstance(c, str) for c in liste):
+        raise TypeError(texte("err_codes_type", lang))
     verifier_taille_xlsx(len(liste), max(map(len, liste), default=0), lang)
     entetes = (texte(cle, lang) for cle in ("csv_numero", "csv_code", "csv_date"))
     date = (time.time() + time.localtime().tm_gmtoff) / 86400 + 25569
@@ -98,5 +100,9 @@ def ecrire_xlsx(liste, chemin, lang=None):
 
 
 def ecrire_csv(liste, chemin, lang=None):
-    with open(chemin, "w", encoding="utf-8-sig", newline="") as fichier:
-        fichier.write(csv_texte(liste, lang))
+    try:
+        donnees = csv_texte(liste, lang).encode("utf-8-sig")
+    except UnicodeEncodeError:
+        raise ValueError(texte("err_codes_type", lang)) from None
+    with open(chemin, "wb") as fichier:
+        fichier.write(donnees)

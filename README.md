@@ -84,6 +84,8 @@ In a custom pattern (**Options**), each `X` becomes a random character, each `#`
 
 A single character cannot catch everything: codes with several mistakes can still look valid. For memorable codes, give the prefix too: `verify("VIP-blue-tiger-4821-2", memorable=True, prefix="VIP")`.
 
+Codes made with a check character by ChaosDigits 5.0.0 or older use another calculation: this version can call them invalid.
+
 ---
 
 ## 🧩 Library

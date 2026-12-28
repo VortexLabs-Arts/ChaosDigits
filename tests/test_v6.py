@@ -404,20 +404,32 @@ def test_verifier_un_code_memorable_en_commande():
 
 def test_erreurs_toujours_claires():
     phrases = {cd.texte(cle, "en") for cle in ("err_words", "err_start", "err_motif_type", "err_n_max", "err_qr_text",
-                                               "err_length")}
+                                               "err_length", "err_codes_type", "err_sep")}
     for appel in (lambda: cd.codes(memorable=True, words=2.0), lambda: cd.exemple("XXXX", start="a"),
                   lambda: cd.exemple("XXXX", start=-1), lambda: cd.exemple(memorable=True, words=5),
                   lambda: cd.exemple(memorable=True, sep=None), lambda: cd.motif_simple(None),
                   lambda: cd.motif_simple("A", None), lambda: cd.motif_simple("A", "-", "5"),
                   lambda: cd.motif_simple("A", "-", 5.0), lambda: cd.motif_simple("A", "-", 0),
                   lambda: cd.codes("X" * 16, 10 ** 9), lambda: cd.qr_png(None), lambda: cd.qr_matrice(5),
-                  lambda: cd.qr_png("\ud800"), lambda: cd.qr_zip([None])):
+                  lambda: cd.qr_png("\ud800"), lambda: cd.qr_zip([None]), lambda: cd.codes("\ud800-XXXX"),
+                  lambda: cd.exemple("\ud800-XXXX"), lambda: cd.motif_simple("\ud800"),
+                  lambda: cd.codes("\ud800", memorable=True), lambda: cd.ecrire_xlsx([5], "jamais.xlsx"),
+                  lambda: cd.ecrire_csv(["\ud800"], "jamais.csv"),
+                  lambda: cd.codes(memorable=True, check=True, sep="x"),
+                  lambda: cd.codes(memorable=True, check=True, sep="1")):
         try:
             appel()
         except (TypeError, ValueError) as e:
             assert str(e) in phrases, e
         else:
             raise AssertionError("erreur attendue")
+    assert not os.path.exists("jamais.csv") and not os.path.exists("jamais.xlsx")
+    try:
+        cd.codes("EKL-XXXX", registry="a\0b")
+    except ValueError as e:
+        assert str(e).startswith(cd.texte("err_registry", "en", chemin="a\0b", erreur="")[:20]), e
+    else:
+        raise AssertionError("erreur attendue")
 
 
 def test_web_demandes_abimees():
@@ -529,6 +541,29 @@ def test_powershell_lance_par_son_chemin_complet():
         lecteur._executer()
     assert lances[0].replace("\\", "/") == "W:/Systeme/System32/WindowsPowerShell/v1.0/powershell.exe", lances
     assert lecteur.donnees == {"cle": "valeur"}
+
+
+def test_sortie_dans_le_dossier_des_qr_ou_par_un_lien():
+    with dossier_isole() as dossier:
+        images = os.path.join(dossier, "qr")
+        r = cli("EKL-XXXX", "-n", "3", "--qr", images, "-o", os.path.join(images, "codes.txt"))
+        assert r.returncode == 0 and len(os.listdir(images)) == 4, r.stderr
+        if os.name == "posix":
+            cible, lien = os.path.join(dossier, "cible.txt"), os.path.join(dossier, "lien.txt")
+            os.symlink(cible, lien)
+            assert cli("EKL-XXXX", "-n", "3", "-o", lien).returncode == 0
+            assert os.path.islink(lien) and os.path.getsize(cible) == 27
+
+
+def test_registres_abimes_tous_gardes():
+    with dossier_isole() as dossier:
+        chemin = os.path.join(dossier, "codes.db")
+        for i in range(5):
+            with open(chemin, "w") as f:
+                f.write(f"abimé {i} " * 200)
+            cd.vider_registre(chemin)
+        gardes = [n for n in os.listdir(dossier) if ".damaged-" in n]
+        assert len(gardes) == 5, gardes
 
 
 if __name__ == "__main__":

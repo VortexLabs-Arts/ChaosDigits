@@ -77,6 +77,7 @@ def _plus_long_code(args, lang):
 
 
 def _verifier_ecriture(chemin):
+    chemin = os.path.realpath(chemin)
     existe = os.path.exists(chemin)
     if not existe or os.path.isfile(chemin) or os.path.isdir(chemin):
         open(chemin, "ab").close()
@@ -184,7 +185,7 @@ def _principal(argv):
             verifier_taille_xlsx(args.nombre, len(plus_long), lang)
         if args.qr:
             qr_matrice(plus_long, lang)
-        for chemin, verifier in ((args.sortie, _verifier_ecriture), (args.qr, _verifier_dossier)):
+        for chemin, verifier in ((args.qr, _verifier_dossier), (args.sortie, _verifier_ecriture)):
             if chemin:
                 verifier(chemin)
         liste = codes(args.motif, args.nombre, args.alphabet, safe=not args.no_filter, check=args.check,

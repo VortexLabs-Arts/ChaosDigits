@@ -22,7 +22,7 @@ codes("EKL-XXXX", 5, mode="chaos")        # Chaos mode: computer sensors mixed w
 `codes(motif=None, n=1, alphabet="alnum", *, safe=True, check=False, registry=None, start=1, memorable=False, words=2, sep="-", lang=None, mode="secure")`
 - `alphabet`: `"digits"`/`"chiffres"` (0-9), `"letters"`/`"lettres"` (A-Z without O and I) or `"alnum"` (default: 2-9 and A-Z without O and I).
 - `safe=True` (default) filters embarrassing words (en, fr, es, de, it, also written with 0/1/3/4/5).
-- `check=True`: no digit or letter is ignored, upper and lower case are the same letter. Always detected: a digit typed for another digit, two neighbouring digits swapped and, with `"alnum"`, a letter typed for another letter. Several mistakes in one code can be missed.
+- `check=True`: no digit or letter is ignored, upper and lower case are the same letter. Always detected: a digit typed for another digit, two neighbouring digits swapped and, with `"alnum"`, a letter typed for another letter. Several mistakes in one code can be missed. Codes made with a check character by ChaosDigits 5.0.0 or older use another calculation: this version can call them invalid.
 - `registry="codes.db"` (or `True` for the default file in the user data folder) never returns a code already given, across runs (SQLite).
 - `memorable=True`: 2 or 3 words + 4 digits; `motif` then becomes an optional prefix.
 - `lang`: language of error messages and memorable words (`en` default, `fr`, `de`, `ar`, `ja`, `zh`, `ko`, `it`, `es`, `hi`).

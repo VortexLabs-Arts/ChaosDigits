@@ -74,8 +74,8 @@ def ouvrir_registre(chemin, lang=None):
         registre.base.execute("BEGIN IMMEDIATE")
         with registre.base:
             yield registre
-    except (sqlite3.Error, OSError, TypeError) as e:
-        if registre is not None and isinstance(e, TypeError):
+    except (sqlite3.Error, OSError, TypeError, ValueError) as e:
+        if registre is not None and isinstance(e, (TypeError, ValueError)):
             raise
         defaut = chemin in (None, True)
         chemin = registre_par_defaut() if defaut else chemin
@@ -100,7 +100,11 @@ def vider_registre(chemin=None, lang=None):
         sain = False
     if not sain:
         abime = os.fspath(chemin) if chemin not in (None, True) else registre_par_defaut()
-        garde = abime + time.strftime(".damaged-%Y%m%d-%H%M%S")
+        garde = nom = abime + time.strftime(".damaged-%Y%m%d-%H%M%S")
+        numero = 1
+        while os.path.exists(garde):
+            numero += 1
+            garde = f"{nom}-{numero}"
         try:
             for suffixe in ("-journal", "-wal", "-shm", ""):
                 if os.path.exists(abime + suffixe):

@@ -334,6 +334,8 @@ def test_noms_et_etats_pour_lecteur_d_ecran():
         assert page.locator("#types [aria-pressed=true]").all_inner_texts() == [t("type_digits")]
         ouvrir(page, "options")
         assert page.get_by_role("textbox", name=t("verify")).count() == 1
+        for role in ("spinbutton", "slider"):
+            assert page.get_by_role(role, name=t("how_many"), exact=True).count() == 1, role
         preset(page, "ticket")
         code = generer(page, 1)[0]
         nom = f"{t('qr_title')} : {code}"

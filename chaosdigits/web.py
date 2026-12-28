@@ -48,7 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .preset:hover{transform:translateY(-2px);border-color:var(--primaire)}
 .preset.actif{background:#0E2633;border-color:var(--primaire);color:var(--primaire-survol)}
 .ligne{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin:8px 0}
-.ligne>span:first-child{color:var(--texte-doux)}
+.ligne>:first-child{color:var(--texte-doux)}
 input,select{background:var(--champ);border:1px solid var(--bordure);color:var(--texte);border-radius:9px;padding:9px 11px;font:inherit;min-width:0}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--primaire);outline-offset:2px}
 .champs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -153,7 +153,7 @@ body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animatio
 </div>
 <p class="note" id="aide-motif" data-t="custom_hint" hidden></p>
 <div class="ligne" id="ligne-types"><span data-t="characters"></span><div class="segments" id="types"></div></div>
-<label class="ligne"><span data-t="how_many"></span><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10"></span></label>
+<div class="ligne"><label for="nombre" id="nom-nombre" data-t="how_many"></label><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10" aria-labelledby="nom-nombre"></span></div>
 </section>
 <button id="generer" data-t="generate"></button>
 <section class="carte">

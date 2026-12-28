@@ -358,7 +358,10 @@ class App(ctk.CTk):
         reglages = dict(fg_color=T["champ"], border_color=T["bordure"], text_color=T["texte"], corner_radius=9,
                         height=36)
         reglages.update(options)
-        return ctk.CTkEntry(parent, **reglages)
+        entree = ctk.CTkEntry(parent, **reglages)
+        entree.bind("<FocusIn>", lambda _e: self._entourer(entree), add="+")
+        entree.bind("<FocusOut>", lambda _e: self._entourer(None), add="+")
+        return entree
 
     def _construire(self):
         self.grid_columnconfigure(0, weight=1, minsize=24)
@@ -772,8 +775,9 @@ class App(ctk.CTk):
         self.etat.configure(text=self.t(cle, **valeurs), text_color=couleur)
 
     def _basculer_menu_langue(self):
-        if self.menu_langue is not None and self.menu_langue.winfo_ismapped():
-            self._fermer_surcouches()
+        ouvert = self.menu_langue is not None and self.menu_langue.winfo_ismapped()
+        self._fermer_surcouches()
+        if ouvert:
             return
         if self.menu_langue is None:
             self.menu_langue = self._carte(corner_radius=12)
@@ -1143,10 +1147,12 @@ class App(ctk.CTk):
             self.qr_code.pack(pady=6)
             ligne = ctk.CTkFrame(self.fenetre_qr, fg_color="transparent")
             ligne.pack(pady=(0, 16))
-            self._bouton(ligne, "save_png", lambda: self._enregistrer_png(self.qr_code.cget("text")),
-                         width=150).pack(side="left", padx=4)
+            png = self._bouton(ligne, "save_png", lambda: self._enregistrer_png(self.qr_code.cget("text")), width=150)
+            png.pack(side="left", padx=4)
             self.qr_fermer = self._bouton(ligne, "close", self._fermer_surcouches, width=100)
             self.qr_fermer.pack(side="left", padx=4)
+            for bouton, autre in ((png, self.qr_fermer), (self.qr_fermer, png)):
+                self._clavier(bouton, {"Tab Shift-Tab <PrevWindow>": lambda autre=autre: tk.Misc.focus_set(autre)})
         if not self._dessiner_qr(self.qr_toile, code, 290):
             return
         self.qr_code.configure(text=code)

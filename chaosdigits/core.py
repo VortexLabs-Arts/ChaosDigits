@@ -33,6 +33,13 @@ def _alphabet_valide(alphabet, lang):
     raise ValueError(texte("err_alphabet", lang))
 
 
+def _texte_valide(valeur, lang):
+    if not isinstance(valeur, str):
+        raise TypeError(texte("err_motif_type", lang))
+    if any("\ud800" <= c <= "\udfff" for c in valeur):
+        raise ValueError(texte("err_motif_type", lang))
+
+
 def _nombre_valide(n, lang):
     if isinstance(n, bool) or not isinstance(n, int):
         raise TypeError(texte("err_n_type", lang))
@@ -74,8 +81,8 @@ def _analyser(motif):
 
 def motif_simple(prefixe="", separateur="-", longueur=5, lang=None):
     """Build a pattern from the 3 simple fields: motif_simple("PROMO", "-", 5) -> "PROMO-XXXXX"."""
-    if not isinstance(prefixe, str) or not isinstance(separateur, str):
-        raise TypeError(texte("err_motif_type", lang))
+    _texte_valide(prefixe, lang)
+    _texte_valide(separateur, lang)
     if isinstance(longueur, bool) or not isinstance(longueur, int) or longueur < 1:
         raise ValueError(texte("err_length", lang))
     if longueur <= 6 or not separateur:
@@ -168,7 +175,7 @@ def _mots_connus(code_memorable, prefixe):
 
 
 def verify(code_a_verifier, alphabet="alnum", *, memorable=False, prefix=None):
-    """Check the check character of a code: verify("EKL-7K3P-R") -> True or False.
+    """Check the check character of a code: verify("EKL-7K3P-F") -> True or False.
 
     alphabet: the one used to create the code ("alnum" by default). Upper and lower case count as the same letter.
     memorable=True: for codes made with memorable=True (prefix is their prefix): every word must be in the word lists.
@@ -325,12 +332,13 @@ def _verifier_options(motif, n, alphabet, check, start, memorable, words, sep, m
     if memorable:
         if not isinstance(words, int) or words not in (2, 3):
             raise ValueError(texte("err_words", lang))
-        if motif is not None and not isinstance(motif, str) or not isinstance(sep, str):
-            raise TypeError(texte("err_motif_type", lang))
+        _texte_valide("" if motif is None else motif, lang)
+        _texte_valide(sep, lang)
+        if check and any(map(str.isalnum, sep)):
+            raise ValueError(texte("err_sep", lang))
         return None
     alphabet = _alphabet_valide(alphabet, lang)
-    if not isinstance(motif, str):
-        raise TypeError(texte("err_motif_type", lang))
+    _texte_valide(motif, lang)
     modele, nb_x, numero, forme = _analyser(motif)
     if nb_x == 0:
         raise ValueError(texte("err_no_x", lang))
