@@ -36,7 +36,7 @@ On Linux, the window from source also needs `sudo apt install python3-tk`. The e
 
 1. **Open ChaosDigits**: it starts in your system's language (10 languages, 🌐 button, remembered).
 2. **Pick a preset**: *Digits*, *Promo code*, *License key*, *PIN code*, *Letters + digits*, *Memorable* or *QR ticket*.
-3. **Click Generate**: the codes appear at once. Click a code to copy it, or use **Copy all** / **Save** (text, Excel CSV, all QR codes in a .zip).
+3. **Click Generate**: the codes appear at once. Click a code to copy it, or use **Copy all** / **Save** (text, Excel, CSV, all QR codes in a .zip).
 
 ---
 
@@ -64,7 +64,8 @@ In a custom pattern (**Options**), each `X` becomes a random character, each `#`
 - **Numbering** with `#` and *Start at*.
 - **Memorable codes** like `blue-tiger-4821` (English or French words).
 - **QR codes** in pure Python: PNG per code, or all of them in a .zip.
-- **CSV for Excel** (number, code, date and time, UTF-8 with BOM).
+- **Excel file** (.xlsx) where every code is stored as text: `004821` keeps its zeros, 16-digit codes keep every digit.
+- **CSV for other programs** (number, code, date and time, UTF-8 with BOM): the exact codes. To open codes in a spreadsheet, use the Excel file: a spreadsheet turns the digits of a CSV into numbers.
 - **10 languages**: English, French, German, Arabic (right to left on the web page), Japanese, Chinese, Korean, Italian, Spanish, Hindi.
 - **ASCII aquarium** behind the cards; **Details → Effects → None** for a still window (or `--no-effects`), the mouse wheel scrolls the lists.
 
@@ -100,19 +101,19 @@ Options: `alphabet="digits"|"letters"|"alnum"`, `check=True`, `start=1`, `memora
 
 ```bash
 python -m chaosdigits "EKL-XXXX" -n 50
-python -m chaosdigits "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
+python -m chaosdigits "LOT-####-XXXX" -n 100 --check --xlsx -o codes.xlsx
 python -m chaosdigits --memorable -n 10
 python -m chaosdigits --verify EKL-7K3P-F
 python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
 ```
 
-One code per line, nothing else. Other options: `--json`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `chaosdigits`.
+One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `chaosdigits`.
 
 ---
 
 ## 🌐 Web mode
 
-`python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
+`python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
 
 Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, and Chaos mode is off for remote visitors.
 

@@ -4,7 +4,7 @@ ChaosDigits generates **unique codes** from a **pattern**: each uppercase `X` be
 
 ## Python
 ```python
-from chaosdigits import code, codes, verify, qr_png, exemple, motif_simple
+from chaosdigits import code, codes, verify, qr_png, ecrire_xlsx, exemple, motif_simple
 code("EKL-XXXX")                          # "EKL-7K3P"
 codes("EKL-XXXX", 50)                     # list of 50 codes, all different
 codes("XXXXXX", 10, alphabet="digits")    # 10 PIN codes
@@ -13,6 +13,7 @@ codes(n=5, memorable=True, words=2)       # ["blue-tiger-4821", ...] (lang="fr" 
 codes("EKL-XXXX", 5, check=True)          # ["EKL-7K3P-F", ...] with a Damm check character
 verify("EKL-7K3P-F")                      # True (same alphabet as the codes, default "alnum")
 verify("VIP-blue-tiger-4821-2", memorable=True, prefix="VIP")  # memorable codes: every word must be in the word lists
+ecrire_xlsx(codes("XXXXXX", 9, "digits"), "codes.xlsx")  # Excel file, codes stored as text (ecrire_csv for other programs)
 qr_png("EKL-7K3P", "code.png")            # writes a PNG QR code, returns its bytes
 motif_simple("PROMO", "-", 5)             # "PROMO-XXXXX" (prefix, separator, length)
 exemple("PROMO-XXXXX")                    # "PROMO-7K3P9", fixed example, never generated
@@ -33,12 +34,13 @@ python -m chaosdigits "EKL-XXXX" -n 50          # one code per line, nothing els
 python -m chaosdigits "EKL-XXXX" -n 50 --json   # JSON list
 python -m chaosdigits "XXXXXX" -n 10 --alphabet digits -o codes.txt
 python -m chaosdigits "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
+python -m chaosdigits "XXXXXX" -n 100 --alphabet digits --xlsx -o codes.xlsx
 python -m chaosdigits --memorable -n 10 --words 3
 python -m chaosdigits --verify EKL-7K3P-F       # prints valid/invalid, exit code 0/1
 python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
 python -m chaosdigits "EKL-XXXX" -n 5 --chaos   # Chaos mode
 ```
-Other options: `--start N`, `--no-filter`, `--registry [FILE]`, `--lang LANG`, `--csv` (columns number, code, date and time; UTF-8 with BOM with `-o`).
+Other options: `--start N`, `--no-filter`, `--registry [FILE]`, `--lang LANG`, `--csv` (columns number, code, date and time; UTF-8 with BOM with `-o`; for other programs), `--xlsx` (Excel file, every code stored as text, needs `-o`).
 Installed with `pip install git+https://github.com/VortexLabs-Arts/ChaosDigits` (or `pipx install ...`), the command is `chaosdigits`. `python chaosdigits.py ...` still works from the source folder.
 `python -m chaosdigits --web` opens the same interface in the browser (local server on 127.0.0.1 only, stops with Ctrl+C); any other `--host` is refused unless `--allow-remote` is added, which then requires a random token in the URL. `--diagnostic` shows the Chaos mode sources.
 Exit code 0 = success, 1 = error (one-sentence message on stderr, English unless `--lang`). Never an interactive prompt.

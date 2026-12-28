@@ -26,8 +26,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Décodeur QR et pyflakes pour les tests (CI seulement)
-        run: python -m pip install zxing-cpp pillow pyflakes
+      - name: Décodeur QR, lecteur Excel et pyflakes pour les tests (CI seulement)
+        run: python -m pip install zxing-cpp pillow openpyxl pyflakes
 
       - name: pyflakes
         run: python -m pyflakes chaosdigits tests main.py chaosdigits.py .github/scripts

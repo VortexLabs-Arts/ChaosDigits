@@ -1,9 +1,18 @@
 # -*- coding: utf-8 -*-
+import contextlib
+import csv
+import io
 import itertools
+import json
 import os
 import string
 import subprocess
 import sys
+import tempfile
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
@@ -18,6 +27,28 @@ def cli(*args, env=None):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
     return subprocess.run([sys.executable, "-m", "chaosdigits"] + list(args), capture_output=True, text=True,
                           encoding="utf-8", env=env, timeout=120, cwd=RACINE)
+
+
+@contextlib.contextmanager
+def serveur_web(*args):
+    p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0", *args],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                         env=dict(os.environ, PYTHONIOENCODING="utf-8"), cwd=RACINE)
+    try:
+        yield p.stdout.readline().split(": ", 1)[1].strip()
+    finally:
+        p.terminate()
+        p.communicate(timeout=20)
+
+
+def requete(url, donnees=None, entetes=None):
+    corps = donnees if donnees is None or isinstance(donnees, bytes) else json.dumps(donnees).encode()
+    req = urllib.request.Request(url, data=corps, headers={"Content-Type": "application/json", **(entetes or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, r.read(), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), dict(e.headers)
 
 
 def confusions(alphabet, signes):
@@ -105,6 +136,79 @@ def test_controle_toutes_les_fautes_des_mots():
                 assert not cd.verify(c[:i] + autre + c[i + 1:], memorable=True), (c, i, autre)
             if c[i + 1:i + 2] and ch != c[i + 1] and {ch, c[i + 1]} <= set(famille):
                 assert not cd.verify(c[:i] + c[i + 1] + ch + c[i + 2:], memorable=True), (c, i)
+
+
+CODES_FRAGILES = ["019725", "9896134931746004", "9E4", "12E5", "=1+1", "+33", "-5", "@A", "TRUE", "1/2", " a  b ",
+                  "<&\">'", "_x0041_", "a\x01\r\n\tb", "日本-é-🎲", "\ud800"]
+
+
+def lire_xlsx(donnees):
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(donnees)) as z:
+        assert z.testzip() is None
+        for nom in z.namelist():
+            ET.fromstring(z.read(nom))
+        feuille = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+        formats = [x.get("numFmtId") for x in ET.fromstring(z.read("xl/styles.xml")).findall("m:cellXfs/m:xf", ns)]
+    assert feuille.find(".//m:f", ns) is None
+    return [[(c.get("t"), formats[int(c.get("s", 0))], "".join(c.itertext())) for c in ligne]
+            for ligne in feuille.findall("m:sheetData/m:row", ns)]
+
+
+def test_xlsx_chaque_code_est_du_texte():
+    lignes = lire_xlsx(cd.xlsx_octets(CODES_FRAGILES))
+    assert [c[2] for c in lignes[0]] == ["number", "code", "date and time"]
+    assert len(lignes) == len(CODES_FRAGILES) + 1
+    assert all(ligne[1][:2] == ("inlineStr", "49") for ligne in lignes[1:])
+    assert [ligne[1][2] for ligne in lignes[1:5]] == CODES_FRAGILES[:4]
+    try:
+        import openpyxl
+        from openpyxl.utils.escape import unescape
+    except ImportError:
+        if os.environ.get("CI"):
+            raise
+        print("  (openpyxl absent : relecture vérifiée seulement dans la CI)")
+        return
+    feuille = openpyxl.load_workbook(io.BytesIO(cd.xlsx_octets(CODES_FRAGILES))).active
+    lus = [c.value for c in feuille["B"][1:]]
+    assert [unescape(c) for c in lus[:-1]] == CODES_FRAGILES[:-1]
+    assert all(c.data_type == "s" and c.number_format == "@" for c in feuille["B"][1:])
+    assert [c.value for c in feuille["A"][1:4]] == [1, 2, 3] and feuille["C2"].is_date
+
+
+def test_xlsx_limites_d_excel():
+    for liste in (["A" * 32768], ["A"] * 1048576):
+        try:
+            cd.xlsx_octets(liste)
+        except ValueError as e:
+            assert str(e) == cd.texte("err_xlsx_limit", "en")
+        else:
+            raise AssertionError(len(liste))
+
+
+def test_xlsx_en_commande_et_csv_exact():
+    with tempfile.TemporaryDirectory() as dossier:
+        chemin = os.path.join(dossier, "codes.xlsx")
+        r = cli("XXXXXX", "-n", "200", "--alphabet", "digits", "--xlsx", "-o", chemin)
+        assert r.returncode == 0 and r.stdout == "", r.stderr
+        with open(chemin, "rb") as f:
+            lus = [ligne[1][2] for ligne in lire_xlsx(f.read())[1:]]
+        assert len(set(lus)) == 200 and all(len(c) == 6 and c.isdigit() for c in lus)
+        r = cli("XXXXXX", "--xlsx", "--lang", "fr")
+        assert r.returncode == 1 and cd.texte("cli_xlsx_file", "fr") in r.stderr and r.stdout == ""
+    lignes = list(csv.reader(io.StringIO(cd.csv_texte(["019725", "=1+1"]), newline="")))
+    assert [ligne[1] for ligne in lignes[1:]] == ["019725", "=1+1"]
+    for lang in cd.LANGUES:
+        assert "Excel" not in cd.texte("save_csv", lang) and ".csv" in cd.texte("save_csv", lang)
+        assert "Excel" in cd.texte("save_xlsx", lang) and ".xlsx" in cd.texte("save_xlsx", lang)
+
+
+def test_xlsx_sur_la_page_web():
+    with serveur_web() as url:
+        statut, corps, entetes = requete(url + "api/xlsx", {"codes": ["019725", "9E4"]})
+        assert statut == 200 and "spreadsheetml" in entetes["Content-Type"], corps
+        assert "codes.xlsx" in entetes["Content-Disposition"]
+        assert [ligne[1][2] for ligne in lire_xlsx(corps)[1:]] == ["019725", "9E4"]
 
 
 if __name__ == "__main__":

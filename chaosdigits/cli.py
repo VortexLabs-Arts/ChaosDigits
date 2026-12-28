@@ -5,12 +5,13 @@ import os
 import sys
 
 from .core import ALIAS_ALPHABETS, ALPHABETS, codes, verify
-from .export import csv_texte
+from .export import csv_texte, xlsx_octets
 from .i18n import LANGUES, TEXTES, texte
 from .qr import nom_fichier_qr, qr_png
 
 USAGE = ('chaosdigits "PATTERN" [-n N] [--alphabet digits|letters|alnum] [--check] [--start N] [--no-filter]\n'
-         '                   [--registry [FILE]] [--json | --csv] [-o FILE] [--qr FOLDER] [--chaos] [--lang LANG]\n'
+         '                   [--registry [FILE]] [--json | --csv | --xlsx] [-o FILE] [--qr FOLDER] [--chaos]\n'
+         '                   [--lang LANG]\n'
          '       chaosdigits --memorable [PREFIX] [-n N] [--words 2|3]\n'
          '       chaosdigits --verify CODE [--alphabet ...]\n'
          '       chaosdigits --web [--port PORT] [--host ADDRESS --allow-remote] [--chaos] [--no-browser] [--no-effects]\n'
@@ -110,6 +111,7 @@ def _principal(argv):
     f = p.add_mutually_exclusive_group()
     f.add_argument("--json", action="store_true", help=t("cli_h_json"))
     f.add_argument("--csv", action="store_true", help=t("cli_h_csv"))
+    f.add_argument("--xlsx", action="store_true", help=t("cli_h_xlsx"))
     p.add_argument("-o", "--sortie", "--output", metavar="FILE", help=t("cli_h_output"))
     p.add_argument("--qr", metavar="FOLDER", help=t("cli_h_qr"))
     p.add_argument("--chaos", action="store_true", help=t("cli_h_chaos"))
@@ -146,6 +148,8 @@ def _principal(argv):
             return erreur(e)
     if args.motif is None and not args.memorable:
         p.error(t("cli_missing"))
+    if args.xlsx and not args.sortie:
+        p.error(t("cli_xlsx_file"))
     try:
         liste = codes(args.motif, args.nombre, args.alphabet, safe=not args.no_filter, check=args.check,
                       registry=args.registry, start=args.start, memorable=args.memorable, words=args.words,
@@ -173,10 +177,13 @@ def _principal(argv):
         print(t("cli_qr_written", n=len(liste), folder=args.qr), file=sys.stderr)
     if args.sortie:
         try:
-            with open(args.sortie, "w", encoding="utf-8-sig" if args.csv else "utf-8", newline="") as fichier:
-                fichier.write(texte_sortie)
+            with open(args.sortie, "wb") as fichier:
+                fichier.write(xlsx_octets(liste, lang) if args.xlsx else
+                              texte_sortie.encode("utf-8-sig" if args.csv else "utf-8", "surrogatepass"))
         except OSError as e:
             return erreur(t("cli_write_error", file=args.sortie, error=e.strerror))
+        except ValueError as e:
+            return erreur(e)
         return 0
     _ecrire(texte_sortie, sys.stdout)
     return 0

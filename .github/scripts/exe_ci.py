@@ -278,7 +278,7 @@ def tester_fenetre(p):
     touche("echap")
     m._fermer_surcouches()
     p.vivre(.4)
-    for n, ext in enumerate(("txt", "csv", "zip"), 1):
+    for n, ext in enumerate(("txt", "xlsx", "csv", "zip"), 1):
         chemin = os.path.join(APPDATA, "codes." + ext)
         p.clic(m.btn_enregistrer)
         for _ in range(n):
@@ -288,6 +288,10 @@ def tester_fenetre(p):
         if ok and ext == "zip":
             with zipfile.ZipFile(chemin) as z:
                 ok = len(z.namelist()) == 10 and z.testzip() is None
+        elif ok and ext == "xlsx":
+            with zipfile.ZipFile(chemin) as z:
+                contenu = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            ok = all(f">{c}</t>" in contenu for c in lus)
         elif ok:
             with open(chemin, encoding="utf-8-sig") as f:
                 contenu = f.read()

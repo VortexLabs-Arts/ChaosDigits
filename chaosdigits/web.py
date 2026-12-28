@@ -9,7 +9,7 @@ import threading
 
 from .core import LONGUEURS, SEPARATEURS, codes, exemple, motif_simple, verify
 from .details import traduire_detail
-from .export import csv_texte
+from .export import csv_texte, xlsx_octets
 from .i18n import LANGUES, LANGUES_RTL, NOMS_LANGUES, TEXTES, texte
 from .qr import qr_png, qr_zip
 from .registry import vider_registre
@@ -153,7 +153,7 @@ body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animatio
 <div class="resultats-tete"><span class="info" id="info"></span>
 <button class="bouton" id="tout" data-t="copy_all"></button>
 <div class="deroulant"><button class="bouton" id="btn-enregistrer" aria-haspopup="true"></button>
-<div class="sous-menu" id="menu-enregistrer"><button data-t="save_txt" data-format="txt"></button><button data-t="save_csv" data-format="csv"></button><button data-t="save_zip" data-format="zip"></button></div></div>
+<div class="sous-menu" id="menu-enregistrer"><button data-t="save_txt" data-format="txt"></button><button data-t="save_xlsx" data-format="xlsx"></button><button data-t="save_csv" data-format="csv"></button><button data-t="save_zip" data-format="zip"></button></div></div>
 <button class="bouton" id="btn-options" aria-expanded="false"></button>
 <button class="bouton" id="btn-details" aria-expanded="false"></button></div>
 <div class="zone-codes"><ul id="codes"></ul>
@@ -340,8 +340,7 @@ async function enregistrer(format) {
   if (!liste.length) { toast(t("nothing_save"), true); return; }
   try {
     if (format === "txt") telecharger(new Blob([liste.join("\n") + "\n"], {type: "text/plain"}), "codes.txt");
-    else if (format === "csv") telecharger(await poster("api/csv", {codes: liste}, true), "codes.csv");
-    else telecharger(await poster("api/zip", {codes: liste}, true), "qr-codes.zip");
+    else telecharger(await poster("api/" + format, {codes: liste}, true), format === "zip" ? "qr-codes.zip" : "codes." + format);
   } catch (e) { toast(e.message, true); }
 }
 function ouvrirQr(i) {
@@ -857,10 +856,11 @@ def _gestionnaire(page, etat, jeton=None):
                 return
             chemin = demande[0]
             actions = {"/api/codes": self._codes, "/api/exemple": self._exemple, "/api/verifier": self._verifier,
-                       "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv}
+                       "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv,
+                       "/api/xlsx": self._xlsx}
             if chemin not in actions:
                 return self._erreur(404, "web_not_found")
-            demande = self._lire_json(131072 if chemin in ("/api/zip", "/api/csv") else 4096)
+            demande = self._lire_json(131072 if chemin in ("/api/zip", "/api/csv", "/api/xlsx") else 4096)
             if demande is not None:
                 try:
                     actions[chemin](demande)
@@ -906,6 +906,10 @@ def _gestionnaire(page, etat, jeton=None):
         def _csv(self, demande):
             donnees = ("\ufeff" + csv_texte(self._liste(demande), self.lang)).encode("utf-8")
             self._envoyer(200, donnees, "text/csv; charset=utf-8", "codes.csv")
+
+        def _xlsx(self, demande):
+            self._envoyer(200, xlsx_octets(self._liste(demande), self.lang),
+                          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "codes.xlsx")
 
     return Gestionnaire
 

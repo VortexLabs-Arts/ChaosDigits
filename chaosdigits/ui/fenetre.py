@@ -1145,7 +1145,8 @@ class App(ctk.CTk):
     def _menu_enregistrer(self):
         menu = tk.Menu(self, tearoff=0, bg=T["carte"], fg=T["texte"], activebackground="#16213A",
                        activeforeground=T["primaire_survol"], font=self.polices["normal"], borderwidth=1)
-        for cle, format_fichier in (("save_txt", "txt"), ("save_csv", "csv"), ("save_zip", "zip")):
+        for cle, format_fichier in (("save_txt", "txt"), ("save_xlsx", "xlsx"), ("save_csv", "csv"),
+                                    ("save_zip", "zip")):
             menu.add_command(label=self.t(cle), command=lambda f=format_fichier: self._enregistrer(f))
         b = self.btn_enregistrer
         menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height() + 2)
@@ -1158,7 +1159,7 @@ class App(ctk.CTk):
         if not self.codes:
             self._afficher_toast(self.t("nothing_save"), T["erreur"])
             return
-        nom, cle = {"txt": ("codes.txt", "file_text"), "csv": ("codes.csv", "file_csv"),
+        nom, cle = {"txt": ("codes.txt", "file_text"), "xlsx": ("codes.xlsx", "file_xlsx"), "csv": ("codes.csv", "file_csv"),
                     "zip": ("qr-codes.zip", "file_zip")}[format_fichier]
         chemin = self._demander_fichier(nom, nom[nom.rfind("."):], cle)
         if not chemin:
@@ -1171,6 +1172,8 @@ class App(ctk.CTk):
                     f.write("\n".join(liste) + "\n")
             elif format_fichier == "csv":
                 cd.ecrire_csv(liste, chemin, self.lang)
+            elif format_fichier == "xlsx":
+                cd.ecrire_xlsx(liste, chemin, self.lang)
             else:
                 cd.qr_zip(liste, chemin)
         self._ecrire_en_fond(ecrire, chemin)
