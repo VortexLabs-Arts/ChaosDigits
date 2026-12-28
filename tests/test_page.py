@@ -9,7 +9,7 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [DOSSIER, os.path.dirname(DOSSIER)]
 
 from chaosdigits.ui.theme import PRESETS  # noqa: E402
-from test_v6 import cd, serveur_web  # noqa: E402
+from test_v6 import cd, lire_xlsx, serveur_web  # noqa: E402
 
 try:
     from playwright.sync_api import Error, expect, sync_playwright
@@ -131,6 +131,292 @@ def test_motif_personnalise_garde_le_prefixe():
             expect(page.locator("#motif")).to_have_value(attendu)
             assert generer(page, 1)[0].startswith(prefixe)
             page.locator("#lien-motif").evaluate("e => e.click()")
+
+
+def texte_focus(page):
+    return page.evaluate("document.activeElement.id || document.activeElement.className")
+
+
+def test_tab_ignore_les_panneaux_fermes():
+    with page_ouverte() as page:
+        for panneau in (None, "options", "details"):
+            if panneau:
+                ouvrir(page, panneau)
+            page.evaluate("document.activeElement.blur()")
+            for _ in range(60):
+                page.keyboard.press("Tab")
+                assert page.evaluate("""() => { const e = document.activeElement, r = e.getBoundingClientRect(),
+                    c = e.closest(".repli"); return e === document.body || r.height > 0 && (!c || c.classList.contains("ouvert")); }"""), \
+                    texte_focus(page)
+
+
+def test_fenetre_qr():
+    with page_ouverte(640, 360) as page:
+        codes = generer(page, 3)
+        bouton = page.locator("#codes button.qr").nth(1)
+        bouton.focus()
+        for fermer in ("Escape", "bouton", "dehors"):
+            page.keyboard.press("Enter")
+            fenetre = page.get_by_role("dialog", name=cd.texte("qr_title", "en"))
+            expect(fenetre).to_be_visible()
+            expect(page.locator("#qr-fermer")).to_be_in_viewport(ratio=1)
+            expect(page.locator("#qr-img")).to_have_attribute("alt", f"{cd.texte('qr_title', 'en')} : {codes[1]}")
+            for _ in range(6):
+                page.keyboard.press("Tab")
+                assert page.evaluate("""document.activeElement === document.body
+                    || !!document.activeElement.closest("dialog")"""), texte_focus(page)
+            if fermer == "Escape":
+                page.keyboard.press("Escape")
+            elif fermer == "bouton":
+                page.click("#qr-fermer")
+            else:
+                page.mouse.click(3, 3)
+            expect(fenetre).to_be_hidden()
+            assert page.evaluate("document.activeElement === document.querySelectorAll('#codes button.qr')[1]"), fermer
+
+
+def test_qr_trop_long_explique():
+    with page_ouverte(375, 700, "fr") as page:
+        preset(page, "ticket")
+        ouvrir(page, "options")
+        page.click("#lien-motif")
+        page.fill("#motif", "é" * 180 + "XXXX")
+        generer(page, 1)
+        message = cd.texte("err_qr_long", "fr")
+        expect(page.locator("#billet")).to_contain_text(message)
+        expect(page.locator("#billet-img")).to_be_hidden()
+        page.locator("#codes button.qr").first.click()
+        expect(page.locator("#fenetre-qr")).to_contain_text(message)
+        expect(page.locator("#qr-img")).to_be_hidden()
+        expect(page.locator("#qr-png")).to_be_hidden()
+        page.click("#qr-fermer")
+        page.fill("#motif", "TICKET-XXXX")
+        generer(page, 1)
+        expect(page.locator("#billet-img")).to_be_visible()
+        expect(page.locator("#billet")).not_to_contain_text(message)
+
+
+DEBORDE = """() => { const l = document.documentElement.clientWidth, trop = [];
+    if (document.documentElement.scrollWidth > l) trop.push("page " + document.documentElement.scrollWidth);
+    for (const e of document.querySelectorAll("main *, dialog[open], dialog[open] *, #toast")) {
+        const r = e.getBoundingClientRect();
+        if (r.width && r.height && getComputedStyle(e).visibility !== "hidden" && (r.left < -1 || r.right > l + 1))
+            trop.push(`${e.tagName}#${e.id}.${e.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
+    } return trop.slice(0, 5); }"""
+
+
+MOTS_COUPES = """() => {
+    const coupes = [];
+    for (const e of document.querySelectorAll("h1, button")) {
+        const noeuds = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        while (noeuds.nextNode()) for (const mot of noeuds.currentNode.textContent.matchAll(/[\\p{L}\\p{N}]+/gu)) {
+            if (/[\\u3040-\\u30ff\\u4e00-\\u9fff\\uac00-\\ud7af]/.test(mot[0]) || e.classList.contains("code")) continue;
+            const zone = document.createRange();
+            zone.setStart(noeuds.currentNode, mot.index); zone.setEnd(noeuds.currentNode, mot.index + mot[0].length);
+            if (new Set([...zone.getClientRects()].map(r => Math.round(r.top))).size > 1) coupes.push(mot[0]);
+        }
+    } return coupes; }"""
+
+
+def test_rien_ne_depasse_sur_telephone():
+    for largeur in (320, 375):
+        with page_ouverte(largeur, 640, args=("--chaos",)) as page:
+            for lang in cd.LANGUES:
+                page.evaluate("l => choisirLangue(l)", lang)
+                for nom in ("licence", "memorable", "ticket"):
+                    preset(page, nom)
+                    generer(page, 2)
+                    assert not page.evaluate(DEBORDE), (largeur, lang, nom, page.evaluate(DEBORDE))
+                    assert not page.evaluate(MOTS_COUPES), (largeur, lang, nom, page.evaluate(MOTS_COUPES))
+                page.click("#btn-enregistrer")
+                assert not page.evaluate(DEBORDE), (largeur, lang, "menu", page.evaluate(DEBORDE))
+                page.keyboard.press("Escape")
+                page.click("#btn-langue")
+                assert not page.evaluate(DEBORDE), (largeur, lang, "langues", page.evaluate(DEBORDE))
+                page.keyboard.press("Escape")
+                for panneau in ("options", "details"):
+                    page.click("#btn-" + panneau)
+                    if panneau == "details":
+                        page.wait_for_selector("#sources td.ok")
+                    assert not page.evaluate(DEBORDE), (largeur, lang, panneau, page.evaluate(DEBORDE))
+                page.click("#btn-details")
+                page.locator("#codes button.qr").first.click()
+                assert not page.evaluate(DEBORDE), (largeur, lang, "qr", page.evaluate(DEBORDE))
+                page.keyboard.press("Escape")
+
+
+def test_panneau_entier_apres_redimensionnement():
+    with page_ouverte(1000, 700, "de", args=("--chaos",)) as page:
+        for panneau in ("options", "details"):
+            page.set_viewport_size({"width": 1000, "height": 700})
+            ouvrir(page, panneau)
+            if panneau == "details":
+                page.wait_for_selector("#sources td.ok")
+            page.set_viewport_size({"width": 340, "height": 700})
+            page.wait_for_timeout(250)
+            assert page.evaluate("""p => { const e = document.querySelector("#" + p);
+                const bas = Math.max(...[...e.querySelectorAll("*")].map(x => x.getBoundingClientRect().bottom));
+                return bas <= e.getBoundingClientRect().bottom + 1; }""", panneau), panneau
+
+
+def test_double_clic_une_seule_demande():
+    with page_ouverte() as page:
+        demandes = []
+        page.route("**/api/codes", lambda route: demandes.append(route))
+        bouton = page.locator("#generer")
+        bouton.dblclick()
+        page.locator("#prefixe").press("Enter")
+        page.wait_for_timeout(200)
+        assert len(demandes) == 1 and bouton.get_attribute("aria-disabled") == "true"
+        demandes.pop().fulfill(json={"codes": ["UN"]})
+        expect(page.locator("#codes button.code")).to_have_text(["UN"])
+        expect(bouton).not_to_have_attribute("aria-disabled", "true")
+        bouton.click()
+        page.wait_for_timeout(100)
+        demandes.pop().abort()
+        expect(page.locator("#toast")).to_have_text(cd.texte("server_stopped", "en"))
+        expect(bouton).not_to_have_attribute("aria-disabled", "true")
+
+
+def test_zip_montre_l_attente():
+    with page_ouverte(lang="fr") as page:
+        generer(page, 2)
+        demandes = []
+        page.route("**/api/zip", lambda route: demandes.append(route))
+        for _ in range(2):
+            page.evaluate("void enregistrer('zip')")
+        page.wait_for_timeout(1800)
+        toast, bouton = page.locator("#toast"), page.locator("#btn-enregistrer")
+        assert len(demandes) == 1 and bouton.get_attribute("aria-disabled") == "true"
+        expect(toast).to_have_text(cd.texte("saving", "fr"))
+        assert "visible" in toast.get_attribute("class")
+        with page.expect_download() as fichier:
+            demandes.pop().continue_()
+        assert fichier.value.suggested_filename == "qr-codes.zip"
+        expect(toast).to_have_text(cd.texte("saved", "fr", file="qr-codes.zip"))
+        expect(bouton).not_to_have_attribute("aria-disabled", "true")
+
+
+def test_fichier_excel_depuis_la_page():
+    with page_ouverte() as page:
+        codes = generer(page, 4)
+        page.click("#btn-enregistrer")
+        with page.expect_download() as fichier:
+            page.click("#menu-enregistrer [data-format=xlsx]")
+        assert fichier.value.suggested_filename == "codes.xlsx"
+        with open(fichier.value.path(), "rb") as f:
+            assert [ligne[1][2] for ligne in lire_xlsx(f.read())[1:]] == codes
+
+
+def test_numero_de_depart():
+    with page_ouverte() as page:
+        ouvrir(page, "options")
+        page.click("#lien-motif")
+        page.fill("#motif", "N#-XXXX")
+        for saisie, attendu in (("7", 7), ("0", 0), ("", 1), ("-3", 1), ("1e3", 1), ("2.5", 1)):
+            page.locator("#debut").focus()
+            page.keyboard.press("Control+A")
+            page.keyboard.press("Delete")
+            page.keyboard.type(saisie)
+            page.keyboard.press("Tab")
+            expect(page.locator("#debut")).to_have_value(str(attendu))
+            assert generer(page, 1)[0].startswith(f"N{attendu}-"), saisie
+
+
+def test_noms_et_etats_pour_lecteur_d_ecran():
+    with page_ouverte(lang="fr") as page:
+        def t(cle):
+            return cd.texte(cle, "fr")
+        assert page.locator("#info").get_attribute("role") == "status"
+        assert page.get_by_role("button", name=t("preset_promo"), pressed=True).count() == 1
+        preset(page, "pin")
+        assert page.locator("#presets [aria-pressed=true]").all_inner_texts() == [t("preset_pin")]
+        assert page.locator("#types [aria-pressed=true]").all_inner_texts() == [t("type_digits")]
+        ouvrir(page, "options")
+        assert page.get_by_role("textbox", name=t("verify")).count() == 1
+        preset(page, "ticket")
+        code = generer(page, 1)[0]
+        nom = f"{t('qr_title')} : {code}"
+        assert page.get_by_role("img", name=nom).count() == 1 and page.get_by_role("button", name=nom).count() == 1
+        sans_nom = page.evaluate("""() => [...document.querySelectorAll("button, input, select, a")].filter(e =>
+            e.offsetParent && !(e.textContent.trim() || e.title || e.ariaLabel || [...(e.labels || [])].some(l => l.textContent.trim()))
+        ).map(e => e.id)""")
+        assert not sans_nom, sans_nom
+
+
+def test_menus_au_clavier():
+    with page_ouverte(lang="fr") as page:
+        generer(page, 2)
+        for bouton, menu, nombre in (("#btn-langue", "#menu-langue", 10), ("#btn-enregistrer", "#menu-enregistrer", 4)):
+            entrees = page.locator(menu + " button")
+            assert entrees.count() == nombre
+            for fermer in ("Escape", "dehors", "Tab"):
+                page.focus(bouton)
+                page.keyboard.press("Enter")
+                expect(page.locator(menu)).to_be_visible()
+                assert page.locator(bouton).get_attribute("aria-expanded") == "true"
+                page.keyboard.press("End")
+                expect(entrees.nth(nombre - 1)).to_be_focused()
+                page.keyboard.press("ArrowDown")
+                expect(entrees.first).to_be_focused()
+                page.keyboard.press("ArrowUp")
+                page.keyboard.press("Home")
+                expect(entrees.first).to_be_focused()
+                if fermer == "dehors":
+                    page.mouse.click(5, 5)
+                else:
+                    page.keyboard.press(fermer)
+                expect(page.locator(menu)).to_be_hidden()
+                assert page.locator(bouton).get_attribute("aria-expanded") == "false", fermer
+                if fermer == "Escape":
+                    expect(page.locator(bouton)).to_be_focused()
+        page.focus("#btn-langue")
+        page.keyboard.press("Enter")
+        expect(page.locator("#menu-langue [aria-checked=true]")).to_be_focused()
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        expect(page.locator("#generer")).to_have_text(cd.texte("generate", "de"))
+        expect(page.locator("#btn-langue")).to_be_focused()
+
+
+CONTRASTES = """() => {
+    const lire = c => { const m = c.match(/[\\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m; };
+    const lum = c => { const v = c.map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const faibles = [];
+    for (const e of document.querySelectorAll("body *")) {
+        const texte = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join("");
+        if (!texte && !(e.tagName === "INPUT" && e.value) || !e.getClientRects().length || e.disabled
+            || getComputedStyle(e).visibility === "hidden" || e.closest("script, style, option")) continue;
+        let fond = e; while (fond && lire(getComputedStyle(fond).backgroundColor)[3] < 1) fond = fond.parentElement;
+        const a = lum(lire(getComputedStyle(e).color).slice(0, 3));
+        const b = lum(lire(getComputedStyle(fond || document.body).backgroundColor).slice(0, 3));
+        const r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (r < 4.5) faibles.push(`${e.tagName}#${e.id}.${e.className} « ${texte} » ${r.toFixed(2)}`);
+    } return faibles; }"""
+
+
+def test_contrastes():
+    with page_ouverte(args=("--chaos",)) as page:
+        for nom in ("ticket", "memorable", "pin"):
+            preset(page, nom)
+            generer(page, 1)
+            assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
+        ouvrir(page, "options")
+        page.fill("#verifier", "ABC")
+        page.wait_for_timeout(400)
+        assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
+        ouvrir(page, "details")
+        page.wait_for_selector("#sources td.ok")
+        page.click("#btn-langue")
+        assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
+
+
+def test_capteurs_rates_expliques():
+    with page_ouverte(args=("--chaos",)) as page:
+        page.route("**/api/etat*", lambda route: route.fulfill(json={"pret": True, "echec": True, "chaos_permis": True}))
+        ouvrir(page, "details")
+        expect(page.locator("#bilan")).to_have_text(cd.texte("harvest_failed", "en"))
 
 
 def principal():

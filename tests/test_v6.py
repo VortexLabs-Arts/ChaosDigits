@@ -442,7 +442,8 @@ def test_qr_trop_long_dans_la_langue():
 
 
 def test_web_invite_ne_vide_pas_le_registre():
-    with dossier_isole() as dossier, serveur_web("--host", "127.0.0.2", "--allow-remote", env=maison(dossier)) as url:
+    with dossier_isole() as dossier, serveur_web("--host", "0.0.0.0", "--allow-remote", env=maison(dossier)) as url:
+        url = "http://127.0.0.1:" + url.rsplit(":", 1)[1]
         demande = {"motif": "EKL-XXXX", "n": 5, "unique": True, "lang": "fr"}
         assert requete(url + "api/codes", demande)[0] == 200
         statut, corps, _entetes = requete(url + "api/vider", {"lang": "fr"})
