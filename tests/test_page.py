@@ -120,6 +120,19 @@ def test_billet_correspond_a_la_liste():
         billet(page, nouveaux[0])
 
 
+def test_motif_personnalise_garde_le_prefixe():
+    with page_ouverte() as page:
+        for prefixe, sep, longueur in (("EXTRA", "-", "5"), ("A#1", "-", "10"), ("A\\X", "_", "6"), ("", "-", "20")):
+            page.fill("#prefixe", prefixe)
+            page.select_option("#separateur", sep)
+            page.select_option("#longueur", longueur)
+            page.locator("#lien-motif").evaluate("e => e.click()")
+            attendu = cd.motif_simple(prefixe, sep, int(longueur))
+            expect(page.locator("#motif")).to_have_value(attendu)
+            assert generer(page, 1)[0].startswith(prefixe)
+            page.locator("#lien-motif").evaluate("e => e.click()")
+
+
 def principal():
     global NAVIGATEUR
     if sync_playwright is None:

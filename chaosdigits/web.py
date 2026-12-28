@@ -613,8 +613,13 @@ $("#tout").addEventListener("click", async () => {
 });
 $("#btn-options").addEventListener("click", () => basculer("#options", "#btn-options", "options"));
 $("#btn-details").addEventListener("click", () => basculer("#details", "#btn-details", "details"));
-$("#lien-motif").addEventListener("click", () => {
-  if (!personnalise) { const r = reglages(); $("#motif").value = genre === "memorable" ? "XXXX-XXXX" : (r.prefixe ? r.prefixe + r.sep : "") + "X".repeat(r.longueur || 8); if (genre === "memorable") genre = "simple"; }
+$("#lien-motif").addEventListener("click", async () => {
+  if (!personnalise) {
+    let motif = "XXXX-XXXX";
+    if (genre !== "memorable") try { motif = (await poster("api/exemple", reglages())).motif; } catch (e) { toast(e.message, true); return; }
+    else genre = "simple";
+    $("#motif").value = motif;
+  }
   personnalise = !personnalise; reglageChange();
   if (personnalise) $("#motif").focus();
 });
@@ -887,7 +892,8 @@ def _gestionnaire(page, etat, jeton=None):
 
         def _exemple(self, demande):
             options = _options_demande(demande, self.lang)
-            self._envoyer(200, {"exemple": exemple(options.pop("motif"), **options)})
+            motif = options.pop("motif")
+            self._envoyer(200, {"exemple": exemple(motif, **options), "motif": motif})
 
         def _verifier(self, demande):
             prefixe = demande.get("prefixe")
