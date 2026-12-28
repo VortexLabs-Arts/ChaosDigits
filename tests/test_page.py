@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [DOSSIER, os.path.dirname(DOSSIER)]
 
-from chaosdigits.ui.theme import PRESETS  # noqa: E402
+from chaosdigits.ui.theme import PRESETS, THEMES as COULEURS  # noqa: E402
 from test_v6 import cd, lire_xlsx, serveur_web  # noqa: E402
 
 try:
@@ -35,6 +35,12 @@ def page_ouverte(largeur=1000, hauteur=800, lang="en", args=(), **options):
             assert not page.erreurs, page.erreurs
         finally:
             contexte.close()
+
+
+def dans_chaque_langue(page):
+    for lang in cd.LANGUES:
+        page.evaluate("l => choisirLangue(l)", lang)
+        yield lang
 
 
 def preset(page, nom):
@@ -245,6 +251,77 @@ def test_rien_ne_depasse_sur_telephone():
                 page.keyboard.press("Escape")
 
 
+CHAMPS = """() => { const vus = [...document.querySelectorAll(".champs:not([hidden]) > :not([hidden])")].map(
+        e => [...e.children].map(x => x.getBoundingClientRect()));
+    return {etiquettes: vus.map(v => v[0].top), hauts: vus.map(v => v[1].top), hauteurs: vus.map(v => v[1].height)}; }"""
+
+
+def test_champs_alignes():
+    for theme in ("light", "dark"):
+        with page_ouverte(color_scheme=theme) as page:
+            for nom in ("promo", "memorable", "motif"):
+                if nom == "motif":
+                    page.locator("#lien-motif").evaluate("e => e.click()")
+                else:
+                    preset(page, nom)
+                for lang in dans_chaque_langue(page):
+                    mesures = page.evaluate(CHAMPS)
+                    assert len(mesures["hauts"]) == (2 if nom == "motif" else 4), mesures
+                    for valeurs in mesures.values():
+                        assert max(valeurs) - min(valeurs) < .6, (theme, nom, lang, mesures)
+
+
+MARGES = """() => [...document.querySelectorAll("#presets button")].flatMap(b => {
+    const zone = document.createRange(), r = b.getBoundingClientRect();
+    zone.selectNodeContents(b);
+    return [...zone.getClientRects()].flatMap(t => [t.left - r.left, r.right - t.right, t.top - r.top, r.bottom - t.bottom]);
+})"""
+
+
+def test_presets_gardent_leurs_marges():
+    for largeur, theme in ((1000, "light"), (1000, "dark"), (820, "light"), (701, "dark"), (375, "light"), (320, "dark")):
+        with page_ouverte(largeur, color_scheme=theme) as page:
+            for lang in dans_chaque_langue(page):
+                assert min(page.evaluate(MARGES)) >= 10, (largeur, theme, lang, min(page.evaluate(MARGES)))
+                assert not page.evaluate(DEBORDE), (largeur, lang, page.evaluate(DEBORDE))
+                assert not page.evaluate(MOTS_COUPES), (largeur, lang, page.evaluate(MOTS_COUPES))
+
+
+CACHES = """() => [...document.querySelectorAll("#codes button, output, .segments button, .bouton, .preset, .option label")]
+    .filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline")
+    .map(e => e.textContent)"""
+
+
+def test_aucun_texte_cache():
+    for largeur, theme in ((1000, "light"), (720, "dark"), (320, "light"), (320, "dark")):
+        with page_ouverte(largeur, color_scheme=theme) as page:
+            for nom in ("licence", "ticket", "memorable"):
+                preset(page, nom)
+                page.fill("#prefixe", "PROMOTION-2026")
+                generer(page, 5)
+                for panneau in ("options", "details"):
+                    ouvrir(page, panneau)
+                    for lang in ("de", "ar", "ja", "en"):
+                        page.evaluate("l => choisirLangue(l)", lang)
+                        page.wait_for_timeout(150)
+                        assert not page.evaluate(CACHES), (largeur, theme, nom, lang, page.evaluate(CACHES))
+                        assert not page.evaluate(DEBORDE), (largeur, theme, nom, lang, page.evaluate(DEBORDE))
+                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (largeur, nom, lang)
+
+
+def test_poissons_hors_du_titre():
+    with page_ouverte(1000, 420, color_scheme="dark") as page:
+        page.evaluate("document.hasFocus = () => true")
+        zone = """() => { const e = document.querySelector("#aquarium"), d = devicePixelRatio;
+            const bas = document.querySelector(".tete").getBoundingClientRect().bottom;
+            return [...e.getContext("2d").getImageData(0, 0, e.width, Math.floor(bas * d)).data].join(); }"""
+        vide = page.evaluate(zone)
+        page.evaluate("Aquarium.appliquer('complets')")
+        for _ in range(12):
+            page.wait_for_timeout(250)
+            assert page.evaluate(zone) == vide
+
+
 def test_panneau_entier_apres_redimensionnement():
     with page_ouverte(1000, 700, "de", args=("--chaos",)) as page:
         for panneau in ("options", "details"):
@@ -398,20 +475,71 @@ CONTRASTES = """() => {
     } return faibles; }"""
 
 
+def controler_contrastes(page):
+    assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
+
+
 def test_contrastes():
-    with page_ouverte(args=("--chaos",)) as page:
-        for nom in ("ticket", "memorable", "pin"):
-            preset(page, nom)
-            generer(page, 1)
-            assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
-        ouvrir(page, "options")
-        page.fill("#verifier", "ABC")
-        page.wait_for_timeout(400)
-        assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
+    for theme in ("light", "dark"):
+        with page_ouverte(args=("--chaos",), color_scheme=theme) as page:
+            for nom in ("ticket", "memorable", "pin"):
+                preset(page, nom)
+                code = generer(page, 1)[0]
+                controler_contrastes(page)
+            page.locator("#codes button.code").click()
+            expect(page.locator("#toast")).to_have_text(cd.texte("copied", "en", code=code))
+            page.wait_for_timeout(300)
+            assert page.evaluate("document.querySelector('.copie').matches(':hover')")
+            controler_contrastes(page)
+            for bouton in page.locator("#presets button, .segments button, .resultats-tete .bouton, #generer").all():
+                if bouton.is_visible():
+                    bouton.hover()
+                    page.wait_for_timeout(130)
+                    controler_contrastes(page)
+            ouvrir(page, "options")
+            for essai in ("ABC", code + cd.codes("X", check=True)[0]):
+                page.fill("#verifier", essai)
+                page.wait_for_timeout(400)
+                controler_contrastes(page)
+            ouvrir(page, "details")
+            page.wait_for_selector("#sources td.ok")
+            page.click("#btn-langue")
+            controler_contrastes(page)
+            page.keyboard.press("Escape")
+            page.fill("#nombre", "0")
+            page.click("#generer")
+            expect(page.locator("#toast")).to_have_text(cd.texte("count_error", "en", max=1000))
+            controler_contrastes(page)
+
+
+def fond(page):
+    return page.evaluate("""() => { const p = document.querySelector("#aquarium").getContext("2d").getImageData(12, 40, 1, 1).data;
+        return [getComputedStyle(document.body).backgroundColor, `rgb(${p[0]}, ${p[1]}, ${p[2]})`]; }""")
+
+
+def rgb(theme, cle="fond"):
+    return "rgb(%d, %d, %d)" % tuple(int(COULEURS[theme][cle][i:i + 2], 16) for i in (1, 3, 5))
+
+
+def test_choix_du_theme():
+    with page_ouverte(color_scheme="light") as page:
+        assert fond(page) == [rgb("clair")] * 2
+        page.emulate_media(color_scheme="dark")
+        page.wait_for_timeout(100)
+        assert fond(page) == [rgb("sombre")] * 2
         ouvrir(page, "details")
-        page.wait_for_selector("#sources td.ok")
-        page.click("#btn-langue")
-        assert not page.evaluate(CONTRASTES), page.evaluate(CONTRASTES)
+        choix = page.locator("#themes button")
+        for i, theme in ((1, "clair"), (2, "sombre"), (1, "clair")):
+            choix.nth(i).click()
+            assert fond(page) == [rgb(theme)] * 2 and page.locator("#themes [aria-pressed=true]").count() == 1
+            page.reload()
+            assert fond(page) == [rgb(theme)] * 2
+            expect(choix.nth(i)).to_have_attribute("aria-pressed", "true")
+            ouvrir(page, "details")
+        choix.nth(0).click()
+        assert fond(page) == [rgb("sombre")] * 2
+        for lang in dans_chaque_langue(page):
+            assert choix.all_inner_texts() == [cd.texte("theme_" + c, lang) for c in ("system", "light", "dark")]
 
 
 def test_capteurs_rates_expliques():

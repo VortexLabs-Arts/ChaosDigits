@@ -219,6 +219,13 @@ def contraste(couleur, fond):
 
 
 def test_contrastes():
+    for theme in ("sombre", "clair"):
+        APP._appliquer_theme(theme)
+        vivre()
+        contrastes_du_theme()
+
+
+def contrastes_du_theme():
     APP._recolter = lambda: None
     APP._basculer("details")
     vivre(.6)
@@ -247,6 +254,125 @@ def test_contrastes():
     vivre(.6)
     del APP._recolter
     assert not faibles, faibles
+
+
+def test_liste_en_lignes_entieres():
+    largeur, depart = APP.winfo_width(), APP.winfo_height()
+    APP.nombre.delete(0, "end")
+    APP.nombre.insert(0, "100")
+    for theme in ("clair", "sombre"):
+        APP._appliquer_theme(theme)
+        for preset, panneau in ((1, None), (6, None), (1, "options"), (1, "details")):
+            APP._appliquer_preset(fenetre.PRESETS[preset])
+            APP.generer()
+            if panneau:
+                APP._basculer(panneau)
+            for hauteur in range(depart, depart - 60, -7):
+                tk.Tk.wm_geometry(APP, f"{largeur}x{hauteur}")
+                vivre(.05)
+                for debut in (0, 40, 99):
+                    APP.liste.see(debut)
+                    APP.update()
+                    premier, dernier = APP.liste.nearest(0), APP.liste.nearest(APP.liste.winfo_height())
+                    bas = APP.liste.bbox(dernier)
+                    ligne = APP.liste.bbox(premier + 1)[1] - APP.liste.bbox(premier)[1] if dernier > premier else bas[3]
+                    assert APP.liste.winfo_height() == APP.liste_qr.winfo_height() == (dernier - premier + 1) * ligne, (
+                        theme, preset, panneau, hauteur, APP.liste.winfo_height(), ligne)
+                    assert bas[1] + bas[3] <= APP.liste.winfo_height() and APP.barre.winfo_ismapped()
+            tk.Tk.wm_geometry(APP, f"{largeur}x{depart}")
+            vivre(.2)
+            if panneau:
+                APP._basculer(panneau)
+                vivre(.2)
+
+
+def test_etat_entier_a_la_largeur_minimale():
+    largeur, hauteur = APP.winfo_width(), APP.winfo_height()
+    tk.Tk.wm_geometry(APP, f"100x{hauteur}")
+    for lang in cd.LANGUES:
+        APP._choisir_langue(lang)
+        for etat in ("ready_start", "ready_many"):
+            APP.etat_texte = (etat, {"n": 1000}, fenetre.T["texte"])
+            APP._maj_etat()
+            vivre(.1)
+            for carte in APP.cartes:
+                assert carte.winfo_x() >= 0 and carte.winfo_x() + carte.winfo_width() <= APP.winfo_width(), (lang, etat)
+            texte = APP.etat._label
+            assert texte.winfo_height() >= texte.winfo_reqheight() and texte.winfo_width() >= texte.winfo_reqwidth(), (
+                lang, etat)
+    tk.Tk.wm_geometry(APP, f"{largeur}x{hauteur}")
+    APP._choisir_langue("en")
+    vivre(.2)
+
+
+def test_billet_entier():
+    largeur, depart = APP.winfo_width(), APP.winfo_height()
+    APP._appliquer_preset(fenetre.PRESETS[6])
+    for lang in ("ar", "ja", "en"):
+        APP._choisir_langue(lang)
+        for hauteur in (660, 720, 640, depart):
+            tk.Tk.wm_geometry(APP, f"{largeur}x{hauteur}")
+            APP.generer()
+            vivre(.25)
+            png = APP.billet.winfo_children()[-1]
+            bas = APP.billet.master.winfo_rooty() + APP.billet.master.winfo_height()
+            assert png.winfo_viewable() and png.winfo_height() >= png.winfo_reqheight(), (lang, hauteur, png.winfo_height())
+            assert png.winfo_rooty() + png.winfo_height() < bas, (lang, hauteur)
+            cote = APP.billet_toile.winfo_width()
+            modules = len(cd.qr_matrice(APP.codes[0])) + 8
+            assert cote == APP.billet_toile.winfo_height() and cote // modules >= 3, (lang, hauteur, cote)
+
+
+def test_poissons_hors_du_titre():
+    aquarium = APP.aquarium
+    aquarium.appliquer("complets")
+    aquarium.arreter()
+    bas = max(APP.toile.bbox("titre")[3], APP.btn_langue.winfo_y() + APP.btn_langue.winfo_height())
+    assert bas <= aquarium.haut * aquarium.ch
+    haut = aquarium.haut
+    for i in range(1500):
+        aquarium.rendu(.1)
+        cases = {}
+        aquarium.haut = 0
+        for poisson in aquarium.poissons:
+            aquarium._poser(cases, poisson)
+        aquarium.haut = haut
+        assert min(list(cases) + list(aquarium.avant)) >= haut * aquarium.cols, i
+    aquarium.appliquer("aucun")
+
+
+def test_choix_du_theme():
+    global APP
+    APP._basculer("details")
+    vivre(.2)
+    avant = APP
+    for nom, theme in (("theme_light", "clair"), ("theme_dark", "sombre"), ("theme_light", "clair")):
+        APP.segments_theme._buttons_dict[APP.t(nom)].invoke()
+        vivre(.1)
+        couleurs = fenetre.THEMES[theme]
+        assert APP.theme == theme and APP is avant
+        for widget, cle in ((APP, "fond"), (APP.toile, "fond"), (APP.liste, "carte"), (APP.liste_qr, "carte"),
+                            (APP.globe, "carte")):
+            assert widget.winfo_rgb(tk.Misc.cget(widget, "bg")) == APP.winfo_rgb(couleurs[cle]), (theme, widget)
+        assert APP.bouton._text_label.cget("bg") == couleurs["texte"]
+        assert APP.toile.itemcget("titre_a", "fill") == couleurs["texte"]
+        assert fenetre.lire_config()["theme"] == theme
+    systeme = fenetre.theme_du_systeme
+    try:
+        APP.segments_theme._buttons_dict[APP.t("theme_system")].invoke()
+        for theme in ("sombre", "clair"):
+            fenetre.theme_du_systeme = lambda theme=theme: theme
+            APP._suivre_systeme()
+            vivre(.3)
+            assert APP.theme == theme and APP.choix_theme == "systeme"
+    finally:
+        fenetre.theme_du_systeme = systeme
+    for choix in ("sombre", "clair"):
+        APP._theme_choisi(APP.t({"sombre": "theme_dark", "clair": "theme_light"}[choix]))
+        APP.destroy()
+        APP = fenetre.App(effets="aucun")
+        vivre(.3)
+        assert (APP.choix_theme, APP.theme) == (choix, choix)
 
 
 def principal():

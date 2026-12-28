@@ -15,7 +15,7 @@ THEMES = {
         "principal_survol": "#3A4047",
         "sur_principal": "#FDFDFC",
         "accent": "#0B6E9E",
-        "succes": "#12823B",
+        "succes": "#117E39",
         "attention": "#986803",
         "erreur": "#DC2626",
         "voile": "#1B1E2280",

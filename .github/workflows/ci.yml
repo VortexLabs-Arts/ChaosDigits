@@ -216,8 +216,11 @@ jobs:
           serveur=$!
           sleep 3
           for lang in en ar; do
-            google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1100,900 \
-              --virtual-time-budget=4000 --screenshot="$PWD/captures/web-$lang.png" "http://127.0.0.1:8765/?lang=$lang"
+            for theme in 0-sombre 1; do
+              google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1100,900 \
+                --blink-settings=preferredColorScheme=${theme%%-*} --virtual-time-budget=4000 \
+                --screenshot="$PWD/captures/web-$lang${theme#[01]}.png" "http://127.0.0.1:8765/?lang=$lang"
+            done
           done
           kill $serveur
           ls -l captures

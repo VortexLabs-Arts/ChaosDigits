@@ -5,6 +5,7 @@ import io
 import itertools
 import json
 import os
+import re
 import socket
 import sqlite3
 import stat
@@ -26,6 +27,7 @@ sys.path.insert(0, RACINE)
 import chaosdigits as cd  # noqa: E402
 from chaosdigits import core, words  # noqa: E402
 from chaosdigits.cli import main  # noqa: E402
+from chaosdigits.ui.theme import POISSONS, THEMES  # noqa: E402
 
 CHIFFRES, LETTRES = string.digits, string.ascii_uppercase
 
@@ -619,6 +621,37 @@ def test_registre_abime_referme_aussitot():
             except sqlite3.ProgrammingError:
                 continue
             raise AssertionError("le fichier reste ouvert : Windows refuse alors de le mettre de côté")
+
+
+def contraste(a, b):
+    def lumiere(couleur):
+        r, v, b = (p / 12.92 if p <= .03928 else ((p + .055) / 1.055) ** 2.4
+                   for p in (int(couleur[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        return .2126 * r + .7152 * v + .0722 * b
+    sombre, clair = sorted((lumiere(a), lumiere(b)))
+    return (clair + .05) / (sombre + .05)
+
+
+def test_contrastes_des_deux_themes():
+    assert set(THEMES) == {"clair", "sombre"} and THEMES["clair"].keys() == THEMES["sombre"].keys()
+    for theme, c in THEMES.items():
+        paires = [(texte, fond, 4.5) for texte in ("texte", "texte_doux", "accent", "succes", "attention", "erreur")
+                  for fond in ("fond", "carte")]
+        paires += [(texte, "survol", 4.5) for texte in ("texte", "texte_doux", "accent", "succes")]
+        paires += [("sur_principal", fond, 4.5) for fond in ("texte", "principal_survol")]
+        paires += [(trait, fond, 3) for trait in ("bord", "accent") for fond in ("fond", "carte")]
+        faibles = [(*p, round(contraste(c[p[0]], c[p[1]]), 2)) for p in paires if contraste(c[p[0]], c[p[1]]) < p[2]]
+        assert not faibles, (theme, faibles)
+        for fonds, devants in POISSONS[theme].values():
+            assert max(contraste(d, f) for d, f in zip(devants, fonds)) < contraste(c["texte_doux"], c["fond"]), theme
+
+
+def test_couleurs_seulement_dans_le_theme():
+    dossier = os.path.join(RACINE, "chaosdigits")
+    for nom in ("web.py", os.path.join("ui", "fenetre.py"), os.path.join("ui", "aquarium.py")):
+        with open(os.path.join(dossier, nom), encoding="utf-8") as f:
+            couleurs = re.findall(r"#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b(?=[\"';,} )])|(?:rgb|hsl)a?\(", f.read())
+        assert set(couleurs) <= {"#fff", "#FFFFFF", "#000000"}, (nom, couleurs)
 
 
 if __name__ == "__main__":

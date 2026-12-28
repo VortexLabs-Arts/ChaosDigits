@@ -35,7 +35,7 @@ class Poisson:
 
 class Aquarium:
 
-    def __init__(self, toile, quand_lent, theme):
+    def __init__(self, toile, quand_lent, theme, haut):
         self.toile = toile
         self.quand_lent = quand_lent
         self.couleurs, self.teintes = THEMES[theme], POISSONS[theme]
@@ -44,7 +44,7 @@ class Aquarium:
         self.ch = self.police.metrics("linespace") + 2
         self.k = self.ch / self.cw
         self.cols = self.rows = 0
-        self.haut = int(math.ceil(80 / self.ch))
+        self.haut = math.ceil(haut / self.ch)
         self.mode = "aucun"
         self.poissons, self.bulles = [], []
         self.avant, self.items, self.libres = {}, {}, []
@@ -85,8 +85,10 @@ class Aquarium:
         self.avant = {}
         self._calculer_masque()
         for f in self.poissons:
-            f.x = min(max(f.x, 2), cols - 2)
-            f.y = min(max(f.y, (self.haut + 2) * self.k), (rows - 2) * self.k)
+            x = min(max(f.x, 2), cols - 2)
+            y = min(max(f.y, (self.haut + 2) * self.k), (rows - 2) * self.k)
+            f.trace = [(tx + x - f.x, ty + y - f.y) for tx, ty in f.trace]
+            f.x, f.y = x, y
         if self.mode != "aucun":
             self.rendu(0)
 
@@ -220,7 +222,7 @@ class Aquarium:
         f.a = math.atan2(math.sin(f.a), math.cos(f.a))
         v = f.v * (.85 + .15 * math.sin(self.temps * 1.3 + f.phi))
         f.x += math.cos(f.a) * v * dt
-        f.y += math.sin(f.a) * v * dt
+        f.y = max(f.y + math.sin(f.a) * v * dt, (self.haut + 1.7) * k)
         tx, ty = f.trace[0]
         if math.hypot(f.x - tx, f.y - ty) >= .5:
             f.trace.insert(0, (f.x, f.y))

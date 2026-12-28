@@ -21,10 +21,12 @@ from .theme import (CASCADE, CHOIX_THEME, EFFETS as NOMS_EFFETS, ICONE, MAX_CODE
                     THEME as T, THEMES)
 
 TYPES = (("type_digits", "chiffres"), ("type_letters", "lettres"), ("type_alnum", "alnum"))
+THEMES_AFFICHES = (("theme_system", "systeme"), ("theme_light", "clair"), ("theme_dark", "sombre"))
 EFFETS = (("eff_full", "complets"), ("eff_light", "legers"), ("eff_none", "aucun"))
 MAX_CODES = MAX_CODES_INTERFACE
 MARGE_ECRAN, BARRE_TACHES = 90, 48
 PERIODE_THEME = 3000
+HAUTEUR_TITRE, MARGE_LISTE, COTE_BILLET = 78, 12, 190
 POLICES = {
     "ja": ("Yu Gothic UI", "Meiryo UI", "Meiryo", "MS UI Gothic", "Noto Sans CJK JP", "Noto Sans JP", "IPAGothic",
            "IPAexGothic", "TakaoGothic", "VL Gothic", "Hiragino Sans", "Droid Sans Fallback"),
@@ -235,7 +237,7 @@ class App(ctk.CTk):
         self.toile = tk.Canvas(self, highlightthickness=0, borderwidth=0)
         self.toile.place(x=0, y=0, relwidth=1, relheight=1)
         tk.Misc.lower(self.toile)
-        self.aquarium = Aquarium(self.toile, self._trop_lent, self.theme)
+        self.aquarium = Aquarium(self.toile, self._trop_lent, self.theme, HAUTEUR_TITRE * z)
         self._construire()
         self._colorer()
         self.bind_all("<KeyPress>", self._touche_pressee, add="+")
@@ -415,7 +417,7 @@ class App(ctk.CTk):
     def _construire(self):
         self.grid_columnconfigure(0, weight=1, minsize=24)
         self.grid_columnconfigure(2, weight=1, minsize=24)
-        self.grid_rowconfigure(0, minsize=round(78 * self._zoom()))
+        self.grid_rowconfigure(0, minsize=round(HAUTEUR_TITRE * self._zoom()))
         self.grid_rowconfigure(5, weight=1, minsize=round(150 * self._zoom()))
 
         titre = (self.police_defaut, 22, "bold")
@@ -513,8 +515,9 @@ class App(ctk.CTk):
         tete = ctk.CTkFrame(resultats, fg_color="transparent")
         tete.grid(row=0, column=0, columnspan=4, sticky="ew", padx=14, pady=(12, 6))
         tete.grid_columnconfigure(0, weight=1)
-        self.etat = ctk.CTkLabel(tete, text="", anchor="w", font=self.polices["normal"])
+        self.etat = ctk.CTkLabel(tete, text="", anchor="w", justify="left", font=self.polices["normal"])
         self.etat.grid(row=0, column=0, sticky="ew")
+        self.etat.bind("<Configure>", self._ajuster_etat)
         self._bouton(tete, "copy_all", self._tout_copier, width=100).grid(row=0, column=1, padx=(8, 0))
         self.btn_enregistrer = self._bouton(tete, None, self._menu_enregistrer, width=110)
         self.btn_enregistrer.grid(row=0, column=2, padx=(8, 0))
@@ -522,15 +525,18 @@ class App(ctk.CTk):
         self.btn_options.grid(row=0, column=3, padx=(8, 0))
         self.btn_details = self._bouton(tete, None, lambda: self._basculer("details"), width=100)
         self.btn_details.grid(row=0, column=4, padx=(8, 0))
-        listes = dict(activestyle="none", borderwidth=0, highlightthickness=0, cursor="hand2", height=8,
+        listes = dict(activestyle="none", borderwidth=0, selectborderwidth=0, highlightthickness=0, cursor="hand2", height=8,
                       exportselection=False)
         self.liste = tk.Listbox(resultats, font=(MONO, 14), **listes)
-        self.liste.grid(row=1, column=0, sticky="nsew", padx=(16, 0), pady=(0, 12))
+        self.liste.grid(row=1, column=0, sticky="nsew", padx=(16, 0), pady=(0, MARGE_LISTE))
         self.liste_qr = tk.Listbox(resultats, font=(MONO, 14), width=3, justify="center", **listes)
-        self.liste_qr.grid(row=1, column=1, sticky="ns", padx=(4, 0), pady=(0, 12))
+        self.liste_qr.grid(row=1, column=1, sticky="ns", padx=(4, 0), pady=(0, MARGE_LISTE))
         self.barre = ctk.CTkScrollbar(resultats, command=self._defiler_vers, button_color=T["bord"],
                                       button_hover_color=T["texte_doux"], fg_color=T["carte"])
-        self.barre.grid(row=1, column=2, sticky="ns", pady=(0, 12), padx=(0, 6))
+        self.barre.grid(row=1, column=2, sticky="ns", pady=(0, MARGE_LISTE), padx=(0, 6))
+        self._ligne = tkfont.Font(font=(MONO, 14)).metrics("linespace") + 1
+        self._reste = self._place = 0
+        self.liste.bind("<Configure>", self._lignes_entieres)
         self.liste.configure(yscrollcommand=self._liste_defilee)
         self.liste_qr.configure(yscrollcommand=lambda debut, _fin: self.liste.yview_moveto(debut))
         for lb, action in ((self.liste, self._copier_un), (self.liste_qr, self._ouvrir_qr)):
@@ -541,16 +547,17 @@ class App(ctk.CTk):
             lb.bind("<Button-4>", lambda _e: self._defiler(-3))
             lb.bind("<Button-5>", lambda _e: self._defiler(3))
         self.billet = ctk.CTkFrame(resultats, fg_color="transparent")
-        self.billet_toile = tk.Canvas(self.billet, width=190, height=190, bg="#FFFFFF", highlightthickness=0)
-        self.billet_toile.pack(pady=(0, 6))
+        self.billet_toile = tk.Canvas(self.billet, bg="#FFFFFF", highlightthickness=0)
+        self.billet_toile.pack()
         self.billet_code = ctk.CTkLabel(self.billet, text="", font=ctk.CTkFont(family=MONO, size=12),
-                                        text_color=T["texte"], wraplength=190)
+                                        text_color=T["texte"], wraplength=COTE_BILLET)
         self.billet_code.pack()
         self._bouton(self.billet, "save_png", lambda: self._enregistrer_png(self.codes[self.selection]),
                      width=150, height=30).pack(pady=(6, 0))
 
-        self.toast = ctk.CTkLabel(self, text="", fg_color=T["carte"], corner_radius=8, text_color=T["succes"],
-                                  bg_color=T["fond"], height=36, font=self.polices["toast"])
+        self.cadre_toast = self._carte(border_color=T["bord"])
+        self.toast = ctk.CTkLabel(self.cadre_toast, text="", height=32, font=self.polices["toast"])
+        self.toast.pack(padx=8, pady=2)
         self._construire_options()
         self.cartes = [haut, self.bouton, resultats]
         self.bind("<Configure>", self._disposition_changee, add="+")
@@ -616,14 +623,19 @@ class App(ctk.CTk):
         if self.effets_forces:
             self.choix_effets.configure(state="disabled")
             self._label(ligne, "effects_forced").pack(side="left", padx=10)
+        ligne = ctk.CTkFrame(self.details, fg_color="transparent")
+        ligne.grid(row=1, column=0, sticky="ew", padx=14, pady=4)
+        self._label(ligne, "theme").pack(side="left", padx=(4, 10))
+        self.segments_theme = self._segments(ligne, self._theme_choisi)
+        self.segments_theme.pack(side="left")
         case = self._case(self.details, "chaos_mode", variable=self.var_chaos, command=self._chaos_change,
                           font=self.polices["gras"])
-        case.grid(row=1, column=0, sticky="w", padx=18, pady=(8, 0))
+        case.grid(row=2, column=0, sticky="w", padx=18, pady=(8, 0))
         self._label(self.details, "chaos_note", couleur=T["texte_doux"], police="petit", anchor="w",
-                    justify="left", wraplength=880).grid(row=2, column=0, sticky="ew", padx=18)
+                    justify="left", wraplength=880).grid(row=3, column=0, sticky="ew", padx=18)
         self.bilan = ctk.CTkLabel(self.details, text="", text_color=T["texte_doux"], anchor="w", justify="left",
                                   font=self.polices["petit"], wraplength=880)
-        self.bilan.grid(row=3, column=0, sticky="ew", padx=18, pady=(4, 12))
+        self.bilan.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 12))
         if self.var_chaos.get():
             self._construire_zone_chaos()
         self._traduire_details()
@@ -639,7 +651,7 @@ class App(ctk.CTk):
             recommande = chaos.profil_recommande()
             self.vars = {s[0]: tk.BooleanVar(self, value=s[0] in recommande) for s in self.sources}
         self.zone_chaos = zone = ctk.CTkFrame(self.details, fg_color="transparent")
-        zone.grid(row=4, column=0, sticky="ew", padx=14, pady=(0, 14))
+        zone.grid(row=5, column=0, sticky="ew", padx=14, pady=(0, 14))
         zone.grid_columnconfigure(0, weight=1)
         ligne = ctk.CTkFrame(zone, fg_color="transparent")
         ligne.grid(row=0, column=0, sticky="ew")
@@ -742,6 +754,9 @@ class App(ctk.CTk):
         noms = [self.t(cle) for cle, _v in EFFETS]
         self.choix_effets.configure(values=noms)
         self.choix_effets.set(noms[[v for _c, v in EFFETS].index(self.effets)])
+        noms = [self.t(cle) for cle, _v in THEMES_AFFICHES]
+        self.segments_theme.configure(values=noms)
+        self.segments_theme.set(noms[[v for _c, v in THEMES_AFFICHES].index(self.choix_theme)])
         for cle in self.statuts:
             self._statut(cle, self.etats_sources.get(cle, "attente"))
         if not self.var_chaos.get():
@@ -876,7 +891,17 @@ class App(ctk.CTk):
         if manquante:
             self._afficher_toast(self._t_en_manque(manquante), T["texte_doux"], 4000)
 
+    def _ajuster_etat(self, _evt=None):
+        tete = self.btn_details.master
+        if not tete.winfo_exists():
+            return
+        boutons = sum(b.winfo_reqwidth() for b in tete.winfo_children()) - self.etat.winfo_reqwidth()
+        place = max(120, int((self.winfo_width() - boutons) / self._zoom()) - 112)
+        if place != self.etat.cget("wraplength"):
+            self.etat.configure(wraplength=place)
+
     def _disposition_changee(self, _evt=None):
+        self._ajuster_etat()
         if self._minuteur_masque:
             self.after_cancel(self._minuteur_masque)
         self._minuteur_masque = self.after(120, self._placer_titre)
@@ -909,6 +934,12 @@ class App(ctk.CTk):
         self.aquarium.appliquer(self.effets)
         if self._focus is False:
             self.aquarium.arreter()
+
+    def _theme_choisi(self, nom):
+        self.choix_theme = dict((self.t(c), v) for c, v in THEMES_AFFICHES)[nom]
+        self.preferences["theme"] = self.choix_theme
+        ecrire_config(self.preferences)
+        self._appliquer_theme(theme_du_systeme() if self.choix_theme == "systeme" else self.choix_theme)
 
     def _trop_lent(self):
         self.effets = "legers"
@@ -1133,7 +1164,9 @@ class App(ctk.CTk):
             return False
         toile.delete("all")
         n = len(m)
-        k = max(1, cote // (n + 8))
+        cote = max(cote, n + 8)
+        toile.configure(width=cote, height=cote)
+        k = cote // (n + 8)
         marge = (cote - n * k) // 2
         for y, ligne in enumerate(m):
             x = 0
@@ -1149,11 +1182,17 @@ class App(ctk.CTk):
 
     def _montrer_billet(self, i):
         self.selection = i
-        if self.genre != "ticket" or not self.codes or not self._dessiner_qr(self.billet_toile, self.codes[i], 190):
+        if self.genre != "ticket" or not self.codes:
             self.billet.grid_remove()
             return
-        self.billet.grid(row=1, column=3, sticky="n", padx=(8, 16), pady=(0, 12))
         self.billet_code.configure(text=self.codes[i])
+        self.billet.update_idletasks()
+        autres = self.billet.winfo_reqheight() - self.billet_toile.winfo_reqheight()
+        cote = max(COTE_BILLET // 2, min(COTE_BILLET, self._place - autres))
+        if self._dessiner_qr(self.billet_toile, self.codes[i], cote):
+            self.billet.grid(row=1, column=3, sticky="n", padx=(8, 16), pady=(0, MARGE_LISTE))
+        else:
+            self.billet.grid_remove()
 
     def _ouvrir_qr(self, i):
         if not self.codes:
@@ -1162,7 +1201,7 @@ class App(ctk.CTk):
         if self.fenetre_qr is None:
             self.fenetre_qr = self._carte()
             self._label(self.fenetre_qr, "qr_title", couleur=T["texte"], police="gras").pack(pady=(14, 6))
-            self.qr_toile = tk.Canvas(self.fenetre_qr, width=290, height=290, bg="#FFFFFF", highlightthickness=0)
+            self.qr_toile = tk.Canvas(self.fenetre_qr, bg="#FFFFFF", highlightthickness=0)
             self.qr_toile.pack(padx=20)
             self.qr_code = ctk.CTkLabel(self.fenetre_qr, text="", font=ctk.CTkFont(family=MONO, size=15),
                                         text_color=T["texte"])
@@ -1191,13 +1230,13 @@ class App(ctk.CTk):
         etapes = 1 if self.effets == "aucun" else 5
 
         def pas(i):
-            self.toast.place(relx=.5, rely=1 - montee * (1 - (1 - i / etapes) ** 2), anchor="n")
-            self.toast.lift()
+            self.cadre_toast.place(relx=.5, rely=1 - montee * (1 - (1 - i / etapes) ** 2), anchor="n")
+            self.cadre_toast.lift()
             if i < etapes:
                 self._toast_id = self.after(25, pas, i + 1)
             else:
                 attente = duree or (3500 if couleur == T["erreur"] else 1500)
-                self._toast_id = self.after(attente, self.toast.place_forget)
+                self._toast_id = self.after(attente, self.cadre_toast.place_forget)
         pas(1)
 
     def _copier(self, texte):
@@ -1289,6 +1328,17 @@ class App(ctk.CTk):
         valide = cd.verify(texte, self.alphabet, memorable=self.genre == "memorable", prefix=self.prefixe.get())
         self.resultat_verif.configure(text=self.t("valid" if valide else "invalid"),
                                       text_color=T["succes"] if valide else T["erreur"])
+
+    def _lignes_entieres(self, evt):
+        place = evt.height + self._reste
+        if place != self._place:
+            self._place = place
+            self._montrer_billet(self.selection)
+        reste = place % self._ligne
+        if reste != self._reste:
+            self._reste = reste
+            for liste in (self.liste, self.liste_qr):
+                liste.grid_configure(pady=(0, MARGE_LISTE + reste))
 
     def _liste_defilee(self, debut, fin):
         self.barre.set(debut, fin)

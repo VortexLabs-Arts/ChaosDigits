@@ -326,7 +326,7 @@ def tester_fenetre(p):
     for code, couleur, nom in ((faux, "erreur", "refusé"), (lus[0], "succes", "accepté")):
         p.clic(m.verif)
         p.ecrire(code)
-        note(f"vérifier un code : {nom}", attendre(lambda: p.couleur_dans(m.resultat_verif, fenetre.T[couleur]), 3),
+        note(f"vérifier un code : {nom}", attendre(lambda: p.couleur_dans(m.resultat_verif, fenetre.THEMES[m.theme][couleur]), 3),
              code)
     p.capture("05-options")
     zone = [w - o for w, o in zip((m.verif.winfo_rootx(), m.verif.winfo_rooty()), (m.winfo_rootx(), m.winfo_rooty()))]

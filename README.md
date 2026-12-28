@@ -5,15 +5,17 @@
 
 ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as you need. It is a window (Windows, Linux, macOS), a command, a page in your browser and a small Python library. An optional, educational **Chaos mode** shows the entropy of your computer's sensors.
 
-![The ChaosDigits window and its ASCII aquarium](docs/captures/fenetre-en-linux.png)
+| Light theme | Dark theme |
+|---|---|
+| ![The ChaosDigits window and its ASCII aquarium, light theme](docs/captures/fenetre-en-linux.png) | ![The same window, dark theme](docs/captures/fenetre-en-sombre-linux.png) |
 
 | Options | QR code | Chaos mode (Details) |
 |---|---|---|
-| ![Options panel](docs/captures/options-linux.png) | ![A QR code](docs/captures/qr-linux.png) | ![Chaos mode in the Details panel](docs/captures/mode-chaos-linux.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/options-sombre-linux.png"><img alt="Options panel" src="docs/captures/options-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/qr-sombre-linux.png"><img alt="A QR code" src="docs/captures/qr-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/mode-chaos-sombre-linux.png"><img alt="Chaos mode in the Details panel" src="docs/captures/mode-chaos-linux.png"></picture> |
 
 | French | Japanese | `--web` in Arabic |
 |---|---|---|
-| ![Window in French](docs/captures/fenetre-fr-linux.png) | ![Window in Japanese](docs/captures/fenetre-ja-linux.png) | ![The --web page in Arabic](docs/captures/web-ar.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/fenetre-fr-sombre-linux.png"><img alt="Window in French" src="docs/captures/fenetre-fr-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/fenetre-ja-sombre-linux.png"><img alt="Window in Japanese" src="docs/captures/fenetre-ja-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/web-ar-sombre.png"><img alt="The --web page in Arabic" src="docs/captures/web-ar.png"></picture> |
 
 ---
 
@@ -67,6 +69,7 @@ In a custom pattern (**Options**), each `X` becomes a random character, each `#`
 - **Excel file** (.xlsx) where every code is stored as text: `004821` keeps its zeros, 16-digit codes keep every digit.
 - **CSV for other programs** (number, code, date and time, UTF-8 with BOM): the exact codes. To open codes in a spreadsheet, use the Excel file: a spreadsheet turns the digits of a CSV into numbers.
 - **10 languages**: English, French, German, Arabic (right to left on the web page), Japanese, Chinese, Korean, Italian, Spanish, Hindi.
+- **Light and dark themes**: the window and the page follow your system; **Details → Theme** keeps the one you choose.
 - **ASCII aquarium** behind the cards; **Details → Effects → None** for a still window (or `--no-effects`), the mouse wheel scrolls the lists.
 
 ---
