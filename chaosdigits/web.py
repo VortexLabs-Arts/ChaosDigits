@@ -56,7 +56,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 #prefixe{width:150px;max-width:100%;font-size:16px}
 #motif{width:260px;max-width:100%;font-size:16px}
 .exemple{flex:1 1 190px;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--texte-doux)}
-.exemple output{font-style:italic;color:var(--texte-doux);font-size:17px;padding:8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exemple output{font-style:italic;color:#7D8DA6;font-size:17px;padding:8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .exemple output.erreur{color:var(--erreur);font-style:normal;font-size:14px;white-space:normal}
 .segments{display:inline-flex;border:1px solid var(--bordure);border-radius:9px;overflow:hidden;width:max-content;max-width:100%}
 .segments button{flex:1 0 auto;background:var(--champ);border:0;padding:8px 14px;transition:background .12s}

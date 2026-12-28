@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 
 DOSSIER = tempfile.mkdtemp()
 os.environ.update(XDG_CONFIG_HOME=DOSSIER, XDG_DATA_HOME=DOSSIER, APPDATA=DOSSIER)
@@ -164,6 +165,75 @@ def test_reglages_au_clavier():
     assert int(APP.longueur.get()) == longueur + 1
     touche("Up")
     assert int(APP.longueur.get()) == longueur
+
+
+def test_aucun_historique_sans_mode_chaos():
+    def historiques():
+        return [APP.hist_souris, APP.hist_molette, APP.hist_touches, APP._appuyees]
+
+    def agir():
+        viser(APP.prefixe._entry)
+        for i in range(3):
+            APP.prefixe.event_generate("<Motion>", x=5 + i, y=5, rootx=APP.winfo_rootx() + 60 + i, rooty=200)
+            APP._molette(SimpleNamespace(delta=120))
+            for evenement in ("<KeyPress-Control_L>", "<KeyRelease-Control_L>"):
+                focus().event_generate(evenement)
+        APP.update()
+
+    assert not APP.var_chaos.get()
+    agir()
+    assert not any(historiques()) and APP._derniere_pos is None, historiques()
+    APP._recolter = lambda: None
+    APP.var_chaos.set(True)
+    APP._chaos_change()
+    agir()
+    assert all(historiques()[:3]), historiques()
+    APP.var_chaos.set(False)
+    APP._chaos_change()
+    vivre(.2)
+    agir()
+    assert not any(historiques()) and APP._derniere_pos is None, historiques()
+    del APP._recolter
+
+
+def contraste(couleur, fond):
+    def lumiere(nom):
+        parts = [v / 65535 for v in APP.winfo_rgb(nom)]
+        r, v, b = (p / 12.92 if p <= .03928 else ((p + .055) / 1.055) ** 2.4 for p in parts)
+        return .2126 * r + .7152 * v + .0722 * b
+    clair, sombre = sorted((lumiere(couleur), lumiere(fond)), reverse=True)
+    return (clair + .05) / (sombre + .05)
+
+
+def test_contrastes():
+    APP._recolter = lambda: None
+    APP._basculer("details")
+    vivre(.6)
+    APP.var_chaos.set(True)
+    APP._chaos_change()
+    for i, cle in enumerate(APP.vars):
+        APP.vars[cle].set(i % 2 == 0)
+        APP._statut(cle, "attente")
+    vivre()
+    faibles = []
+    for widget in descendants(APP):
+        boutons = [widget]
+        if isinstance(widget, ctk.CTkSegmentedButton):
+            boutons = widget._buttons_dict.values()
+            paires = [(widget.cget("text_color"), widget.cget("selected_hover_color"))]
+        else:
+            paires = []
+        for bouton in boutons:
+            texte = getattr(bouton, "_text_label", None) or getattr(bouton, "_label", None)
+            if texte is not None and texte.cget("text") and bouton.cget("state") != "disabled":
+                paires.append((texte.cget("fg"), texte.cget("bg")))
+        faibles += [(str(widget), *p, round(contraste(*p), 2)) for p in paires if contraste(*p) < 4.5]
+    APP.var_chaos.set(False)
+    APP._chaos_change()
+    APP._basculer("details")
+    vivre(.6)
+    del APP._recolter
+    assert not faibles, faibles
 
 
 def principal():

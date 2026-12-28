@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from unittest import mock
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
@@ -511,6 +512,23 @@ def test_web_enregistre_mille_longs_codes():
             statut, donnees, _entetes = requete(url + "api/" + genre, corps)
             assert statut == 200, donnees[:200]
         assert [ligne[1][2] for ligne in lire_xlsx(donnees)[1:]] == liste
+
+
+def test_powershell_lance_par_son_chemin_complet():
+    from chaosdigits import sensors_windows
+    lances = []
+
+    def lancer(commande, **_options):
+        lances.append(commande[0])
+        return subprocess.CompletedProcess(commande, 0, "cle|valeur\n", "")
+
+    with mock.patch.object(sensors_windows.sys, "platform", "win32"), \
+            mock.patch.object(sensors_windows.subprocess, "run", lancer), \
+            mock.patch.dict(os.environ, SystemRoot="W:/Systeme"):
+        lecteur = sensors_windows.PowerShellCache()
+        lecteur._executer()
+    assert lances[0].replace("\\", "/") == "W:/Systeme/System32/WindowsPowerShell/v1.0/powershell.exe", lances
+    assert lecteur.donnees == {"cle": "valeur"}
 
 
 if __name__ == "__main__":

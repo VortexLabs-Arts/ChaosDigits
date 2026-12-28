@@ -67,8 +67,10 @@ class PowerShellCache:
             if sys.platform != "win32":
                 raise OSError("Windows requis")
             encode = base64.b64encode(SCRIPT_POWERSHELL.encode("utf-16-le")).decode("ascii")
+            powershell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                      "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
             r = subprocess.run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encode],
+                [powershell, "-NoProfile", "-NonInteractive", "-EncodedCommand", encode],
                 capture_output=True, text=True, errors="replace", timeout=25,
                 creationflags=CREATE_NO_WINDOW)
             for ligne in r.stdout.splitlines():

@@ -203,8 +203,8 @@ class App(ctk.CTk):
         self.textes = []
         self.etat_texte = ("preparing", {}, T["orange"]) if self.var_chaos.get() else ("ready_start", {}, T["succes"])
         self.bilan_valeurs = None
-        self.hist_souris, self.hist_molette, self.hist_touches = deque(), deque(), deque()
-        self._derniere_pos, self._appuyees, self._suivi_actif = None, {}, False
+        self._oublier_gestes()
+        self._suivi_actif = False
         self._toast_id = None
         self.details = None
         self.ouvert, self._anime, self._delta = None, False, 0
@@ -344,7 +344,7 @@ class App(ctk.CTk):
     def _segments(self, parent, commande):
         return self._choix_au_clavier(ctk.CTkSegmentedButton(
             parent, values=["-"], command=commande, fg_color=T["champ"], selected_color=T["secondaire"],
-            selected_hover_color="#7C4DEB", unselected_color=T["champ"], unselected_hover_color="#16213A",
+            selected_hover_color="#6D28D9", unselected_color=T["champ"], unselected_hover_color="#16213A",
             text_color=T["texte"], font=self.polices["normal"]), commande)
 
     def _menu_options(self, parent, largeur, commande):
@@ -613,7 +613,7 @@ class App(ctk.CTk):
             sources = [s for s in self.sources if s[1] == cat]
             if not sources:
                 continue
-            self._label(corps, "cat_" + cat, couleur=T["secondaire"], police="titre").grid(
+            self._label(corps, "cat_" + cat, couleur=T["violet_texte"], police="titre").grid(
                 row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(8, 2))
             r += 1
             for s in sources:
@@ -640,8 +640,13 @@ class App(ctk.CTk):
             self._suivi_passif()
         self._recolter()
 
+    def _oublier_gestes(self):
+        self.hist_souris, self.hist_molette, self.hist_touches = deque(), deque(), deque()
+        self._derniere_pos, self._appuyees = None, {}
+
     def _chaos_change(self):
         actif = self.var_chaos.get()
+        self._oublier_gestes()
         self.preferences["chaos"] = actif
         ecrire_config(self.preferences)
         if actif:
@@ -948,8 +953,7 @@ class App(ctk.CTk):
             return
         if res == "attente":
             actif = self.vars[cle].get()
-            lbl.configure(text=self.t("waiting" if actif else "disabled"),
-                          text_color=T["texte_doux"] if actif else "#4A5A78")
+            lbl.configure(text=self.t("waiting" if actif else "disabled"), text_color=T["texte_doux"])
         elif res is None:
             lbl.configure(text=self.t("reading"), text_color=T["orange"])
         else:
@@ -1275,11 +1279,14 @@ class App(ctk.CTk):
 
     def _mouvement(self, evt):
         pos = (evt.x_root, evt.y_root)
-        if pos != self._derniere_pos:
+        if self.var_chaos.get() and pos != self._derniere_pos:
             self._derniere_pos = pos
             self.hist_souris.append((time.perf_counter_ns(), pos[0], pos[1]))
 
     def _suivi_passif(self):
+        if not self.var_chaos.get():
+            self._suivi_actif = False
+            return
         t = time.perf_counter_ns()
         try:
             pos = self.winfo_pointerxy()
@@ -1292,13 +1299,10 @@ class App(ctk.CTk):
         for h in (self.hist_souris, self.hist_molette, self.hist_touches):
             while h and h[0][0] < limite:
                 h.popleft()
-        if self.var_chaos.get():
-            self.after(50, self._suivi_passif)
-        else:
-            self._suivi_actif = False
+        self.after(50, self._suivi_passif)
 
     def _touche_pressee(self, evt):
-        if evt.keycode not in self._appuyees:
+        if self.var_chaos.get() and evt.keycode not in self._appuyees:
             self._appuyees[evt.keycode] = time.perf_counter_ns()
 
     def _touche_relachee(self, evt):
@@ -1307,7 +1311,8 @@ class App(ctk.CTk):
             self.hist_touches.append((t0, time.perf_counter_ns() - t0))
 
     def _molette(self, evt):
-        self.hist_molette.append((time.perf_counter_ns(), evt.delta))
+        if self.var_chaos.get():
+            self.hist_molette.append((time.perf_counter_ns(), evt.delta))
 
     def _recolter(self):
         if self.recolte_en_cours or not self.var_chaos.get():

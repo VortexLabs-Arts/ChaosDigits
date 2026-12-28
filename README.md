@@ -137,7 +137,7 @@ No interface to guess: a pattern, a number, one function or one command. [`AGENT
 
 - Every code comes from `os.urandom` (the `secrets` module), drawn **without bias** (rejection sampling).
 - Nothing leaves your computer. The web mode listens on `127.0.0.1` only unless you add `--allow-remote` (then with a token).
-- Chaos mode never reads the clipboard, window titles or typed keys.
+- Chaos mode never reads what the clipboard contains, window titles or which keys you type. On Windows it reads only clipboard metadata: its change counter, how many formats it holds and which common types are present. Mouse movements, wheel turns and the rhythm of key presses are kept in memory for a few seconds, and only while Chaos mode is on.
 - ChaosDigits is for codes, **not for passwords or encryption keys**: use a password manager (Bitwarden, KeePass…) or the `secrets` module.
 
 ---
