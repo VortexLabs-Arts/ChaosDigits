@@ -85,6 +85,8 @@ def _meme_fichier(a, b):
 
 
 def _est_une_base(chemin):
+    if not os.path.isfile(chemin):
+        return False
     try:
         with open(chemin, "rb") as f:
             return f.read(16) == b"SQLite format 3\0"
@@ -93,12 +95,12 @@ def _est_une_base(chemin):
 
 
 def _verifier_ecriture(chemin):
-    chemin = os.path.realpath(chemin)
-    existe = os.path.exists(chemin)
-    if not existe or os.path.isfile(chemin) or os.path.isdir(chemin):
-        open(chemin, "ab").close()
+    reel = os.path.realpath(chemin)
+    existe = os.path.exists(chemin) or os.path.exists(reel)
+    if not existe or os.path.isfile(reel) or os.path.isdir(reel):
+        open(reel, "ab").close()
         if not existe:
-            os.remove(chemin)
+            os.remove(reel)
 
 
 def _verifier_dossier(chemin):

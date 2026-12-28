@@ -32,10 +32,10 @@ from chaosdigits.ui.theme import POISSONS, THEMES  # noqa: E402
 CHIFFRES, LETTRES = string.digits, string.ascii_uppercase
 
 
-def cli(*args, env=None):
+def cli(*args, env=None, timeout=120):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
     return subprocess.run([sys.executable, "-m", "chaosdigits"] + list(args), capture_output=True, text=True,
-                          encoding="utf-8", env=env, timeout=120, cwd=RACINE)
+                          encoding="utf-8", env=env, timeout=timeout, cwd=RACINE)
 
 
 @contextlib.contextmanager
@@ -384,6 +384,23 @@ def test_sortie_jamais_sur_le_registre():
                 assert connexion.execute("SELECT COUNT(*) FROM codes").fetchone() == (5,)
         r = cli("EKL-XXXX", "--registry", choisi, "-o", os.path.join(dossier, "codes.txt"), env=env)
         assert r.returncode == 0, r.stderr
+
+
+def test_sortie_dans_un_tube():
+    if sys.platform == "win32":
+        return
+    with dossier_isole() as dossier:
+        env, tube = maison(dossier), os.path.join(dossier, "tube")
+        os.mkfifo(tube)
+        lecteur = os.open(tube, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            for sortie in ("/dev/stdout", tube):
+                r = cli("EKL-XXXX", "-n", "2", "-o", sortie, env=env, timeout=20)
+                recu = os.read(lecteur, 4096).decode() if sortie == tube else r.stdout
+                assert r.returncode == 0, (sortie, r)
+                assert re.fullmatch(r"(EKL-[2-9A-Z]{4}\n){2}", recu), (sortie, recu)
+        finally:
+            os.close(lecteur)
 
 
 def test_registre_garde_rien_si_l_ecriture_est_impossible():
