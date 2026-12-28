@@ -305,6 +305,28 @@ def test_etat_entier_a_la_largeur_minimale():
     vivre(.2)
 
 
+def test_details_laissent_voir_trois_codes():
+    APP._appliquer_preset(fenetre.PRESETS[1])
+    APP._basculer("details")
+    recolter, APP._recolter = APP._recolter, lambda: None
+    for chaos in (True, False):
+        APP.var_chaos.set(chaos)
+        APP._chaos_change()
+        for lang in cd.LANGUES:
+            APP._choisir_langue(lang)
+            APP.generer()
+            vivre(.2)
+            assert APP.liste.winfo_ismapped() and APP.liste.winfo_height() >= 3 * APP._ligne, (chaos, lang)
+            assert APP.details.winfo_y() + APP.details.winfo_height() <= APP.winfo_height(), (chaos, lang)
+            for segments in (APP.choix_effets, APP.segments_theme):
+                droite = segments.winfo_rootx() + segments.winfo_width()
+                assert droite < APP.details.winfo_rootx() + APP.details.winfo_width(), (chaos, lang)
+    APP._recolter = recolter
+    APP._choisir_langue("en")
+    APP._basculer("details")
+    vivre(.2)
+
+
 def test_billet_entier():
     largeur, depart = APP.winfo_width(), APP.winfo_height()
     APP._appliquer_preset(fenetre.PRESETS[6])

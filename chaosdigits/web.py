@@ -71,7 +71,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .nombre input[type=range]{flex:1;accent-color:var(--texte);padding:0;border:0;background:none}
 #generer{display:block;width:100%;height:62px;border:0;border-radius:6px;margin:4px 0 14px;background:var(--texte);color:var(--sur-principal);font-weight:700;font-size:21px;transition:background .12s}
 #generer:hover{background:var(--principal-survol)}
-[aria-disabled=true]{opacity:.6;cursor:progress}
+[aria-disabled=true]{opacity:.7;cursor:progress}
 .resultats-tete{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .resultats-tete .info{flex:1;color:var(--texte-doux);min-width:160px}
 .bouton{background:var(--carte);border:1px solid var(--ligne);border-radius:6px;padding:8px 13px;transition:background .12s}

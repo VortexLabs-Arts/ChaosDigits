@@ -84,6 +84,14 @@ def _meme_fichier(a, b):
         return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
+def _est_une_base(chemin):
+    try:
+        with open(chemin, "rb") as f:
+            return f.read(16) == b"SQLite format 3\0"
+    except OSError:
+        return False
+
+
 def _verifier_ecriture(chemin):
     chemin = os.path.realpath(chemin)
     existe = os.path.exists(chemin)
@@ -187,7 +195,7 @@ def _principal(argv):
     if args.xlsx and not args.sortie:
         p.error(t("cli_xlsx_file"))
     registres = [registre_par_defaut()] + [args.registry] * isinstance(args.registry, str)
-    if args.sortie and any(_meme_fichier(args.sortie, registre) for registre in registres):
+    if args.sortie and (_est_une_base(args.sortie) or any(_meme_fichier(args.sortie, r) for r in registres)):
         return erreur(t("cli_output_registry", file=args.sortie))
     try:
         if args.xlsx or args.qr:

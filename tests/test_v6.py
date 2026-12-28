@@ -372,7 +372,7 @@ def test_sortie_jamais_sur_le_registre():
         detour = os.path.join(dossier, "absent", os.pardir, "codes.db")
         nouveau = os.path.join(dossier, "nouveau.db")
         for registre, sortie in ((choisi, choisi), (choisi, detour), (choisi, lien), (choisi, defaut), (True, defaut),
-                                 (None, defaut), (nouveau, os.path.join(dossier, os.curdir, "nouveau.db"))):
+                                 (None, defaut), (None, choisi), (nouveau, os.path.join(dossier, os.curdir, "nouveau.db"))):
             options = [] if registre is None else ["--registry"] if registre is True else ["--registry", registre]
             for lang in cd.LANGUES if sortie == choisi else ("en",):
                 r = cli("EKL-XXXX", "-n", "3", *options, "-o", sortie, "--lang", lang, env=env)

@@ -11,7 +11,6 @@ from collections import deque
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
-import darkdetect
 
 import chaosdigits as cd
 from chaosdigits.core import LONGUEURS, SEPARATEURS
@@ -26,7 +25,7 @@ EFFETS = (("eff_full", "complets"), ("eff_light", "legers"), ("eff_none", "aucun
 MAX_CODES = MAX_CODES_INTERFACE
 MARGE_ECRAN, BARRE_TACHES = 90, 48
 PERIODE_THEME = 3000
-HAUTEUR_TITRE, MARGE_LISTE, COTE_BILLET = 78, 12, 190
+HAUTEUR_TITRE, MARGE_LISTE, COTE_BILLET, HAUTEUR_CAPTEURS = 78, 12, 190, 200
 POLICES = {
     "ja": ("Yu Gothic UI", "Meiryo UI", "Meiryo", "MS UI Gothic", "Noto Sans CJK JP", "Noto Sans JP", "IPAGothic",
            "IPAexGothic", "TakaoGothic", "VL Gothic", "Hiragino Sans", "Droid Sans Fallback"),
@@ -166,7 +165,7 @@ class Segments(ctk.CTkSegmentedButton):
 
 
 def theme_du_systeme():
-    return "sombre" if darkdetect.theme() == "Dark" else "clair"
+    return "sombre" if ctk.AppearanceModeTracker.detect_appearance_mode() else "clair"
 
 
 class App(ctk.CTk):
@@ -622,10 +621,8 @@ class App(ctk.CTk):
         self.choix_effets.pack(side="left")
         if self.effets_forces:
             self.choix_effets.configure(state="disabled")
-            self._label(ligne, "effects_forced").pack(side="left", padx=10)
-        ligne = ctk.CTkFrame(self.details, fg_color="transparent")
-        ligne.grid(row=1, column=0, sticky="ew", padx=14, pady=4)
-        self._label(ligne, "theme").pack(side="left", padx=(4, 10))
+            self._label(self.details, "effects_forced", anchor="w").grid(row=1, column=0, sticky="ew", padx=18)
+        self._label(ligne, "theme").pack(side="left", padx=(24, 10))
         self.segments_theme = self._segments(ligne, self._theme_choisi)
         self.segments_theme.pack(side="left")
         case = self._case(self.details, "chaos_mode", variable=self.var_chaos, command=self._chaos_change,
@@ -659,9 +656,10 @@ class App(ctk.CTk):
                             ("recommended", lambda: self._cocher(lambda c: c in chaos.profil_recommande())),
                             ("check_all", lambda: self._cocher(lambda c: True))):
             self._bouton(ligne, cle, action, width=110, height=28).pack(side="right", padx=(6, 0))
-        corps = ctk.CTkScrollableFrame(zone, height=180 if self.winfo_screenheight() >= 1000 * self._zoom() else 90,
-                                       fg_color=T["fond"], corner_radius=6, scrollbar_button_color=T["bord"],
-                                       scrollbar_button_hover_color=T["texte_doux"])
+        self.capteurs = corps = ctk.CTkScrollableFrame(
+            zone, height=HAUTEUR_CAPTEURS, fg_color=T["fond"], corner_radius=6, scrollbar_button_color=T["bord"],
+            scrollbar_button_hover_color=T["texte_doux"])
+        corps._scrollbar.configure(height=0)
         corps.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         corps.grid_columnconfigure(0, weight=1)
         r = 0
@@ -721,18 +719,25 @@ class App(ctk.CTk):
         self._disposition_changee()
 
     def _faire_place(self, panneau, base):
+        if self.zone_chaos is not None:
+            self.capteurs.configure(height=HAUTEUR_CAPTEURS)
         self.update_idletasks()
         z, haut = self._zoom(), self.cartes[0]
         maximum = max(base, self.winfo_screenheight() - MARGE_ECRAN)
         besoin = panneau.winfo_reqheight() + round(14 * z)
         reste = maximum - besoin - self.bouton.winfo_reqheight() - round(98 * z)
+        trois_codes = self.btn_details.master.winfo_reqheight() + 3 * self._ligne + MARGE_LISTE + round(34 * z)
+        if panneau is self.details and self.var_chaos.get() and reste < trois_codes:
+            manque = min(trois_codes - reste, round((HAUTEUR_CAPTEURS - 60) * z))
+            self.capteurs.configure(height=HAUTEUR_CAPTEURS - manque / z)
+            besoin, reste = besoin - manque, reste + manque
         reste_complet = reste - haut.winfo_reqheight() - round(10 * z)
         if reste_complet >= 150 * z:
             self._montrer_reglages()
         elif haut.winfo_ismapped():
             self.grid_columnconfigure(1, minsize=haut.winfo_width())
             haut.grid_remove()
-        self.grid_rowconfigure(5, minsize=round(min(150 * z, max(56 * z, reste))))
+        self.grid_rowconfigure(5, minsize=round(min(150 * z, max(trois_codes - 2 * self._ligne, reste))))
         return min(besoin, maximum - base)
 
     def _montrer_reglages(self):
@@ -888,6 +893,7 @@ class App(ctk.CTk):
         self.preferences["langue"] = self.lang
         ecrire_config(self.preferences)
         self._traduire(anime=True)
+        self._reajuster_panneau()
         if manquante:
             self._afficher_toast(self._t_en_manque(manquante), T["texte_doux"], 4000)
 

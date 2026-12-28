@@ -29,6 +29,7 @@ FORMES = [r"\d{16}", f"PROMO-{A}{{5}}", "-".join([f"{A}{{5}}"] * 4), r"\d{6}", f
           f"TICKET-{A}{{5}}-{A}{{5}}"]
 u32 = ctypes.windll.user32
 u32.FindWindowW.restype = wintypes.HWND
+u32.GetForegroundWindow.restype = wintypes.HWND
 u32.OpenClipboard.argtypes = [wintypes.HWND]
 u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 u32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
@@ -54,7 +55,13 @@ def attendre(condition, duree=10.0):
     return condition()
 
 
-def fenetre_exe(pid):
+def classe(h):
+    nom = ctypes.create_unicode_buffer(200)
+    u32.GetClassNameW(wintypes.HWND(h), nom, 200)
+    return nom.value
+
+
+def fenetre_exe():
     trouve = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -63,7 +70,8 @@ def fenetre_exe(pid):
         u32.GetWindowTextW(wintypes.HWND(h), texte, 200)
         proc = wintypes.DWORD()
         u32.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(proc))
-        if texte.value == "ChaosDigits" and proc.value != os.getpid() and u32.IsWindowVisible(wintypes.HWND(h)):
+        if (texte.value == "ChaosDigits" and classe(h) == "TkTopLevel" and proc.value != os.getpid()
+                and u32.IsWindowVisible(wintypes.HWND(h))):
             trouve.append(h)
         return True
     u32.EnumWindows(voir, 0)
@@ -109,7 +117,7 @@ class Pilote:
     def lancer(self):
         debut = time.time()
         self.proc = subprocess.Popen([EXE], env=dict(os.environ, APPDATA=APPDATA))
-        self.h = attendre(lambda: fenetre_exe(self.proc.pid), 60)
+        self.h = attendre(fenetre_exe, 60)
         duree = time.time() - debut
         if self.h:
             u32.SetWindowPos(self.h, wintypes.HWND(-1), 0, 0, 0, 0, 1)
@@ -139,7 +147,7 @@ class Pilote:
         h = wintypes.HWND(self.h)
         return {"taille": self.taille(), "processus": self.proc.poll(), "existe": u32.IsWindow(h),
                 "visible": u32.IsWindowVisible(h), "réduite": u32.IsIconic(h),
-                "même fenêtre": fenetre_exe(self.proc.pid) == self.h}
+                "même fenêtre": fenetre_exe() == self.h}
 
     def clic(self, widget, dx=None, dy=None):
         self.miroir.update()
@@ -207,6 +215,9 @@ class Pilote:
         self.vivre(1)
 
     def fichier(self, chemin):
+        if not attendre(lambda: classe(u32.GetForegroundWindow()) == "#32770", 15):
+            print(f"pas de fenêtre d'enregistrement : {classe(u32.GetForegroundWindow())}", flush=True)
+            return False
         self.vivre(2)
         self.ecrire(chemin)
         touche("entree")
