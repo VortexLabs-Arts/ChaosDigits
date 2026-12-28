@@ -9,6 +9,7 @@ import string
 import subprocess
 import sys
 import tempfile
+import threading
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -30,10 +31,10 @@ def cli(*args, env=None):
 
 
 @contextlib.contextmanager
-def serveur_web(*args):
+def serveur_web(*args, env=None):
     p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0", *args],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                         env=dict(os.environ, PYTHONIOENCODING="utf-8"), cwd=RACINE)
+                         env=dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {})), cwd=RACINE)
     try:
         yield p.stdout.readline().split(": ", 1)[1].strip()
     finally:
@@ -209,6 +210,42 @@ def test_xlsx_sur_la_page_web():
         assert statut == 200 and "spreadsheetml" in entetes["Content-Type"], corps
         assert "codes.xlsx" in entetes["Content-Disposition"]
         assert [ligne[1][2] for ligne in lire_xlsx(corps)[1:]] == ["019725", "9E4"]
+
+
+def en_meme_temps(action, nombre):
+    resultats, depart = [None] * nombre, threading.Barrier(nombre)
+
+    def lancer(i):
+        depart.wait()
+        resultats[i] = action(i)
+    fils = [threading.Thread(target=lancer, args=(i,)) for i in range(nombre)]
+    for f in fils:
+        f.start()
+    for f in fils:
+        f.join()
+    return resultats
+
+
+def test_registre_deux_programmes_en_meme_temps():
+    with tempfile.TemporaryDirectory() as dossier:
+        base = os.path.join(dossier, "codes.db")
+        cd.vider_registre(base)
+        sorties = en_meme_temps(lambda _i: cli("XXXX", "-n", "1500", "--alphabet", "digits", "--registry", base), 4)
+        assert all(r.returncode == 0 for r in sorties), [r.stderr for r in sorties]
+        listes = [r.stdout.split() for r in sorties]
+        assert len(set(itertools.chain(*listes))) == sum(map(len, listes)) == 6000
+
+
+def test_registre_deux_demandes_web_en_meme_temps():
+    with tempfile.TemporaryDirectory() as dossier, serveur_web(env={"XDG_DATA_HOME": dossier, "APPDATA": dossier,
+                                                                    "HOME": dossier}) as url:
+        demande = {"motif": "XXXX", "n": 300, "alphabet": "digits", "unique": True}
+        listes = []
+        for _ in range(10):
+            for statut, corps, _entetes in en_meme_temps(lambda _i: requete(url + "api/codes", demande), 2):
+                assert statut == 200, corps
+                listes += json.loads(corps)["codes"]
+        assert len(set(listes)) == len(listes) == 6000
 
 
 if __name__ == "__main__":

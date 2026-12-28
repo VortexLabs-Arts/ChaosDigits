@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import base64
+import contextlib
 import hashlib
 import hmac
 import re
@@ -350,7 +351,7 @@ def _generer(motif, n, alphabet, safe, check, registre, start, memorable, mots, 
             tirage = chaos.tirage()
         else:
             tirage = TIRAGE_SUR
-        with _VERROU:
+        with base.reserver() if base else contextlib.nullcontext(), _VERROU:
             if memorable:
                 cle = "memorable:" + (motif or "") + sep + str(mots) + (":C" if check else "")
                 sortie = _memorables(tirage, motif, n, mots, sep, check, base, lang)
@@ -366,8 +367,8 @@ def _generer(motif, n, alphabet, safe, check, registre, start, memorable, mots, 
                         raise ValueError(texte("err_full", lang))
                     sortie = _uniques(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total,
                                       utilises, lang)
-        if base:
-            base.ajouter(sortie, cle)
+            if base:
+                base.ajouter(sortie, cle)
         return sortie
     finally:
         if base:

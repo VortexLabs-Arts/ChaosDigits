@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import contextlib
 import os
 import sys
 import time
@@ -29,6 +30,12 @@ class Registre:
         self.base.execute("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, motif TEXT, date TEXT)")
         self.base.execute("CREATE INDEX IF NOT EXISTS codes_motif ON codes (motif)")
 
+    @contextlib.contextmanager
+    def reserver(self):
+        self.base.execute("BEGIN IMMEDIATE")
+        with self.base:
+            yield
+
     def compter(self, motif=None):
         if motif is None:
             return self.base.execute("SELECT COUNT(*) FROM codes").fetchone()[0]
@@ -44,8 +51,7 @@ class Registre:
 
     def ajouter(self, liste, motif):
         date = time.strftime("%Y-%m-%d %H:%M:%S")
-        with self.base:
-            self.base.executemany("INSERT OR IGNORE INTO codes VALUES (?, ?, ?)", [(c, motif, date) for c in liste])
+        self.base.executemany("INSERT INTO codes VALUES (?, ?, ?)", [(c, motif, date) for c in liste])
 
     def vider(self):
         with self.base:
