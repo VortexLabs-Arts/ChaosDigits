@@ -34,8 +34,12 @@ class Registre:
             os.close(os.open(self.chemin, os.O_CREAT | os.O_RDWR, 0o600))
             os.chmod(self.chemin, 0o600)
         self.base = sqlite3.connect(self.chemin, timeout=10)
-        self.base.execute("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, motif TEXT, date TEXT)")
-        self.base.execute("CREATE INDEX IF NOT EXISTS codes_motif ON codes (motif)")
+        try:
+            self.base.execute("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, motif TEXT, date TEXT)")
+            self.base.execute("CREATE INDEX IF NOT EXISTS codes_motif ON codes (motif)")
+        except sqlite3.Error:
+            self.base.close()
+            raise
 
     def compter(self, motif=None):
         if motif is None:

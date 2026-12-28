@@ -25,6 +25,7 @@ sys.path.insert(0, RACINE)
 
 import chaosdigits as cd  # noqa: E402
 from chaosdigits import core, words  # noqa: E402
+from chaosdigits.cli import main  # noqa: E402
 
 CHIFFRES, LETTRES = string.digits, string.ascii_uppercase
 
@@ -368,11 +369,15 @@ def test_registre_garde_rien_si_l_ecriture_est_impossible():
         long = "A" * 210 + "XXXX"
         for args in ((*"EKL-XXXX -n 5 -o".split(), absent), (*"EKL-XXXX -n 5 -o".split(), dossier),
                      ("EKL-XXXX", "--qr", os.path.join(fichier, "qr")), (long, "--qr", os.path.join(dossier, "qr")),
-                     ("--memorable", "A" * 195, "--words", "3", "--qr", os.path.join(dossier, "qr")),
-                     ("A" * 32764 + "XXXX", "--xlsx", "-o", os.path.join(dossier, "codes.xlsx"))):
+                     ("--memorable", "A" * 195, "--words", "3", "--qr", os.path.join(dossier, "qr"))):
             r = cli(*args, "--registry", chemin)
             assert r.returncode == 1 and r.stdout == "" and "Traceback" not in r.stderr, (args[0][:9], r.stderr)
             assert len(r.stderr.splitlines()) == 1, r.stderr
+        erreur = io.StringIO()
+        with contextlib.redirect_stderr(erreur):
+            assert main(["A" * 32764 + "XXXX", "--xlsx", "-o", os.path.join(dossier, "codes.xlsx"),
+                         "--registry", chemin]) == 1
+        assert len(erreur.getvalue().splitlines()) == 1, erreur.getvalue()
         r = cli("X", "-n", "500", "-o", os.path.join(dossier, "trop.txt"))
         assert r.returncode == 1 and not os.path.exists(os.path.join(dossier, "trop.txt"))
         r = cli("X", "-n", "500", "-o", fichier)
@@ -564,6 +569,31 @@ def test_registres_abimes_tous_gardes():
             cd.vider_registre(chemin)
         gardes = [n for n in os.listdir(dossier) if ".damaged-" in n]
         assert len(gardes) == 5, gardes
+
+
+def test_registre_abime_referme_aussitot():
+    ouvertes, connecter = [], sqlite3.connect
+
+    def suivre(*args, **options):
+        ouvertes.append(connecter(*args, **options))
+        return ouvertes[-1]
+
+    with dossier_isole() as dossier, mock.patch.object(sqlite3, "connect", suivre):
+        chemin = os.path.join(dossier, "codes.db")
+        with open(chemin, "w") as f:
+            f.write("pas une base " * 100)
+        try:
+            cd.codes("EKL-XXXX", registry=chemin)
+        except ValueError:
+            pass
+        cd.vider_registre(chemin)
+        assert len(ouvertes) == 3
+        for base in ouvertes:
+            try:
+                base.execute("SELECT 1")
+            except sqlite3.ProgrammingError:
+                continue
+            raise AssertionError("le fichier reste ouvert : Windows refuse alors de le mettre de côté")
 
 
 if __name__ == "__main__":
