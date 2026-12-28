@@ -31,6 +31,7 @@ python tests/test_moulin.py
 python tests/test_v3.py
 python tests/test_v4.py
 python tests/test_v5.py
+python tests/test_v6.py
 python -m pyflakes chaosdigits tests main.py chaosdigits.py
 ```
 

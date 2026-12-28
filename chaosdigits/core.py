@@ -117,16 +117,23 @@ def _table_controle(alphabet):
     return table
 
 
+_EQUIVALENTS = {
+    "chiffres": ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "29215859637068312374404105"),
+    "lettres": ("0123456789OI", "HNPRTUVWXYKM"),
+    "alnum": ("01OI", "KM75"),
+}
+_INDEX = {nom: dict(zip(s + _EQUIVALENTS[nom][0], map(s.index, s + _EQUIVALENTS[nom][1])))
+          for nom, s in ALPHABETS.items()}
+
+
 def _reste_controle(texte_code, alphabet):
     table, index, r = _table_controle(alphabet), _INDEX[alphabet], 0
-    for c in texte_code:
-        i = index.get(c)
-        if i is not None:
-            r = table[r][i]
+    for c in texte_code.upper():
+        if c in index:
+            r = table[r][index[c]]
+        elif c.isalnum():
+            r = table[r][ord(c) % len(table)]
     return r
-
-
-_INDEX = {nom: {c: i for i, c in enumerate(s)} for nom, s in ALPHABETS.items()}
 
 
 def caractere_controle(texte_code, alphabet="alnum"):
@@ -134,17 +141,37 @@ def caractere_controle(texte_code, alphabet="alnum"):
     return ALPHABETS[alphabet][_reste_controle(texte_code, alphabet)]
 
 
-def verify(code_a_verifier, alphabet="alnum"):
-    """Check the check character of a code: verify("EKL-7K3P-F") -> True or False.
+_FORME_MEMORABLE = re.compile(r"[\W_]*([a-z]+(?:[\W_]+[a-z]+)*)[\W_]*[0-9]{4}[\W_]*[0-9]")
 
-    alphabet: the one used to create the code ("alnum" by default, "digits" for memorable codes).
+
+def _mots_connus(code_memorable, prefixe):
+    prefixe = prefixe.strip().lower()
+    code_memorable = code_memorable.lower()
+    forme = _FORME_MEMORABLE.fullmatch(code_memorable[len(prefixe):])
+    if forme is None or not code_memorable.startswith(prefixe):
+        return False
+    mots = re.split(r"[\W_]+", forme.group(1))
+    for liste in MOTS.values():
+        liste = set(liste.split())
+        if 2 <= len(mots) <= 3 and liste.issuperset(mots):
+            return True
+        if len(mots) == 1 and re.fullmatch("(?:%s){2,3}" % "|".join(liste), mots[0]):
+            return True
+    return False
+
+
+def verify(code_a_verifier, alphabet="alnum", *, memorable=False, prefix=None):
+    """Check the check character of a code: verify("EKL-7K3P-R") -> True or False.
+
+    alphabet: the one used to create the code ("alnum" by default). Upper and lower case count as the same letter.
+    memorable=True: for codes made with memorable=True; prefix is their prefix, and every word must be in the word lists.
     """
-    alphabet = _alphabet_valide(alphabet, None)
+    alphabet = "chiffres" if memorable else _alphabet_valide(alphabet, None)
     if not isinstance(code_a_verifier, str):
         return False
     code_a_verifier = code_a_verifier.strip()
-    utiles = sum(1 for c in code_a_verifier if c in _INDEX[alphabet])
-    return utiles >= 2 and _reste_controle(code_a_verifier, alphabet) == 0
+    return (sum(map(str.isalnum, code_a_verifier)) >= 2 and _reste_controle(code_a_verifier, alphabet) == 0
+            and (not memorable or _mots_connus(code_a_verifier, prefix or "")))
 
 
 _MOTS_GENANTS = (

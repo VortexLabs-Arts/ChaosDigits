@@ -230,7 +230,6 @@ function reglages() {
   if (personnalise) return Object.assign(o, {motif: $("#motif").value, alphabet});
   return Object.assign(o, {prefixe: $("#prefixe").value, sep: $("#separateur").value, longueur: +$("#longueur").value, alphabet});
 }
-function alphabetVerif() { return genre === "memorable" ? "chiffres" : alphabet; }
 function traduire() {
   document.documentElement.lang = lang;
   document.documentElement.dir = C.rtl.includes(lang) ? "rtl" : "ltr";
@@ -356,7 +355,7 @@ function verifier() {
   const v = $("#verifier").value.trim(), sortie = $("#resultat-verif");
   if (!v) { sortie.textContent = ""; return; }
   minuteurVerif = setTimeout(async () => {
-    try { const d = await poster("api/verifier", {code: v, alphabet: alphabetVerif()}); sortie.textContent = t(d.valide ? "valid" : "invalid"); sortie.style.color = d.valide ? C.theme.succes : C.theme.erreur; }
+    try { const d = await poster("api/verifier", {code: v, alphabet, memorable: genre === "memorable", prefixe: $("#prefixe").value}); sortie.textContent = t(d.valide ? "valid" : "invalid"); sortie.style.color = d.valide ? C.theme.succes : C.theme.erreur; }
     catch (e) { sortie.textContent = ""; }
   }, 120);
 }
@@ -886,7 +885,10 @@ def _gestionnaire(page, etat, jeton=None):
             self._envoyer(200, {"exemple": exemple(options.pop("motif"), **options)})
 
         def _verifier(self, demande):
-            self._envoyer(200, {"valide": verify(demande.get("code"), demande.get("alphabet", "alnum"))})
+            prefixe = demande.get("prefixe")
+            valide = verify(demande.get("code"), demande.get("alphabet", "alnum"),
+                            memorable=bool(demande.get("memorable")), prefix=prefixe if isinstance(prefixe, str) else "")
+            self._envoyer(200, {"valide": valide})
 
         def _vider(self, _demande):
             vider_registre()

@@ -12,6 +12,7 @@ codes("LOT-####-XXXX", 3, start=1)        # ["LOT-0001-7MMV", "LOT-0002-CPB5", "
 codes(n=5, memorable=True, words=2)       # ["blue-tiger-4821", ...] (lang="fr" for French words)
 codes("EKL-XXXX", 5, check=True)          # ["EKL-7K3P-F", ...] with a Damm check character
 verify("EKL-7K3P-F")                      # True (same alphabet as the codes, default "alnum")
+verify("VIP-blue-tiger-4821-2", memorable=True, prefix="VIP")  # memorable codes: every word must be in the word lists
 qr_png("EKL-7K3P", "code.png")            # writes a PNG QR code, returns its bytes
 motif_simple("PROMO", "-", 5)             # "PROMO-XXXXX" (prefix, separator, length)
 exemple("PROMO-XXXXX")                    # "PROMO-7K3P9", fixed example, never generated
@@ -20,6 +21,7 @@ codes("EKL-XXXX", 5, mode="chaos")        # Chaos mode: computer sensors mixed w
 `codes(motif=None, n=1, alphabet="alnum", *, safe=True, check=False, registry=None, start=1, memorable=False, words=2, sep="-", lang=None, mode="secure")`
 - `alphabet`: `"digits"`/`"chiffres"` (0-9), `"letters"`/`"lettres"` (A-Z without O and I) or `"alnum"` (default: 2-9 and A-Z without O and I).
 - `safe=True` (default) filters embarrassing words (en, fr, es, de, it, also written with 0/1/3/4/5).
+- `check=True`: no digit or letter is ignored, upper and lower case are the same letter. Always detected: a digit typed for another digit, two neighbouring digits swapped and, with `"alnum"`, a letter typed for another letter. Several mistakes in one code can be missed.
 - `registry="codes.db"` (or `True` for the default file in the user data folder) never returns a code already given, across runs (SQLite).
 - `memorable=True`: 2 or 3 words + 4 digits; `motif` then becomes an optional prefix.
 - `lang`: language of error messages and memorable words (`en` default, `fr`, `de`, `ar`, `ja`, `zh`, `ko`, `it`, `es`, `hi`).

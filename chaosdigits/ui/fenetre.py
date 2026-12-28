@@ -1204,7 +1204,7 @@ class App(ctk.CTk):
         if not texte:
             self.resultat_verif.configure(text="")
             return
-        valide = cd.verify(texte, "chiffres" if self.genre == "memorable" else self.alphabet)
+        valide = cd.verify(texte, self.alphabet, memorable=self.genre == "memorable", prefix=self.prefixe.get())
         self.resultat_verif.configure(text=self.t("valid" if valide else "invalid"),
                                       text_color=T["succes"] if valide else T["erreur"])
 
