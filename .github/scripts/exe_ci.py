@@ -135,6 +135,12 @@ class Pilote:
         u32.GetClientRect(self.h, ctypes.byref(r))
         return r.right, r.bottom
 
+    def etat(self):
+        h = wintypes.HWND(self.h)
+        return {"taille": self.taille(), "processus": self.proc.poll(), "existe": u32.IsWindow(h),
+                "visible": u32.IsWindowVisible(h), "réduite": u32.IsIconic(h),
+                "même fenêtre": fenetre_exe(self.proc.pid) == self.h}
+
     def clic(self, widget, dx=None, dy=None):
         self.miroir.update()
         x0, y0 = self.origine()
@@ -242,7 +248,7 @@ def tester_fenetre(p):
     note("la fenêtre s'ouvre", p.h, f"{duree:.1f} s")
     if not p.h:
         return
-    note("même taille que la fenêtre des sources", p.taille() == (m.winfo_width(), m.winfo_height()), p.taille())
+    note("même taille que la fenêtre des sources", p.taille() == (m.winfo_width(), m.winfo_height()), p.etat())
     p.capture("01-depart")
     p.generer()
     premiers = p.tout_copier()
@@ -422,11 +428,20 @@ open(r"{resultat}", "w", encoding="utf-8").write(str(code) + "\\n" + texte.value
     note("--diagnostic affiché dans un terminal", "HMAC-DRBG" in vu, " ".join(vu.split())[:120])
 
 
+def tester_ouvertures(p):
+    for i in range(10):
+        duree = p.lancer()
+        note(f"ouverture {i + 1}", p.h and p.taille() == (p.miroir.winfo_width(), p.miroir.winfo_height()),
+             f"{duree:.1f} s {p.etat() if p.h else ''}")
+        note(f"fermeture {i + 1}", p.fermer() == 0)
+
+
 def main():
     os.makedirs(DOSSIER, exist_ok=True)
     tester_diagnostic()
     p = Pilote()
     try:
+        tester_ouvertures(p)
         tester_fenetre(p)
     except (tk.TclError, IndexError, TypeError, OSError) as e:
         note("scénario complet", False, repr(e))
