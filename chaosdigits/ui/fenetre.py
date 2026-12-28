@@ -900,8 +900,9 @@ class App(ctk.CTk):
         if place != self.etat.cget("wraplength"):
             self.etat.configure(wraplength=place)
 
-    def _disposition_changee(self, _evt=None):
-        self._ajuster_etat()
+    def _disposition_changee(self, evt=None):
+        if evt is None or evt.widget is self:
+            self._ajuster_etat()
         if self._minuteur_masque:
             self.after_cancel(self._minuteur_masque)
         self._minuteur_masque = self.after(120, self._placer_titre)
