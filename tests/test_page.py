@@ -3,6 +3,7 @@ import contextlib
 import os
 import sys
 import tempfile
+from urllib.parse import parse_qs, urlsplit
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [DOSSIER, os.path.dirname(DOSSIER)]
@@ -38,6 +39,16 @@ def page_ouverte(largeur=1000, hauteur=800, lang="en", args=(), **options):
 
 def preset(page, nom):
     page.locator("#presets button").nth(PRESETS.index(nom)).click()
+
+
+def generer(page, n=None):
+    if n is not None:
+        page.fill("#nombre", str(n))
+    with page.expect_response("**/api/codes") as reponse:
+        page.click("#generer")
+    codes = reponse.value.json()["codes"]
+    expect(page.locator("#codes button.code")).to_have_text(codes)
+    return codes
 
 
 def ouvrir(page, panneau):
@@ -85,6 +96,28 @@ def test_verification_ignore_une_reponse_en_retard():
             lents.pop().fulfill(json={"valide": False})
             page.wait_for_timeout(200)
             expect(resultat).to_have_text(attendu)
+
+
+def billet(page, code):
+    expect(page.locator("#billet-code")).to_have_text(code)
+    assert page.locator("#billet").is_visible()
+    lien = page.locator("#billet-png")
+    adresses = page.locator("#billet-img").get_attribute("src"), lien.get_attribute("href")
+    assert all(parse_qs(urlsplit(a).query)["code"] == [code] for a in adresses), (code, adresses)
+
+
+def test_billet_correspond_a_la_liste():
+    with page_ouverte() as page:
+        codes = generer(page, 3)
+        preset(page, "ticket")
+        billet(page, codes[0])
+        page.locator("#codes button.code").nth(2).click()
+        billet(page, codes[2])
+        preset(page, "promo")
+        assert page.locator("#billet").is_hidden()
+        nouveaux = generer(page, 2)
+        preset(page, "ticket")
+        billet(page, nouveaux[0])
 
 
 def principal():

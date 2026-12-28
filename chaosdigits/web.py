@@ -273,7 +273,7 @@ function reglageChange() {
   for (const b of $("#types").children) b.disabled = memo;
   activer($("#types"), memo ? "" : alphabet);
   $("#lien-motif").textContent = personnalise ? t("simple_fields") : t("custom_pattern");
-  $("#billet").classList.toggle("visible", genre === "ticket" && liste.length > 0);
+  montrerBillet(selection);
   [...$("#presets").children].forEach((b, i) => {
     const p = C.presets[i], memoP = p[5] === "memorable";
     b.classList.toggle("actif", !personnalise && p[5] === genre && $("#prefixe").value === p[1] && $("#separateur").value === p[2]
@@ -303,7 +303,8 @@ function montrerBillet(i) {
   selection = i;
   if (genre !== "ticket" || !liste.length) { $("#billet").classList.remove("visible"); return; }
   const c = liste[i];
-  $("#billet-img").src = urlQr(c); $("#billet-code").textContent = c;
+  if ($("#billet-code").textContent !== c) $("#billet-img").src = urlQr(c);
+  $("#billet-code").textContent = c;
   $("#billet-png").href = urlQr(c); $("#billet-png").download = nomQr(c);
   $("#billet").classList.add("visible");
 }
