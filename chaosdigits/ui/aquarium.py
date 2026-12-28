@@ -55,16 +55,21 @@ class Aquarium:
         self.couts = deque(maxlen=60)
         toile.bind("<Configure>", self._taille_changee, add="+")
 
-    def _fond(self, c, r):
-        if c % 16 == 0 and r % 8 == 0:
-            return "+", self.couleurs["grille_forte"]
-        if c % 4 == 0 and r % 2 == 0:
-            return "·", self.couleurs["grille"]
-        return None
+    def _dessiner_grille(self):
+        self.toile.delete("grille")
+        for r in range(0, self.rows, 2):
+            motifs = {"grille": "·   "}
+            if r % 8 == 0:
+                motifs = {"grille": "    ·   ·   ·   ", "grille_forte": "+" + " " * 15}
+            for couleur, motif in motifs.items():
+                texte = (motif * (self.cols // len(motif) + 1))[:self.cols]
+                self.toile.create_text(0, r * self.ch + self.ch / 2, anchor="w", text=texte,
+                                       fill=self.couleurs[couleur], font=self.police, tags="grille")
+        self.toile.tag_lower("grille")
 
     def colorer(self, theme):
         self.couleurs, self.teintes = THEMES[theme], POISSONS[theme]
-        self._calculer_masque()
+        self._dessiner_grille()
         if self.mode != "aucun":
             self.rendu(0)
 
@@ -84,6 +89,7 @@ class Aquarium:
             self._cacher(cle)
         self.avant = {}
         self._calculer_masque()
+        self._dessiner_grille()
         for f in self.poissons:
             x = min(max(f.x, 2), cols - 2)
             y = min(max(f.y, (self.haut + 2) * self.k), (rows - 2) * self.k)
@@ -108,14 +114,6 @@ class Aquarium:
         self.masque = masque
         for cle in [c for c in self.items if masque[c]]:
             self._cacher(cle)
-        self.toile.delete("grille")
-        for r in range(0, rows, 2):
-            for c in range(0, cols, 4):
-                fond = self._fond(c, r)
-                if fond and not masque[r * cols + c]:
-                    self.toile.create_text(c * self.cw + self.cw / 2, r * self.ch + self.ch / 2, text=fond[0],
-                                           fill=fond[1], font=self.police, tags="grille")
-        self.toile.tag_lower("grille")
 
     def _cacher(self, cle):
         paire = self.items.pop(cle)
