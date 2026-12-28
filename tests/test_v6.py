@@ -5,6 +5,7 @@ import io
 import itertools
 import json
 import os
+import socket
 import sqlite3
 import stat
 import string
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -437,6 +439,77 @@ def test_qr_trop_long_dans_la_langue():
         assert statut == 400 and json.loads(corps) == {"erreur": attendu}, corps
         statut, corps, _entetes = requete(url + "api/zip", {"codes": ["A" * 260], "lang": "fr"})
         assert statut == 400 and json.loads(corps) == {"erreur": attendu}, corps
+
+
+def test_web_invite_ne_vide_pas_le_registre():
+    with dossier_isole() as dossier, serveur_web("--host", "127.0.0.2", "--allow-remote", env=maison(dossier)) as url:
+        demande = {"motif": "EKL-XXXX", "n": 5, "unique": True, "lang": "fr"}
+        assert requete(url + "api/codes", demande)[0] == 200
+        statut, corps, _entetes = requete(url + "api/vider", {"lang": "fr"})
+        assert statut == 403 and json.loads(corps) == {"erreur": cd.texte("web_remote_clear", "fr")}, corps
+        assert sqlite3.connect(registre_isole(dossier)).execute("SELECT COUNT(*) FROM codes").fetchone() == (5,)
+
+
+def test_web_resiste_aux_connexions_muettes():
+    with serveur_web() as url:
+        port = int(url.rstrip("/").rsplit(":", 1)[1])
+        muettes = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(300)]
+        try:
+            for _ in range(5):
+                debut = time.perf_counter()
+                assert requete(url + "api/codes", {"motif": "XXXX"})[0] == 200
+                assert time.perf_counter() - debut < 2
+            derniere = muettes[-1]
+            derniere.settimeout(15)
+            assert derniere.recv(1) == b"", "une connexion muette doit finir par être fermée"
+        finally:
+            for s in muettes:
+                s.close()
+
+
+def test_web_avertit_que_l_adresse_n_est_pas_chiffree():
+    for lang in cd.LANGUES:
+        assert "HTTP" in cd.texte("web_warning", lang), lang
+
+
+def test_web_capteurs_seulement_sur_demande_chaos():
+    with serveur_web() as url:
+        for appel in (lambda: requete(url + "api/etat?recolter=1"), lambda: requete(url + "api/recolter"),
+                      lambda: requete(url + "api/recolter", {}), lambda: requete(url + "api/recolter", {"chaos": False}),
+                      lambda: requete(url + "api/recolter", {"chaos": True}, {"Origin": "http://evil.example"}),
+                      lambda: requete(url + "api/recolter", b"chaos", {"Content-Type": "text/plain"})):
+            appel()
+        time.sleep(1.5)
+        assert json.loads(requete(url + "api/etat")[1]) == {"pret": False, "chaos_permis": True}
+        assert requete(url + "api/recolter", {"chaos": True})[0] == 200
+        fin = time.time() + 30
+        while time.time() < fin and not json.loads(requete(url + "api/etat")[1])["pret"]:
+            time.sleep(.1)
+        assert json.loads(requete(url + "api/etat")[1])["sources"]
+
+
+def test_web_lecture_des_capteurs_ratee():
+    from chaosdigits import chaos, web
+    etat, recolter = web.EtatWeb(), chaos.recolter
+    try:
+        chaos.recolter = lambda: 1 / 0
+        etat._travail()
+        assert etat.resume == {"pret": True, "echec": True}
+    finally:
+        chaos.recolter = recolter
+
+
+def test_web_enregistre_mille_longs_codes():
+    motif = "é日" * 90 + "X" * 20
+    with serveur_web() as url:
+        statut, corps, _entetes = requete(url + "api/codes", {"motif": motif, "n": 1000, "check": True})
+        assert statut == 200, corps
+        liste = json.loads(corps)["codes"]
+        corps = json.dumps({"codes": liste}, ensure_ascii=False).encode()
+        for genre in ("csv", "xlsx"):
+            statut, donnees, _entetes = requete(url + "api/" + genre, corps)
+            assert statut == 200, donnees[:200]
+        assert [ligne[1][2] for ligne in lire_xlsx(donnees)[1:]] == liste
 
 
 if __name__ == "__main__":

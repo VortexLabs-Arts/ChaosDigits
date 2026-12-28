@@ -115,7 +115,7 @@ One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet d
 
 `python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
 
-Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, and Chaos mode is off for remote visitors.
+Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, Chaos mode is off for remote visitors, and only your computer can clear the registry. The address travels over plain HTTP: people on the same network can read it, so use it on a network you trust.
 
 ---
 

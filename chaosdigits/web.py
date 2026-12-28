@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import contextlib
 import hmac
 import json
 import os
@@ -217,10 +218,15 @@ function toast(texte, erreur) {
   clearTimeout(minuteurToast);
   minuteurToast = setTimeout(() => e.classList.remove("visible"), erreur ? 3500 : 1500);
 }
-async function poster(chemin, corps, brut) {
-  const r = await fetch(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(Object.assign({lang}, corps))});
+async function demander(chemin, options) {
+  let r;
+  try { r = await fetch(chemin, options); } catch (e) { throw new Error(t("server_stopped")); }
   if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).erreur || m; } catch (e) { } throw new Error(m); }
+  return r;
+}
+async function poster(chemin, corps, brut) {
+  const r = await demander(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(Object.assign({lang}, corps))});
   return brut ? r.blob() : r.json();
 }
 function chaosCoche() { return $("#opt-chaos").checked && !$("#opt-chaos").disabled; }
@@ -372,8 +378,14 @@ async function chargerEtat() {
     return;
   }
   try {
-    const d = await (await fetch("api/etat?lang=" + lang + (chaosCoche() ? "&recolter=1" : ""))).json();
-    if (!d.pret) { $("#bilan").textContent = t("harvesting"); setTimeout(chargerEtat, 500); return; }
+    await poster("api/recolter", {chaos: true});
+    let d;
+    while (!(d = await (await demander("api/etat?lang=" + lang)).json()).pret) {
+      $("#bilan").textContent = t("harvesting");
+      await new Promise(suite => setTimeout(suite, 500));
+    }
+    if (!chaosCoche()) return;
+    if (d.echec) { table.textContent = ""; $("#bilan").textContent = t("harvest_failed"); return; }
     $("#bilan").textContent = t("web_summary", {system: d.systeme, ok: d.ok, fail: d.total - d.ok, total: d.total, bytes: d.octets});
     table.textContent = ""; let cat = "";
     for (const [cle, categorie, statut, resume] of d.sources) {
@@ -382,7 +394,7 @@ async function chargerEtat() {
       a.textContent = t("src_" + cle); b.textContent = t(statut === "ok" ? "status_ok" : "status_fail"); b.className = statut; c.textContent = resume; c.className = "note mono";
     }
     for (const id of ["#details", "#options"]) if ($(id).classList.contains("ouvert")) $(id).style.maxHeight = $(id).scrollHeight + "px";
-  } catch (e) { $("#bilan").textContent = t("server_stopped"); }
+  } catch (e) { $("#bilan").textContent = e.message; }
 }
 function basculer(id, bouton, cle) {
   const d = $(id), ouvrir = !d.classList.contains("ouvert");
@@ -666,6 +678,7 @@ def page_web(effets=None, chaos=False, distant=False):
 
 
 HOTE_LOCAL = "127.0.0.1"
+CONNEXIONS_MUETTES = 64
 
 
 def _est_ip(hote):
@@ -697,6 +710,8 @@ class EtatWeb:
             if self.en_cours:
                 return
             self.en_cours = True
+        if "sources" not in self.resume:
+            self.resume = {"pret": False}
         threading.Thread(target=self._travail, daemon=True).start()
 
     def _travail(self):
@@ -716,7 +731,7 @@ class EtatWeb:
                             for c, r in sorted(resultats.items(), key=lambda e: ordre(par_cle[e[0]][1]))],
             }
         except Exception:
-            self.resume = dict(self.resume, pret=True)
+            self.resume = {"pret": True, "echec": True}
         finally:
             self.en_cours = False
 
@@ -745,7 +760,14 @@ def _gestionnaire(page, etat, jeton=None):
     class Gestionnaire(BaseHTTPRequestHandler):
         server_version = "ChaosDigits"
         sys_version = ""
+        timeout = 10
         lang = "en"
+
+        def parse_request(self):
+            complete = super().parse_request()
+            self.server.ecoutee(self.connection)
+            self.connection.settimeout(60)
+            return complete
 
         def log_message(self, *_args):
             pass
@@ -800,8 +822,6 @@ def _gestionnaire(page, etat, jeton=None):
             if chemin in ("/", "/index.html"):
                 self._envoyer(200, page, "text/html; charset=utf-8")
             elif chemin == "/api/etat":
-                if parse_qs(requete).get("recolter") and not etat.resume["pret"]:
-                    etat.recolter()
                 lang = parse_qs(requete).get("lang", ["en"])[0]
                 resume = dict(etat.resume, chaos_permis=etat.chaos_permis)
                 if "sources" in resume:
@@ -872,10 +892,10 @@ def _gestionnaire(page, etat, jeton=None):
             chemin = demande[0]
             actions = {"/api/codes": self._codes, "/api/exemple": self._exemple, "/api/verifier": self._verifier,
                        "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv,
-                       "/api/xlsx": self._xlsx}
+                       "/api/xlsx": self._xlsx, "/api/recolter": self._recolter}
             if chemin not in actions:
                 return self._erreur(404, "web_not_found")
-            demande = self._lire_json(131072 if chemin in ("/api/zip", "/api/csv", "/api/xlsx") else 4096)
+            demande = self._lire_json(1 << 20 if chemin in ("/api/zip", "/api/csv", "/api/xlsx") else 4096)
             if demande is not None:
                 try:
                     actions[chemin](demande)
@@ -906,7 +926,14 @@ def _gestionnaire(page, etat, jeton=None):
                             memorable=bool(demande.get("memorable")), prefix=prefixe if isinstance(prefixe, str) else "")
             self._envoyer(200, {"valide": valide})
 
+        def _recolter(self, demande):
+            if demande.get("chaos") is True and "sources" not in etat.resume:
+                etat.recolter()
+            self._envoyer(200, {"ok": True})
+
         def _vider(self, _demande):
+            if jeton:
+                return self._erreur(403, "web_remote_clear")
             vider_registre(lang=self.lang)
             self._envoyer(200, {"ok": True})
 
@@ -948,7 +975,29 @@ def servir_web(hote=HOTE_LOCAL, port=None, navigateur=True, effets=None, sortie=
     class Serveur(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = sys.platform != "win32"
+        request_queue_size = 128
         address_family = socket.AF_INET6 if ":" in hote else socket.AF_INET
+
+        def __init__(self, *args):
+            self.verrou, self.muettes = threading.Lock(), {}
+            super().__init__(*args)
+
+        def process_request(self, connexion, adresse):
+            with self.verrou:
+                if len(self.muettes) >= CONNEXIONS_MUETTES:
+                    with contextlib.suppress(OSError):
+                        next(iter(self.muettes)).shutdown(socket.SHUT_RDWR)
+                    del self.muettes[next(iter(self.muettes))]
+                self.muettes[connexion] = True
+            super().process_request(connexion, adresse)
+
+        def ecoutee(self, connexion):
+            with self.verrou:
+                self.muettes.pop(connexion, None)
+
+        def shutdown_request(self, connexion):
+            self.ecoutee(connexion)
+            super().shutdown_request(connexion)
 
         def server_bind(self):
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
