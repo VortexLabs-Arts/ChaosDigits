@@ -15,7 +15,8 @@ try:
     import customtkinter as ctk
 except ImportError:
     ctk = None
-import chaosdigits as cd  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji import registry  # noqa: E402
 
 APP = fenetre = None
 
@@ -397,12 +398,39 @@ def test_choix_du_theme():
         assert (APP.choix_theme, APP.theme) == (choix, choix)
 
 
+def test_ancien_registre_repris_ou_explique():
+    ancien = registry.ancien_registre()
+    os.makedirs(os.path.dirname(ancien))
+    with open(ancien, "wb") as f:
+        f.write(b"pas une base")
+    for lang in cd.LANGUES:
+        APP._choisir_langue(lang)
+        APP._reprendre_registre()
+        vivre(.3)
+        if lang != "ar":
+            assert cd.texte("err_registry_damaged", lang, chemin=ancien) in APP.toast.cget("text"), lang
+        cadre = APP.cadre_toast
+        assert cadre.winfo_ismapped() and cadre.winfo_x() >= 0 and cadre.winfo_width() <= APP.winfo_width(), lang
+        assert cadre.winfo_y() + cadre.winfo_height() <= APP.winfo_height(), lang
+    APP._choisir_langue("en")
+    os.remove(ancien)
+    base = registry.Registre(ancien)
+    with base.base:
+        base.ajouter(["EKL-7K3P"], "alnum:EKL-XXXX")
+    base.fermer()
+    APP._reprendre_registre()
+    assert not os.path.exists(ancien)
+    with registry.ouvrir_registre(None) as nouveau:
+        assert nouveau.deja_donnes(["EKL-7K3P"])
+    cd.vider_registre()
+
+
 def principal():
     global APP, fenetre
     if ctk is None or (sys.platform.startswith("linux") and not os.environ.get("DISPLAY")):
         print("  (pas d'écran ou de customtkinter : fenêtre non vérifiée ici)")
         return
-    from chaosdigits.ui import fenetre
+    from shintmikuji.ui import fenetre
     APP = fenetre.App(effets="aucun")
     erreurs = []
     APP.report_callback_exception = lambda exc, val, _tb: erreurs.append(f"{exc.__name__} : {val}")

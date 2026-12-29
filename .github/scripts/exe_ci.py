@@ -18,8 +18,8 @@ sys.path.insert(0, RACINE)
 import zxingcpp  # noqa: E402
 from PIL import Image, ImageGrab  # noqa: E402
 
-import chaosdigits as cd  # noqa: E402
-from chaosdigits.ui import fenetre  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji.ui import fenetre  # noqa: E402
 
 EXE = os.path.abspath(sys.argv[1])
 DOSSIER = os.path.abspath(sys.argv[2])
@@ -70,7 +70,7 @@ def fenetre_exe():
         u32.GetWindowTextW(wintypes.HWND(h), texte, 200)
         proc = wintypes.DWORD()
         u32.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(proc))
-        if (texte.value == "ChaosDigits" and classe(h) == "TkTopLevel" and proc.value != os.getpid()
+        if (texte.value == "ShintMikuji" and classe(h) == "TkTopLevel" and proc.value != os.getpid()
                 and u32.IsWindowVisible(wintypes.HWND(h))):
             trouve.append(h)
         return True
@@ -232,14 +232,14 @@ def qr_dans(image):
 
 def config():
     try:
-        with open(os.path.join(APPDATA, "ChaosDigits", "config.json"), encoding="utf-8") as f:
+        with open(os.path.join(APPDATA, "ShintMikuji", "config.json"), encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
 
 
 def registre():
-    chemin = os.path.join(APPDATA, "ChaosDigits", "registre.db")
+    chemin = os.path.join(APPDATA, "ShintMikuji", "registre.db")
     if not os.path.isfile(chemin):
         return None
     base = sqlite3.connect(chemin, timeout=5)
@@ -404,7 +404,7 @@ def tester_fenetre(p):
 
 
 def tester_diagnostic():
-    env = dict(os.environ, APPDATA=APPDATA, CHAOSDIGITS_LANG="en")
+    env = dict(os.environ, APPDATA=APPDATA, SHINTMIKUJI_LANG="en")
     r = subprocess.run([EXE, "--diagnostic"], capture_output=True, timeout=120, env=env)
     sortie = r.stdout.decode("utf-8", "replace")
     print(sortie, r.stderr.decode("utf-8", "replace"))

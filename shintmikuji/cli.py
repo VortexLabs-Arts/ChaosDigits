@@ -9,29 +9,29 @@ from .core import ALIAS_ALPHABETS, ALPHABETS, codes, exemple, verify
 from .export import csv_texte, verifier_taille_xlsx, xlsx_octets
 from .i18n import LANGUES, TEXTES, texte
 from .qr import nom_fichier_qr, qr_matrice, qr_png
-from .registry import registre_par_defaut
+from .registry import ancien_registre, meme_fichier, registre_par_defaut
 from .words import MOTS
 
-USAGE = ('chaosdigits "PATTERN" [-n N] [--alphabet digits|letters|alnum] [--check] [--start N] [--no-filter]\n'
+USAGE = ('shintmikuji "PATTERN" [-n N] [--alphabet digits|letters|alnum] [--check] [--start N] [--no-filter]\n'
          '                   [--registry [FILE]] [--json | --csv | --xlsx] [-o FILE] [--qr FOLDER] [--chaos]\n'
          '                   [--lang LANG]\n'
-         '       chaosdigits --memorable [PREFIX] [-n N] [--words 2|3]\n'
-         '       chaosdigits --verify CODE [--alphabet ... | --memorable [PREFIX]]\n'
-         '       chaosdigits --web [--port PORT] [--host ADDRESS --allow-remote] [--chaos] [--no-browser] [--no-effects]\n'
-         '       chaosdigits --diagnostic')
+         '       shintmikuji --memorable [PREFIX] [-n N] [--words 2|3]\n'
+         '       shintmikuji --verify CODE [--alphabet ... | --memorable [PREFIX]]\n'
+         '       shintmikuji --web [--port PORT] [--host ADDRESS --allow-remote] [--chaos] [--no-browser] [--no-effects]\n'
+         '       shintmikuji --diagnostic')
 
 
 def _aide(lang):
     return "\n".join([
         texte("cli_examples", lang),
-        '  chaosdigits "EKL-XXXX" -n 50',
-        '  chaosdigits "XXXXXX" -n 10 --alphabet digits',
-        '  chaosdigits "PROMO-XXXX-XXXX" -n 1000 --json -o codes.json',
-        '  chaosdigits "LOT-####-XXXX" -n 100 --start 1 --check',
-        '  chaosdigits --memorable -n 10',
-        '  chaosdigits "TICKET-XXXXX" -n 20 --qr qr/',
-        "  chaosdigits --web                 " + texte("cli_ex_web", lang),
-        "  chaosdigits --diagnostic          " + texte("cli_ex_diagnostic", lang),
+        '  shintmikuji "EKL-XXXX" -n 50',
+        '  shintmikuji "XXXXXX" -n 10 --alphabet digits',
+        '  shintmikuji "PROMO-XXXX-XXXX" -n 1000 --json -o codes.json',
+        '  shintmikuji "LOT-####-XXXX" -n 100 --start 1 --check',
+        '  shintmikuji --memorable -n 10',
+        '  shintmikuji "TICKET-XXXXX" -n 20 --qr qr/',
+        "  shintmikuji --web                 " + texte("cli_ex_web", lang),
+        "  shintmikuji --diagnostic          " + texte("cli_ex_diagnostic", lang),
         "",
         texte("cli_no_install", lang)])
 
@@ -75,13 +75,6 @@ def _plus_long_code(args, lang):
         mot = max(MOTS.get(lang, MOTS["en"]).split(), key=len)
         return "-".join([args.motif or ""] + [mot] * args.words + ["0000"] + ["0"] * args.check)
     return exemple(args.motif, args.alphabet, check=args.check, start=args.start + args.nombre - 1, lang=lang)
-
-
-def _meme_fichier(a, b):
-    try:
-        return os.path.samefile(a, b)
-    except OSError:
-        return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def _est_une_base(chemin):
@@ -142,7 +135,7 @@ def _principal(argv):
         return valeur.lower()
 
     t = lambda cle, **v: texte(cle, lang, **v)  # noqa: E731
-    p = _Analyseur(prog="chaosdigits", add_help=False, formatter_class=argparse.RawDescriptionHelpFormatter,
+    p = _Analyseur(prog="shintmikuji", add_help=False, formatter_class=argparse.RawDescriptionHelpFormatter,
                    usage=USAGE, description=t("cli_description"), epilog=_aide(lang))
     p.lang = lang
     p.add_argument("motif", nargs="?", help=t("cli_h_pattern"))
@@ -196,8 +189,8 @@ def _principal(argv):
         p.error(t("cli_missing"))
     if args.xlsx and not args.sortie:
         p.error(t("cli_xlsx_file"))
-    registres = [registre_par_defaut()] + [args.registry] * isinstance(args.registry, str)
-    if args.sortie and (_est_une_base(args.sortie) or any(_meme_fichier(args.sortie, r) for r in registres)):
+    registres = [registre_par_defaut(), ancien_registre()] + [args.registry] * isinstance(args.registry, str)
+    if args.sortie and (_est_une_base(args.sortie) or any(meme_fichier(args.sortie, r) for r in registres)):
         return erreur(t("cli_output_registry", file=args.sortie))
     try:
         if args.xlsx or args.qr:

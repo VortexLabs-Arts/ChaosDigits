@@ -24,23 +24,23 @@ from unittest import mock
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
 
-import chaosdigits as cd  # noqa: E402
-from chaosdigits import core, words  # noqa: E402
-from chaosdigits.cli import main  # noqa: E402
-from chaosdigits.ui.theme import POISSONS, THEMES  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji import core, words  # noqa: E402
+from shintmikuji.cli import main  # noqa: E402
+from shintmikuji.ui.theme import POISSONS, THEMES  # noqa: E402
 
 CHIFFRES, LETTRES = string.digits, string.ascii_uppercase
 
 
 def cli(*args, env=None, timeout=120):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
-    return subprocess.run([sys.executable, "-m", "chaosdigits"] + list(args), capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-m", "shintmikuji"] + list(args), capture_output=True, text=True,
                           encoding="utf-8", env=env, timeout=timeout, cwd=RACINE)
 
 
 @contextlib.contextmanager
 def serveur_web(*args, env=None):
-    p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0", *args],
+    p = subprocess.Popen([sys.executable, "-m", "shintmikuji", "--web", "--no-browser", "--port", "0", *args],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          env=dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {})), cwd=RACINE)
     try:
@@ -60,7 +60,7 @@ def maison(dossier):
 
 
 def registre_isole(dossier):
-    sous = {"win32": "ChaosDigits", "darwin": "Library/Application Support/ChaosDigits"}.get(sys.platform, "chaosdigits")
+    sous = {"win32": "ShintMikuji", "darwin": "Library/Application Support/ShintMikuji"}.get(sys.platform, "shintmikuji")
     return os.path.join(dossier, sous, "registre.db")
 
 
@@ -436,7 +436,7 @@ def test_sortie_pleine_message_clair():
     code = cd.codes("EKL-XXXX", check=True)[0]
     for args in (("EKL-XXXX", "-n", "5"), ("EKL-XXXX", "--json"), ("--verify", code)):
         with open("/dev/full", "w") as plein:
-            r = subprocess.run([sys.executable, "-m", "chaosdigits", *args], stdout=plein, stderr=subprocess.PIPE,
+            r = subprocess.run([sys.executable, "-m", "shintmikuji", *args], stdout=plein, stderr=subprocess.PIPE,
                                text=True, cwd=RACINE, timeout=60)
         assert r.returncode == 1 and len(r.stderr.splitlines()) == 1 and "Traceback" not in r.stderr, r.stderr
 
@@ -552,7 +552,7 @@ def test_web_capteurs_seulement_sur_demande_chaos():
 
 
 def test_web_lecture_des_capteurs_ratee():
-    from chaosdigits import chaos, web
+    from shintmikuji import chaos, web
     etat, recolter = web.EtatWeb(), chaos.recolter
     try:
         chaos.recolter = lambda: 1 / 0
@@ -576,7 +576,7 @@ def test_web_enregistre_mille_longs_codes():
 
 
 def test_powershell_lance_par_son_chemin_complet():
-    from chaosdigits import sensors_windows
+    from shintmikuji import sensors_windows
     lances = []
 
     def lancer(commande, **_options):
@@ -664,7 +664,7 @@ def test_contrastes_des_deux_themes():
 
 
 def test_couleurs_seulement_dans_le_theme():
-    dossier = os.path.join(RACINE, "chaosdigits")
+    dossier = os.path.join(RACINE, "shintmikuji")
     for nom in ("web.py", os.path.join("ui", "fenetre.py"), os.path.join("ui", "aquarium.py")):
         with open(os.path.join(dossier, nom), encoding="utf-8") as f:
             couleurs = re.findall(r"#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b(?=[\"';,} )])|(?:rgb|hsl)a?\(", f.read())

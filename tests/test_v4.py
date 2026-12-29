@@ -15,18 +15,18 @@ import zlib
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
 
-import chaosdigits as cd  # noqa: E402
-from chaosdigits import core, i18n, registry, words  # noqa: E402
-from chaosdigits.sensors_common import CATEGORIES  # noqa: E402
-from chaosdigits.sensors_linux import SOURCES_LINUX  # noqa: E402
-from chaosdigits.ui.theme import PRESETS  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji import core, i18n, registry, words  # noqa: E402
+from shintmikuji.sensors_common import CATEGORIES  # noqa: E402
+from shintmikuji.sensors_linux import SOURCES_LINUX  # noqa: E402
+from shintmikuji.ui.theme import PRESETS  # noqa: E402
 
-PAQUET = os.path.join(RACINE, "chaosdigits")
+PAQUET = os.path.join(RACINE, "shintmikuji")
 
 
 def sources_windows():
     try:
-        from chaosdigits.sensors_windows import SOURCES
+        from shintmikuji.sensors_windows import SOURCES
     except (ImportError, ValueError):
         return []
     return SOURCES
@@ -38,12 +38,12 @@ def fichiers_python():
             if f.endswith(".py"):
                 yield os.path.join(dossier, f)
     yield os.path.join(RACINE, "main.py")
-    yield os.path.join(RACINE, "chaosdigits.py")
+    yield os.path.join(RACINE, "shintmikuji.py")
 
 
 def cli(*args, env=None):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
-    return subprocess.run([sys.executable, "-m", "chaosdigits"] + list(args), capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-m", "shintmikuji"] + list(args), capture_output=True, text=True,
                           encoding="utf-8", env=env, timeout=120, cwd=RACINE)
 
 
@@ -77,13 +77,13 @@ def test_aucun_texte_en_dur_hors_dictionnaire():
 
 
 def test_langue_systeme_et_repli():
-    ancien = {k: os.environ.get(k) for k in ("CHAOSDIGITS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+    ancien = {k: os.environ.get(k) for k in ("SHINTMIKUJI_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
     try:
         for k in ancien:
             os.environ.pop(k, None)
-        os.environ["CHAOSDIGITS_LANG"] = "ja"
+        os.environ["SHINTMIKUJI_LANG"] = "ja"
         assert cd.langue_systeme() == "ja"
-        os.environ["CHAOSDIGITS_LANG"] = "klingon"
+        os.environ["SHINTMIKUJI_LANG"] = "klingon"
         assert cd.langue_systeme() in cd.LANGUES
     finally:
         for k, v in ancien.items():
@@ -360,7 +360,7 @@ def test_cli_v4():
 
 
 def test_web_v4():
-    p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0"],
+    p = subprocess.Popen([sys.executable, "-m", "shintmikuji", "--web", "--no-browser", "--port", "0"],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          env=dict(os.environ, PYTHONIOENCODING="utf-8"), cwd=RACINE)
     try:

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-import os
 import sys
 
+from ..i18n import variable_env
 
 THEMES = {
     "clair": {
@@ -81,5 +81,5 @@ MONO = {"win32": "Consolas", "darwin": "Menlo"}.get(sys.platform, "DejaVu Sans M
 
 
 def effets_forces(sans_effets=False):
-    valeur = os.environ.get("CHAOSDIGITS_EFFECTS", "").strip().lower()
+    valeur = variable_env("EFFECTS")
     return "aucun" if sans_effets or valeur in ("off", "0", "non", "no", "none", "aucun", "false") else None

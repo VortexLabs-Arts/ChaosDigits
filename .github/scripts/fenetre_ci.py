@@ -10,7 +10,7 @@ DEPART = time.perf_counter()
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, RACINE)
 
-from chaosdigits.ui import fenetre  # noqa: E402
+from shintmikuji.ui import fenetre  # noqa: E402
 
 PS = r"""Add-Type -AssemblyName System.Drawing
 $b = New-Object System.Drawing.Bitmap {w}, {h}

@@ -34,7 +34,7 @@ _XLSX_FIXES = {
     "xl/workbook.xml":
         f'<workbook xmlns="{_XLSX_NS}/spreadsheetml/2006/main" '
         f'xmlns:r="{_XLSX_NS}/officeDocument/2006/relationships">'
-        '<sheets><sheet name="ChaosDigits" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        '<sheets><sheet name="ShintMikuji" sheetId="1" r:id="rId1"/></sheets></workbook>',
     "xl/_rels/workbook.xml.rels":
         f'<Relationships xmlns="{_XLSX_NS}/package/2006/relationships">'
         f'<Relationship Id="rId1" Type="{_XLSX_NS}/officeDocument/2006/relationships/worksheet" '

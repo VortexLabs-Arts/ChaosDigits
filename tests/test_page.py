@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [DOSSIER, os.path.dirname(DOSSIER)]
 
-from chaosdigits.ui.theme import PRESETS, THEMES as COULEURS  # noqa: E402
+from shintmikuji.ui.theme import PRESETS, THEMES as COULEURS  # noqa: E402
 from test_v6 import cd, lire_xlsx, serveur_web  # noqa: E402
 
 try:
@@ -25,7 +25,7 @@ def page_ouverte(largeur=1000, hauteur=800, lang="en", args=(), **options):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier, \
             serveur_web(*args, env={"XDG_DATA_HOME": dossier, "APPDATA": dossier, "HOME": dossier}) as url:
         contexte = NAVIGATEUR.new_context(viewport={"width": largeur, "height": hauteur}, **options)
-        contexte.add_init_script("try { localStorage.setItem('chaosdigits.effets', 'aucun'); } catch (e) { }")
+        contexte.add_init_script("try { localStorage.setItem('shintmikuji.effets', 'aucun'); } catch (e) { }")
         page = contexte.new_page()
         page.erreurs = []
         page.on("pageerror", lambda e: page.erreurs.append(str(e)))
@@ -549,6 +549,13 @@ def test_capteurs_rates_expliques():
         expect(page.locator("#bilan")).to_have_text(cd.texte("harvest_failed", "en"))
 
 
+def lancer_navigateur(playwright):
+    try:
+        return playwright.chromium.launch()
+    except Error:
+        return playwright.chromium.launch(channel="chrome")
+
+
 def principal():
     global NAVIGATEUR
     if sync_playwright is None:
@@ -558,10 +565,7 @@ def principal():
         return
     choix = sys.argv[1:]
     with sync_playwright() as p:
-        try:
-            NAVIGATEUR = p.chromium.launch()
-        except Error:
-            NAVIGATEUR = p.chromium.launch(channel="chrome")
+        NAVIGATEUR = lancer_navigateur(p)
         for nom, test in list(globals().items()):
             if nom.startswith("test_") and callable(test) and (not choix or any(c in nom for c in choix)):
                 test()

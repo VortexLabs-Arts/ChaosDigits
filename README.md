@@ -1,13 +1,15 @@
-# 🎲 ChaosDigits
+# 🎲 ShintMikuji
+
+Formerly ChaosDigits. The new name comes from *omikuji*, the paper fortunes drawn at random in Japanese shrines.
 
 > **Unique codes in one click**: promo codes, license keys, PIN codes, invitations, tickets, identifiers…
 > **Secure by default** (`os.urandom`), instant, and everything stays on your computer: no account, no server, no internet.
 
-ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as you need. It is a window (Windows, Linux, macOS), a command, a page in your browser and a small Python library. An optional, educational **Chaos mode** shows the entropy of your computer's sensors.
+ShintMikuji turns a pattern like `PROMO-XXXXX` into as many different codes as you need. It is a window (Windows, Linux, macOS), a command, a page in your browser and a small Python library. An optional, educational **Chaos mode** shows the entropy of your computer's sensors.
 
 | Light theme | Dark theme |
 |---|---|
-| ![The ChaosDigits window and its ASCII aquarium, light theme](docs/captures/fenetre-en-linux.png) | ![The same window, dark theme](docs/captures/fenetre-en-sombre-linux.png) |
+| ![The ShintMikuji window and its ASCII aquarium, light theme](docs/captures/fenetre-en-linux.png) | ![The same window, dark theme](docs/captures/fenetre-en-sombre-linux.png) |
 
 | Options | QR code | Chaos mode (Details) |
 |---|---|---|
@@ -25,10 +27,10 @@ ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as y
 
 | You have | Do this |
 |---|---|
-| Windows | download `ChaosDigits.exe` from the **Releases** tab and double-click it |
-| Linux with a desktop | download `ChaosDigits-linux`, then `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
-| Python 3.8+ (any system) | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits` (or `pip install …`), then `chaosdigits "EKL-XXXX" -n 10` |
-| The source code | `pip install -r requirements.txt`, then `python main.py` (window) or `python -m chaosdigits` (command) |
+| Windows | download `ShintMikuji.exe` from the **Releases** tab and double-click it |
+| Linux with a desktop | download `ShintMikuji-linux`, then `chmod +x ShintMikuji-linux && ./ShintMikuji-linux` |
+| Python 3.8+ (any system) | `pipx install git+https://github.com/VortexLabs-Arts/ShintMikuji` (or `pip install …`), then `shintmikuji "EKL-XXXX" -n 10` |
+| The source code | `pip install -r requirements.txt`, then `python main.py` (window) or `python -m shintmikuji` (command) |
 
 On Linux, the window from source also needs `sudo apt install python3-tk`. The engine, the command and `--web` need nothing but Python.
 
@@ -36,7 +38,7 @@ On Linux, the window from source also needs `sudo apt install python3-tk`. The e
 
 ## 🚀 3 steps
 
-1. **Open ChaosDigits**: it starts in your system's language (10 languages, 🌐 button, remembered).
+1. **Open ShintMikuji**: it starts in your system's language (10 languages, 🌐 button, remembered).
 2. **Pick a preset**: *Digits*, *Promo code*, *License key*, *PIN code*, *Letters + digits*, *Memorable* or *QR ticket*.
 3. **Click Generate**: the codes appear at once. Click a code to copy it, or use **Copy all** / **Save** (text, Excel, CSV, all QR codes in a .zip).
 
@@ -87,14 +89,14 @@ In a custom pattern (**Options**), each `X` becomes a random character, each `#`
 
 A single character cannot catch everything: codes with several mistakes can still look valid. For memorable codes, give the prefix too: `verify("VIP-blue-tiger-4821-2", memorable=True, prefix="VIP")`.
 
-Codes made with a check character by ChaosDigits 5.0.0 or older use another calculation: this version can call them invalid.
+Codes made with a check character by version 5.0.0 or older use another calculation: this version can call them invalid.
 
 ---
 
 ## 🧩 Library
 
 ```python
-from chaosdigits import code, codes, verify, qr_png
+from shintmikuji import code, codes, verify, qr_png
 codes("EKL-XXXX", 50)   # 50 codes, all different
 ```
 
@@ -105,20 +107,20 @@ Options: `alphabet="digits"|"letters"|"alnum"`, `check=True`, `start=1`, `memora
 ## ⌨️ Command line
 
 ```bash
-python -m chaosdigits "EKL-XXXX" -n 50
-python -m chaosdigits "LOT-####-XXXX" -n 100 --check --xlsx -o codes.xlsx
-python -m chaosdigits --memorable -n 10
-python -m chaosdigits --verify EKL-7K3P-F
-python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
+python -m shintmikuji "EKL-XXXX" -n 50
+python -m shintmikuji "LOT-####-XXXX" -n 100 --check --xlsx -o codes.xlsx
+python -m shintmikuji --memorable -n 10
+python -m shintmikuji --verify EKL-7K3P-F
+python -m shintmikuji "TICKET-XXXXX" -n 20 --qr qr
 ```
 
-One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `chaosdigits`.
+One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `shintmikuji`.
 
 ---
 
 ## 🌐 Web mode
 
-`python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
+`python -m shintmikuji --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
 
 Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, Chaos mode is off, and the registry cannot be cleared from that page. The address travels over plain HTTP: people on the same network can read it, so use it on a network you trust.
 
@@ -126,7 +128,7 @@ Any other `--host` is refused. To open it to your network on purpose: `--host 0.
 
 ## 🌀 Chaos mode
 
-Tick **Chaos mode** in **Details** (window or web page), use `--chaos` or `mode="chaos"`. ChaosDigits then reads your computer's sensors (mouse, clocks, CPU jitter, network, disks…: 33 sources on Windows, 24 on Linux, 7 on macOS), turns each measure into ASCII, stirs it in a mill of 27 mathematical formulas and lists the sources with their OK / Failed status. `python -m chaosdigits --diagnostic` shows the same in the terminal.
+Tick **Chaos mode** in **Details** (window or web page), use `--chaos` or `mode="chaos"`. ShintMikuji then reads your computer's sensors (mouse, clocks, CPU jitter, network, disks…: 33 sources on Windows, 24 on Linux, 7 on macOS), turns each measure into ASCII, stirs it in a mill of 27 mathematical formulas and lists the sources with their OK / Failed status. `python -m shintmikuji --diagnostic` shows the same in the terminal.
 
 **Chaos mode is educational: it shows your PC's entropy, but the security comes from `os.urandom`.** The result of the sensors and the mill is always mixed with `os.urandom(32)` in BLAKE2b, then the characters are drawn by an HMAC-DRBG (SHA-256) seeded with that mix and refreshed with `os.urandom` on every generation. Without Chaos mode, no sensor is read at all.
 
@@ -134,7 +136,7 @@ Tick **Chaos mode** in **Details** (window or web page), use `--chaos` or `mode=
 
 ## 🤖 Use with an AI
 
-No interface to guess: a pattern, a number, one function or one command. [`AGENTS.md`](AGENTS.md) explains it in a few lines. Tell your assistant: "use `codes("MY-PREFIX-XXXX", n)` from chaosdigits".
+No interface to guess: a pattern, a number, one function or one command. [`AGENTS.md`](AGENTS.md) explains it in a few lines. Tell your assistant: "use `codes("MY-PREFIX-XXXX", n)` from shintmikuji".
 
 ---
 
@@ -143,10 +145,10 @@ No interface to guess: a pattern, a number, one function or one command. [`AGENT
 - Every code comes from `os.urandom` (the `secrets` module), drawn **without bias** (rejection sampling).
 - Nothing leaves your computer. The web mode listens on `127.0.0.1` only unless you add `--allow-remote` (then with a token).
 - Chaos mode never reads what the clipboard contains, window titles or which keys you type. On Windows it reads only clipboard metadata: its change counter, how many formats it holds and which common types are present. Mouse movements, wheel turns and the rhythm of key presses are kept in memory for a few seconds, and only while Chaos mode is on.
-- ChaosDigits is for codes, **not for passwords or encryption keys**: use a password manager (Bitwarden, KeePass…) or the `secrets` module.
+- ShintMikuji is for codes, **not for passwords or encryption keys**: use a password manager (Bitwarden, KeePass…) or the `secrets` module.
 
 ---
 
 ## 📄 License and credits
 
-MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ChaosDigits: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v6.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`, `test_v5.py`, `test_page.py` for the `--web` page and `test_fenetre.py` for the window); build: `build.bat` (Windows) or `./build.sh` (Linux).
+MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ShintMikuji: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v6.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`, `test_v5.py`, `test_page.py` for the `--web` page and `test_fenetre.py` for the window); build: `build.bat` (Windows) or `./build.sh` (Linux).

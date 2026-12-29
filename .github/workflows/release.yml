@@ -36,9 +36,9 @@ jobs:
           refuser() { echo "::error::$1"; exit 1; }
           [ "$GITHUB_REF" = "refs/heads/master" ] || refuser "Run this workflow from the master branch."
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] || refuser "Invalid version: write 5.0.0 or 5.0.0-beta.1, without v."
-          code=$(python3 -c "import chaosdigits; print(chaosdigits.__version__)")
+          code=$(python3 -c "import shintmikuji; print(shintmikuji.__version__)")
           paquet=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
-          [ "$code" = "$paquet" ] || refuser "chaosdigits/__init__.py says $code but pyproject.toml says $paquet."
+          [ "$code" = "$paquet" ] || refuser "shintmikuji/__init__.py says $code but pyproject.toml says $paquet."
           [ "${VERSION%%-*}" = "$code" ] || refuser "The code is version $code: enter $code or $code-beta.1, or change the version in the code first."
           if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then refuser "Version v$VERSION already exists."; fi
 
@@ -61,16 +61,17 @@ jobs:
         shell: bash
         run: |
           python -m pip install -q zxing-cpp pillow openpyxl pyflakes playwright
-          python -m pyflakes chaosdigits tests main.py chaosdigits.py .github/scripts
+          python -m pyflakes shintmikuji tests main.py shintmikuji.py .github/scripts
           python tests/test_moulin.py
           python tests/test_v3.py
           python tests/test_v4.py
           python tests/test_v5.py
           python tests/test_v6.py
           python tests/test_page.py
+          python tests/test_reprise.py
 
   windows:
-    name: ChaosDigits.exe
+    name: ShintMikuji.exe
     needs: tests
     runs-on: windows-latest
     timeout-minutes: 20
@@ -88,25 +89,25 @@ jobs:
       - name: La fenêtre s'ouvre
         shell: pwsh
         run: |
-          Start-Process dist/ChaosDigits.exe
+          Start-Process dist/ShintMikuji.exe
           $titre = ""
           for ($i = 0; $i -lt 60 -and -not $titre; $i++) {
             Start-Sleep -Seconds 1
-            $titre = (Get-Process ChaosDigits -ErrorAction SilentlyContinue).MainWindowTitle | Where-Object { $_ } | Select-Object -First 1
+            $titre = (Get-Process ShintMikuji -ErrorAction SilentlyContinue).MainWindowTitle | Where-Object { $_ } | Select-Object -First 1
           }
-          Stop-Process -Name ChaosDigits -Force -ErrorAction SilentlyContinue
+          Stop-Process -Name ShintMikuji -Force -ErrorAction SilentlyContinue
           Write-Host "Fenêtre : $titre"
-          if ($titre -ne "ChaosDigits") { throw "ChaosDigits.exe n'ouvre pas sa fenêtre" }
+          if ($titre -ne "ShintMikuji") { throw "ShintMikuji.exe n'ouvre pas sa fenêtre" }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
-          path: dist/ChaosDigits.exe
+          path: dist/ShintMikuji.exe
           retention-days: 7
           if-no-files-found: error
 
   linux:
-    name: ChaosDigits-linux
+    name: ShintMikuji-linux
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -124,15 +125,15 @@ jobs:
       - name: Le programme démarre
         shell: bash
         run: |
-          ./dist/ChaosDigits-linux --diagnostic | grep "HMAC-DRBG"
+          ./dist/ShintMikuji-linux --diagnostic | grep "HMAC-DRBG"
           code=0
-          timeout 10 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ChaosDigits-linux || code=$?
+          timeout 10 xvfb-run -a -s "-screen 0 1280x1024x24" ./dist/ShintMikuji-linux || code=$?
           test "$code" = 124
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux
-          path: dist/ChaosDigits-linux
+          path: dist/ShintMikuji-linux
           retention-days: 7
           if-no-files-found: error
 
@@ -158,14 +159,14 @@ jobs:
         shell: bash
         run: |
           cd fichiers
-          sha256sum ChaosDigits.exe ChaosDigits-linux > SHA256SUMS.txt
+          sha256sum ShintMikuji.exe ShintMikuji-linux > SHA256SUMS.txt
           intro="Please report problems in the Issues tab."
           if [[ "$VERSION" == *-* ]]; then intro="**This is a pre-release**: it passed the automated tests, but it may still contain bugs. $intro"; fi
           cat > ../notes.md <<NOTES
           $intro
 
-          - **Windows**: download \`ChaosDigits.exe\` and double-click it. The file is not signed, so Windows may show a warning.
-          - **Linux**: download \`ChaosDigits-linux\`, then run \`chmod +x ChaosDigits-linux && ./ChaosDigits-linux\`.
+          - **Windows**: download \`ShintMikuji.exe\` and double-click it. The file is not signed, so Windows may show a warning.
+          - **Linux**: download \`ShintMikuji-linux\`, then run \`chmod +x ShintMikuji-linux && ./ShintMikuji-linux\`.
 
           Codes are secure by default (\`os.urandom\`), and everything stays on your computer.
 
@@ -181,5 +182,5 @@ jobs:
         run: |
           genre=--latest
           if [[ "$VERSION" == *-* ]]; then genre=--prerelease; fi
-          gh release create "v$VERSION" --target "$GITHUB_SHA" "$genre" --title "ChaosDigits $VERSION" --notes-file notes.md \
-            fichiers/ChaosDigits.exe fichiers/ChaosDigits-linux fichiers/SHA256SUMS.txt
+          gh release create "v$VERSION" --target "$GITHUB_SHA" "$genre" --title "ShintMikuji $VERSION" --notes-file notes.md \
+            fichiers/ShintMikuji.exe fichiers/ShintMikuji-linux fichiers/SHA256SUMS.txt
