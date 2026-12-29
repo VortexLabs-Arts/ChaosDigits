@@ -362,16 +362,19 @@ def test_ancien_programme_encore_ouvert():
         ecrire(ancien, CENT)
         vieux = [subprocess.Popen([sys.executable, "-c", ANCIEN_PROGRAMME, ancien, str(1000 * i), str(1000 * i + 60)],
                                   env=dict(os.environ, **env), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  text=True) for i in range(2)]
+                                  bufsize=0) for i in range(2)]
         for p in vieux:
             p.stdout.readline()
         while any(p.poll() is None for p in vieux):
             with contextlib.suppress(ValueError):
                 registry.reprendre_ancien_registre()
             time.sleep(.05)
-        donnes = {c for p in vieux for c in p.communicate()[0].split()}
+        donnes = {c for p in vieux for c in p.communicate()[0].decode().split()}
         registry.reprendre_ancien_registre()
-        assert donnes and codes_de(nouveau) == donnes | set(CENT), (donnes | set(CENT)) - codes_de(nouveau)
+        connus = codes_de(nouveau)
+        assert donnes and donnes | set(CENT) <= connus, (len(donnes), (donnes | set(CENT)) - connus)
+        # A code saved while SQLite reported an error to the old program was not shown: it only counts as given.
+        assert all(re.fullmatch(r"VIEUX-0[01]0[0-5]\d", c) for c in connus - set(CENT)), connus
 
 
 def test_sortie_jamais_sur_l_ancien_registre():
