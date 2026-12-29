@@ -313,13 +313,24 @@ def test_historique_vide_ne_revient_pas():
         assert set(cd.codes("XX", 99, "chiffres", registry=True)) == set(SAUF_EXEMPLE)
 
 
+def test_autre_lancement_qui_finit_juste_avant():
+    ouvrir = registry._ouvrir_ancien
+    with chez() as (ancien, nouveau, _env):
+        ecrire(ancien, SAUF_EXEMPLE[:60])
+        ecrire(nouveau, SAUF_EXEMPLE[:60])
+        with mock.patch.object(registry, "_ouvrir_ancien", lambda chemin: (os.remove(chemin), ouvrir(chemin))[1]):
+            assert set(cd.codes("XX", 39, "chiffres", registry=True)) == set(SAUF_EXEMPLE[60:])
+
+
 def test_plusieurs_programmes_en_meme_temps():
     with chez() as (ancien, nouveau, env):
         ecrire(ancien, SAUF_EXEMPLE[:59])
         lots = [subprocess.Popen([sys.executable, "-m", "shintmikuji", "XX", "-n", "10", "--alphabet", "digits",
                                   "--registry"], cwd=RACINE, env=dict(os.environ, **env), stdout=subprocess.PIPE,
-                                 text=True) for _ in range(4)]
-        donnes = [c for p in lots for c in p.communicate(timeout=60)[0].split()]
+                                 stderr=subprocess.PIPE, text=True) for _ in range(4)]
+        sorties = [p.communicate(timeout=60) for p in lots]
+        assert not any(erreur for _codes, erreur in sorties), sorties
+        donnes = [c for codes, _erreur in sorties for c in codes.split()]
         assert sorted(donnes) == SAUF_EXEMPLE[59:] and not os.path.exists(ancien), donnes
         assert [ligne[0] for ligne in lire(nouveau)] == SAUF_EXEMPLE
 

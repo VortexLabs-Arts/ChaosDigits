@@ -168,23 +168,27 @@ def _reprendre(registre, lang):
     The old file stays locked until its codes are saved and read back, and is only removed then: an interruption
     leaves it in place, and the next call starts again.
     """
+    import sqlite3
     ancien, fin = ancien_registre(), time.monotonic() + ATTENTE
     with _erreurs_de(ancien, lang):
         while _present(ancien):
-            base = _ouvrir_ancien(ancien)
+            base = None
             try:
+                base = _ouvrir_ancien(ancien)
                 base.execute("BEGIN EXCLUSIVE")
                 if _present(ancien):
                     _copier_ancien(base, registre, lang)
                     if os.name == "nt":
                         base.close()  # Windows never removes a file that a program has open, this one included.
                     retirer(ancien)
-            except PermissionError as e:
-                if getattr(e, "winerror", None) != 32 or time.monotonic() > fin:
+            except (sqlite3.OperationalError, PermissionError) as e:
+                # When the old file has just gone, another start has finished the same move.
+                if _present(ancien) and (getattr(e, "winerror", None) != 32 or time.monotonic() > fin):
                     raise
                 time.sleep(.1)
             finally:
-                base.close()
+                if base is not None:
+                    base.close()
             with _erreurs_de(registre.chemin, lang):
                 registre.base.commit()
                 registre.base.execute("BEGIN IMMEDIATE")
