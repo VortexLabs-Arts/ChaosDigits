@@ -542,6 +542,11 @@ def test_choix_du_theme():
             assert choix.all_inner_texts() == [cd.texte("theme_" + c, lang) for c in ("system", "light", "dark")]
 
 
+def test_nom_affiche():
+    with page_ouverte() as page:
+        assert page.title() == page.inner_text("h1") == "ShintMikuji"
+
+
 def test_capteurs_rates_expliques():
     with page_ouverte(args=("--chaos",)) as page:
         page.route("**/api/etat*", lambda route: route.fulfill(json={"pret": True, "echec": True, "chaos_permis": True}))

@@ -442,8 +442,8 @@ class App(ctk.CTk):
         self.grid_rowconfigure(5, weight=1, minsize=round(150 * self._zoom()))
 
         titre = (self.police_defaut, 22, "bold")
-        self.toile.create_text(0, 0, text="Chaos", anchor="nw", font=titre, tags=("titre", "titre_a"))
-        self.toile.create_text(0, 0, text="Digits", anchor="nw", font=titre, tags=("titre", "titre_b"))
+        self.toile.create_text(0, 0, text="Shint", anchor="nw", font=titre, tags=("titre", "titre_a"))
+        self.toile.create_text(0, 0, text="Mikuji", anchor="nw", font=titre, tags=("titre", "titre_b"))
         self.toile.create_text(0, 0, text="", anchor="nw", font=self.polices["sous_titre"], tags=("titre", "titre_c"))
         self._construire_langue()
 

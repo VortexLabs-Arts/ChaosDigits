@@ -398,6 +398,11 @@ def test_choix_du_theme():
         assert (APP.choix_theme, APP.theme) == (choix, choix)
 
 
+def test_nom_affiche():
+    titre = "".join(APP.toile.itemcget(t, "text") for t in ("titre_a", "titre_b"))
+    assert APP.title() == titre == "ShintMikuji"
+
+
 def test_ancien_registre_repris_ou_explique():
     ancien = registry.ancien_registre()
     os.makedirs(os.path.dirname(ancien))

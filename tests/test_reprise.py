@@ -447,7 +447,7 @@ TESTS_DE_REPRISE = {"tests/test_reprise.py", ".github/scripts/reprise_ci.py"}
 
 
 def test_ancien_nom_nulle_part_ailleurs():
-    ancien = re.compile(rb"chaos[ _-]?digits", re.I)
+    ancien = re.compile(rb"(?i:chaos(<[^>]*>|[ _-])?digits)|[\"'>]Chaos[\"'<]|text=[\"']Digits")
     vus = set()
     for racine, dossiers, noms in os.walk(RACINE):
         dossiers[:] = [d for d in dossiers if d not in (".git", ".venv", "__pycache__", "avant", "ancien", "build", "dist")

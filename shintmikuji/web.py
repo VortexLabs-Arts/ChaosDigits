@@ -142,7 +142,7 @@ body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animatio
 <div class="tete">
 <div class="langue"><button id="btn-langue" type="button" aria-haspopup="true" aria-expanded="false"><span id="globe"></span><span id="code-langue">EN</span></button>
 <div id="menu-langue" role="menu" aria-labelledby="btn-langue"></div></div>
-<div><h1>Chaos<b>Digits</b></h1><p class="sous" data-t="app_sous"></p></div>
+<div><h1>Shint<b>Mikuji</b></h1><p class="sous" data-t="app_sous"></p></div>
 </div>
 <div class="presets" id="presets"></div>
 <section class="carte">
