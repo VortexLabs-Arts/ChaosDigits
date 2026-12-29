@@ -5,15 +5,17 @@
 
 ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as you need. It is a window (Windows, Linux, macOS), a command, a page in your browser and a small Python library. An optional, educational **Chaos mode** shows the entropy of your computer's sensors.
 
-![The ChaosDigits window and its ASCII aquarium](docs/captures/fenetre-en-linux.png)
+| Light theme | Dark theme |
+|---|---|
+| ![The ChaosDigits window and its ASCII aquarium, light theme](docs/captures/fenetre-en-linux.png) | ![The same window, dark theme](docs/captures/fenetre-en-sombre-linux.png) |
 
 | Options | QR code | Chaos mode (Details) |
 |---|---|---|
-| ![Options panel](docs/captures/options-linux.png) | ![A QR code](docs/captures/qr-linux.png) | ![Chaos mode in the Details panel](docs/captures/mode-chaos-linux.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/options-sombre-linux.png"><img alt="Options panel" src="docs/captures/options-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/qr-sombre-linux.png"><img alt="A QR code" src="docs/captures/qr-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/mode-chaos-sombre-linux.png"><img alt="Chaos mode in the Details panel" src="docs/captures/mode-chaos-linux.png"></picture> |
 
 | French | Japanese | `--web` in Arabic |
 |---|---|---|
-| ![Window in French](docs/captures/fenetre-fr-linux.png) | ![Window in Japanese](docs/captures/fenetre-ja-linux.png) | ![The --web page in Arabic](docs/captures/web-ar.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/fenetre-fr-sombre-linux.png"><img alt="Window in French" src="docs/captures/fenetre-fr-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/fenetre-ja-sombre-linux.png"><img alt="Window in Japanese" src="docs/captures/fenetre-ja-linux.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/captures/web-ar-sombre.png"><img alt="The --web page in Arabic" src="docs/captures/web-ar.png"></picture> |
 
 ---
 
@@ -26,7 +28,7 @@ ChaosDigits turns a pattern like `PROMO-XXXXX` into as many different codes as y
 | Windows | download `ChaosDigits.exe` from the **Releases** tab and double-click it |
 | Linux with a desktop | download `ChaosDigits-linux`, then `chmod +x ChaosDigits-linux && ./ChaosDigits-linux` |
 | Python 3.8+ (any system) | `pipx install git+https://github.com/VortexLabs-Arts/ChaosDigits` (or `pip install …`), then `chaosdigits "EKL-XXXX" -n 10` |
-| The source code | `pip install customtkinter`, then `python main.py` (window) or `python -m chaosdigits` (command) |
+| The source code | `pip install -r requirements.txt`, then `python main.py` (window) or `python -m chaosdigits` (command) |
 
 On Linux, the window from source also needs `sudo apt install python3-tk`. The engine, the command and `--web` need nothing but Python.
 
@@ -36,7 +38,7 @@ On Linux, the window from source also needs `sudo apt install python3-tk`. The e
 
 1. **Open ChaosDigits**: it starts in your system's language (10 languages, 🌐 button, remembered).
 2. **Pick a preset**: *Digits*, *Promo code*, *License key*, *PIN code*, *Letters + digits*, *Memorable* or *QR ticket*.
-3. **Click Generate**: the codes appear at once. Click a code to copy it, or use **Copy all** / **Save** (text, Excel CSV, all QR codes in a .zip).
+3. **Click Generate**: the codes appear at once. Click a code to copy it, or use **Copy all** / **Save** (text, Excel, CSV, all QR codes in a .zip).
 
 ---
 
@@ -60,13 +62,32 @@ In a custom pattern (**Options**), each `X` becomes a random character, each `#`
 - **7 presets** and a custom pattern, letters without `0`, `O`, `1` or `I` to avoid confusion.
 - **All different**: codes from one generation never repeat; the optional **registry** (local SQLite) never gives a code twice, even after a restart.
 - **Embarrassing words filter** (en, fr, es, de, it, also written with `0`/`1`/`3`/`4`/`5`), on by default.
-- **Check character** (Damm algorithm): catches every single typo and every swap of two neighbours; **Check a code** says ✅ or ❌.
+- **Check character** (Damm algorithm): with letters + digits, it always catches one digit typed for another, one letter typed for another and two neighbouring digits swapped; **Check a code** says ✅ or ❌ ([what it catches](#-check-character)).
 - **Numbering** with `#` and *Start at*.
 - **Memorable codes** like `blue-tiger-4821` (English or French words).
 - **QR codes** in pure Python: PNG per code, or all of them in a .zip.
-- **CSV for Excel** (number, code, date and time, UTF-8 with BOM).
+- **Excel file** (.xlsx) where every code is stored as text: `004821` keeps its zeros, 16-digit codes keep every digit.
+- **CSV for other programs** (number, code, date and time, UTF-8 with BOM): the exact codes. To open codes in a spreadsheet, use the Excel file: a spreadsheet turns the digits of a CSV into numbers.
 - **10 languages**: English, French, German, Arabic (right to left on the web page), Japanese, Chinese, Korean, Italian, Spanish, Hindi.
+- **Light and dark themes**: the window and the page follow your system; **Details → Theme** keeps the one you choose.
 - **ASCII aquarium** behind the cards; **Details → Effects → None** for a still window (or `--no-effects`), the mouse wheel scrolls the lists.
+
+---
+
+## ✅ Check character
+
+`check=True`, `--check` or **Add a check character** ends each code with one more character. Every digit and every letter of the code counts, prefix and number included; upper and lower case are the same letter, and separators are ignored. The tests try every possible pair of characters:
+
+| Codes made with | Always caught | Can be missed |
+|---|---|---|
+| Letters + digits | a digit typed for another digit, a letter for another letter, two neighbouring digits or letters swapped | a digit and a letter mixed up in 4 pairs: `0`/`K`, `1`/`M`, `5`/`I`, `7`/`O` |
+| Letters | a digit typed for another digit, two neighbouring digits swapped, a letter for another letter or two neighbouring letters swapped, except `K`/`O` and `M`/`I` | those 2 pairs, and one letter for each digit |
+| Digits | a digit typed for another digit, two neighbouring digits swapped | in a prefix, 22 pairs of letters out of 325, and 2 or 3 letters for each digit |
+| Memorable words | a word that is not in the word lists and, when the words are separated, one wrong letter, one wrong digit, two neighbouring letters or digits swapped | with the separator *none*, a wrong letter that makes other known words |
+
+A single character cannot catch everything: codes with several mistakes can still look valid. For memorable codes, give the prefix too: `verify("VIP-blue-tiger-4821-2", memorable=True, prefix="VIP")`.
+
+Codes made with a check character by ChaosDigits 5.0.0 or older use another calculation: this version can call them invalid.
 
 ---
 
@@ -85,21 +106,21 @@ Options: `alphabet="digits"|"letters"|"alnum"`, `check=True`, `start=1`, `memora
 
 ```bash
 python -m chaosdigits "EKL-XXXX" -n 50
-python -m chaosdigits "LOT-####-XXXX" -n 100 --check --csv -o codes.csv
+python -m chaosdigits "LOT-####-XXXX" -n 100 --check --xlsx -o codes.xlsx
 python -m chaosdigits --memorable -n 10
 python -m chaosdigits --verify EKL-7K3P-F
 python -m chaosdigits "TICKET-XXXXX" -n 20 --qr qr
 ```
 
-One code per line, nothing else. Other options: `--json`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `chaosdigits`.
+One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `chaosdigits`.
 
 ---
 
 ## 🌐 Web mode
 
-`python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
+`python -m chaosdigits --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
 
-Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, and Chaos mode is off for remote visitors.
+Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, Chaos mode is off, and the registry cannot be cleared from that page. The address travels over plain HTTP: people on the same network can read it, so use it on a network you trust.
 
 ---
 
@@ -121,11 +142,11 @@ No interface to guess: a pattern, a number, one function or one command. [`AGENT
 
 - Every code comes from `os.urandom` (the `secrets` module), drawn **without bias** (rejection sampling).
 - Nothing leaves your computer. The web mode listens on `127.0.0.1` only unless you add `--allow-remote` (then with a token).
-- Chaos mode never reads the clipboard, window titles or typed keys.
+- Chaos mode never reads what the clipboard contains, window titles or which keys you type. On Windows it reads only clipboard metadata: its change counter, how many formats it holds and which common types are present. Mouse movements, wheel turns and the rhythm of key presses are kept in memory for a few seconds, and only while Chaos mode is on.
 - ChaosDigits is for codes, **not for passwords or encryption keys**: use a password manager (Bitwarden, KeePass…) or the `secrets` module.
 
 ---
 
 ## 📄 License and credits
 
-MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ChaosDigits: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v5.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`); build: `build.bat` (Windows) or `./build.sh` (Linux).
+MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ChaosDigits: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v6.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`, `test_v5.py`, `test_page.py` for the `--web` page and `test_fenetre.py` for the window); build: `build.bat` (Windows) or `./build.sh` (Linux).

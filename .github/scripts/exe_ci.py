@@ -29,6 +29,7 @@ FORMES = [r"\d{16}", f"PROMO-{A}{{5}}", "-".join([f"{A}{{5}}"] * 4), r"\d{6}", f
           f"TICKET-{A}{{5}}-{A}{{5}}"]
 u32 = ctypes.windll.user32
 u32.FindWindowW.restype = wintypes.HWND
+u32.GetForegroundWindow.restype = wintypes.HWND
 u32.OpenClipboard.argtypes = [wintypes.HWND]
 u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 u32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
@@ -54,7 +55,13 @@ def attendre(condition, duree=10.0):
     return condition()
 
 
-def fenetre_exe(pid):
+def classe(h):
+    nom = ctypes.create_unicode_buffer(200)
+    u32.GetClassNameW(wintypes.HWND(h), nom, 200)
+    return nom.value
+
+
+def fenetre_exe():
     trouve = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -63,7 +70,8 @@ def fenetre_exe(pid):
         u32.GetWindowTextW(wintypes.HWND(h), texte, 200)
         proc = wintypes.DWORD()
         u32.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(proc))
-        if texte.value == "ChaosDigits" and proc.value != os.getpid() and u32.IsWindowVisible(wintypes.HWND(h)):
+        if (texte.value == "ChaosDigits" and classe(h) == "TkTopLevel" and proc.value != os.getpid()
+                and u32.IsWindowVisible(wintypes.HWND(h))):
             trouve.append(h)
         return True
     u32.EnumWindows(voir, 0)
@@ -109,7 +117,7 @@ class Pilote:
     def lancer(self):
         debut = time.time()
         self.proc = subprocess.Popen([EXE], env=dict(os.environ, APPDATA=APPDATA))
-        self.h = attendre(lambda: fenetre_exe(self.proc.pid), 60)
+        self.h = attendre(fenetre_exe, 60)
         duree = time.time() - debut
         if self.h:
             u32.SetWindowPos(self.h, wintypes.HWND(-1), 0, 0, 0, 0, 1)
@@ -134,6 +142,12 @@ class Pilote:
         r = wintypes.RECT()
         u32.GetClientRect(self.h, ctypes.byref(r))
         return r.right, r.bottom
+
+    def etat(self):
+        h = wintypes.HWND(self.h)
+        return {"taille": self.taille(), "processus": self.proc.poll(), "existe": u32.IsWindow(h),
+                "visible": u32.IsWindowVisible(h), "réduite": u32.IsIconic(h),
+                "même fenêtre": fenetre_exe() == self.h}
 
     def clic(self, widget, dx=None, dy=None):
         self.miroir.update()
@@ -201,6 +215,9 @@ class Pilote:
         self.vivre(1)
 
     def fichier(self, chemin):
+        if not attendre(lambda: classe(u32.GetForegroundWindow()) == "#32770", 15):
+            print(f"pas de fenêtre d'enregistrement : {classe(u32.GetForegroundWindow())}", flush=True)
+            return False
         self.vivre(2)
         self.ecrire(chemin)
         touche("entree")
@@ -242,7 +259,7 @@ def tester_fenetre(p):
     note("la fenêtre s'ouvre", p.h, f"{duree:.1f} s")
     if not p.h:
         return
-    note("même taille que la fenêtre des sources", p.taille() == (m.winfo_width(), m.winfo_height()), p.taille())
+    note("même taille que la fenêtre des sources", p.taille() == (m.winfo_width(), m.winfo_height()), p.etat())
     p.capture("01-depart")
     p.generer()
     premiers = p.tout_copier()
@@ -278,7 +295,7 @@ def tester_fenetre(p):
     touche("echap")
     m._fermer_surcouches()
     p.vivre(.4)
-    for n, ext in enumerate(("txt", "csv", "zip"), 1):
+    for n, ext in enumerate(("txt", "xlsx", "csv", "zip"), 1):
         chemin = os.path.join(APPDATA, "codes." + ext)
         p.clic(m.btn_enregistrer)
         for _ in range(n):
@@ -288,6 +305,10 @@ def tester_fenetre(p):
         if ok and ext == "zip":
             with zipfile.ZipFile(chemin) as z:
                 ok = len(z.namelist()) == 10 and z.testzip() is None
+        elif ok and ext == "xlsx":
+            with zipfile.ZipFile(chemin) as z:
+                contenu = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            ok = all(f">{c}</t>" in contenu for c in lus)
         elif ok:
             with open(chemin, encoding="utf-8-sig") as f:
                 contenu = f.read()
@@ -322,7 +343,7 @@ def tester_fenetre(p):
     for code, couleur, nom in ((faux, "erreur", "refusé"), (lus[0], "succes", "accepté")):
         p.clic(m.verif)
         p.ecrire(code)
-        note(f"vérifier un code : {nom}", attendre(lambda: p.couleur_dans(m.resultat_verif, fenetre.T[couleur]), 3),
+        note(f"vérifier un code : {nom}", attendre(lambda: p.couleur_dans(m.resultat_verif, fenetre.THEMES[m.theme][couleur]), 3),
              code)
     p.capture("05-options")
     zone = [w - o for w, o in zip((m.verif.winfo_rootx(), m.verif.winfo_rooty()), (m.winfo_rootx(), m.winfo_rooty()))]
@@ -418,11 +439,20 @@ open(r"{resultat}", "w", encoding="utf-8").write(str(code) + "\\n" + texte.value
     note("--diagnostic affiché dans un terminal", "HMAC-DRBG" in vu, " ".join(vu.split())[:120])
 
 
+def tester_ouvertures(p):
+    for i in range(10):
+        duree = p.lancer()
+        note(f"ouverture {i + 1}", p.h and p.taille() == (p.miroir.winfo_width(), p.miroir.winfo_height()),
+             f"{duree:.1f} s {p.etat() if p.h else ''}")
+        note(f"fermeture {i + 1}", p.fermer() == 0)
+
+
 def main():
     os.makedirs(DOSSIER, exist_ok=True)
     tester_diagnostic()
     p = Pilote()
     try:
+        tester_ouvertures(p)
         tester_fenetre(p)
     except (tk.TclError, IndexError, TypeError, OSError) as e:
         note("scénario complet", False, repr(e))

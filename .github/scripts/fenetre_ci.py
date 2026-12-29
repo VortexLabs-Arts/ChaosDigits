@@ -38,6 +38,15 @@ def main():
     systeme = "windows" if sys.platform == "win32" else "linux"
 
     def capture(nom):
+        depart = app.theme
+        for theme, suffixe in (("sombre", "-sombre"), ("clair", "")):
+            app._appliquer_theme(theme)
+            app.update()
+            time.sleep(.2)
+            photographier(nom + suffixe)
+        app._appliquer_theme(depart)
+
+    def photographier(nom):
         app.update()
         x, y, w, h = app.winfo_rootx(), app.winfo_rooty(), app.winfo_width(), app.winfo_height()
         chemin = os.path.join(dossier, f"{nom}-{systeme}.png")

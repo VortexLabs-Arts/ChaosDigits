@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import base64
+import contextlib
 import hashlib
 import hmac
 import re
@@ -32,11 +33,20 @@ def _alphabet_valide(alphabet, lang):
     raise ValueError(texte("err_alphabet", lang))
 
 
+def _texte_valide(valeur, lang):
+    if not isinstance(valeur, str):
+        raise TypeError(texte("err_motif_type", lang))
+    if any("\ud800" <= c <= "\udfff" for c in valeur):
+        raise ValueError(texte("err_motif_type", lang))
+
+
 def _nombre_valide(n, lang):
     if isinstance(n, bool) or not isinstance(n, int):
         raise TypeError(texte("err_n_type", lang))
     if n < 1:
         raise ValueError(texte("err_n_min", lang))
+    if n > 10000000:
+        raise ValueError(texte("err_n_max", lang))
 
 
 def _analyser(motif):
@@ -69,10 +79,14 @@ def _analyser(motif):
     return "".join(modele), nb_x, numero, "".join(forme)
 
 
-def motif_simple(prefixe="", separateur="-", longueur=5):
+def motif_simple(prefixe="", separateur="-", longueur=5, lang=None):
     """Build a pattern from the 3 simple fields: motif_simple("PROMO", "-", 5) -> "PROMO-XXXXX"."""
+    _texte_valide(prefixe, lang)
+    _texte_valide(separateur, lang)
+    if isinstance(longueur, bool) or not isinstance(longueur, int) or longueur < 1:
+        raise ValueError(texte("err_length", lang))
     if longueur <= 6 or not separateur:
-        taille = max(1, longueur)
+        taille = longueur
     else:
         taille = next((t for t in (5, 4, 3) if longueur % t == 0), 5)
     groupes = [taille] * (longueur // taille) + ([longueur % taille] if longueur % taille else [])
@@ -117,16 +131,23 @@ def _table_controle(alphabet):
     return table
 
 
+_EQUIVALENTS = {
+    "chiffres": ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "29215859637068312374404105"),
+    "lettres": ("0123456789OI", "HNPRTUVWXYKM"),
+    "alnum": ("01OI", "KM75"),
+}
+_INDEX = {nom: dict(zip(s + _EQUIVALENTS[nom][0], map(s.index, s + _EQUIVALENTS[nom][1])))
+          for nom, s in ALPHABETS.items()}
+
+
 def _reste_controle(texte_code, alphabet):
     table, index, r = _table_controle(alphabet), _INDEX[alphabet], 0
-    for c in texte_code:
-        i = index.get(c)
-        if i is not None:
-            r = table[r][i]
+    for c in texte_code.upper():
+        if c in index:
+            r = table[r][index[c]]
+        elif c.isalnum():
+            r = table[r][ord(c) % len(table)]
     return r
-
-
-_INDEX = {nom: {c: i for i, c in enumerate(s)} for nom, s in ALPHABETS.items()}
 
 
 def caractere_controle(texte_code, alphabet="alnum"):
@@ -134,17 +155,37 @@ def caractere_controle(texte_code, alphabet="alnum"):
     return ALPHABETS[alphabet][_reste_controle(texte_code, alphabet)]
 
 
-def verify(code_a_verifier, alphabet="alnum"):
+_FORME_MEMORABLE = re.compile(r"[\W_]*([a-z]+(?:[\W_]+[a-z]+)*)[\W_]*[0-9]{4}[\W_]*[0-9]")
+
+
+def _mots_connus(code_memorable, prefixe):
+    prefixe = prefixe.strip().lower()
+    code_memorable = code_memorable.lower()
+    forme = _FORME_MEMORABLE.fullmatch(code_memorable[len(prefixe):])
+    if forme is None or not code_memorable.startswith(prefixe):
+        return False
+    mots = re.split(r"[\W_]+", forme.group(1))
+    for liste in MOTS.values():
+        liste = set(liste.split())
+        if 2 <= len(mots) <= 3 and liste.issuperset(mots):
+            return True
+        if len(mots) == 1 and re.fullmatch("(?:%s){2,3}" % "|".join(liste), mots[0]):
+            return True
+    return False
+
+
+def verify(code_a_verifier, alphabet="alnum", *, memorable=False, prefix=None):
     """Check the check character of a code: verify("EKL-7K3P-F") -> True or False.
 
-    alphabet: the one used to create the code ("alnum" by default, "digits" for memorable codes).
+    alphabet: the one used to create the code ("alnum" by default). Upper and lower case count as the same letter.
+    memorable=True: for codes made with memorable=True (prefix is their prefix): every word must be in the word lists.
     """
-    alphabet = _alphabet_valide(alphabet, None)
+    alphabet = "chiffres" if memorable else _alphabet_valide(alphabet, None)
     if not isinstance(code_a_verifier, str):
         return False
     code_a_verifier = code_a_verifier.strip()
-    utiles = sum(1 for c in code_a_verifier if c in _INDEX[alphabet])
-    return utiles >= 2 and _reste_controle(code_a_verifier, alphabet) == 0
+    return (sum(map(str.isalnum, code_a_verifier)) >= 2 and _reste_controle(code_a_verifier, alphabet) == 0
+            and (not memorable or _mots_connus(code_a_verifier, prefix or "")))
 
 
 _MOTS_GENANTS = (
@@ -289,14 +330,15 @@ def _verifier_options(motif, n, alphabet, check, start, memorable, words, sep, m
     if isinstance(start, bool) or not isinstance(start, int) or start < 0:
         raise ValueError(texte("err_start", lang))
     if memorable:
-        if words not in (2, 3):
+        if not isinstance(words, int) or words not in (2, 3):
             raise ValueError(texte("err_words", lang))
-        if motif is not None and not isinstance(motif, str) or not isinstance(sep, str):
-            raise TypeError(texte("err_motif_type", lang))
+        _texte_valide("" if motif is None else motif, lang)
+        _texte_valide(sep, lang)
+        if check and any(map(str.isalnum, sep)):
+            raise ValueError(texte("err_sep", lang))
         return None
     alphabet = _alphabet_valide(alphabet, lang)
-    if not isinstance(motif, str):
-        raise TypeError(texte("err_motif_type", lang))
+    _texte_valide(motif, lang)
     modele, nb_x, numero, forme = _analyser(motif)
     if nb_x == 0:
         raise ValueError(texte("err_no_x", lang))
@@ -309,42 +351,35 @@ def _verifier_options(motif, n, alphabet, check, start, memorable, words, sep, m
 def _generer(motif, n, alphabet, safe, check, registre, start, memorable, mots, sep, lang, mode):
     lang = langue(lang) if lang is not None else "en"
     analyse = _verifier_options(motif, n, alphabet, check, start, memorable, mots, sep, mode, lang)
-    base = None
-    if registre not in (None, False):
-        from .registry import Registre, registre_par_defaut
-        try:
-            base = Registre(registre)
-        except Exception as e:
-            chemin = registre_par_defaut() if registre is True else registre
-            raise ValueError(texte("err_registry", lang, chemin=chemin, erreur=e)) from None
-    try:
-        if mode == "chaos":
-            from . import chaos
-            tirage = chaos.tirage()
+    if mode == "chaos":
+        from . import chaos
+        tirage = chaos.tirage()
+    else:
+        tirage = TIRAGE_SUR
+    if registre in (None, False):
+        contexte = contextlib.nullcontext()
+    else:
+        from .registry import ouvrir_registre
+        contexte = ouvrir_registre(registre, lang)
+    with contexte as base, _VERROU:
+        if memorable:
+            cle = "memorable:" + (motif or "") + sep + str(mots) + (":C" if check else "")
+            sortie = _memorables(tirage, motif, n, mots, sep, check, base, lang)
         else:
-            tirage = TIRAGE_SUR
-        with _VERROU:
-            if memorable:
-                cle = "memorable:" + (motif or "") + sep + str(mots) + (":C" if check else "")
-                sortie = _memorables(tirage, motif, n, mots, sep, check, base, lang)
+            alphabet, modele, nb_x, numero, forme, total = analyse
+            cle = alphabet + ":" + motif + (":C" if check else "")
+            if numero:
+                sortie = _numerotes(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base,
+                                    start, lang)
             else:
-                alphabet, modele, nb_x, numero, forme, total = analyse
-                cle = alphabet + ":" + motif + (":C" if check else "")
-                if numero:
-                    sortie = _numerotes(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base,
-                                        start, lang)
-                else:
-                    utilises = base.compter(cle) if base else 0
-                    if n > total - 1 - utilises:
-                        raise ValueError(texte("err_full", lang))
-                    sortie = _uniques(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total,
-                                      utilises, lang)
+                utilises = base.compter(cle) if base else 0
+                if n > total - 1 - utilises:
+                    raise ValueError(texte("err_full", lang))
+                sortie = _uniques(tirage, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total,
+                                  utilises, lang)
         if base:
             base.ajouter(sortie, cle)
-        return sortie
-    finally:
-        if base:
-            base.fermer()
+    return sortie
 
 
 def _uniques(m, modele, nb_x, forme, motif, n, alphabet, safe, check, base, total, utilises, lang):
@@ -478,15 +513,11 @@ def codes(motif=None, n=1, alphabet="alnum", *, safe=True, check=False, registry
 def exemple(motif=None, alphabet="alnum", *, check=False, start=1, memorable=False, words=2, sep="-", lang=None):
     """Return the example code, always the same for a pattern: codes() never returns it."""
     lang = langue(lang) if lang is not None else "en"
+    analyse = _verifier_options(motif, 1, alphabet, check, start, memorable, words, sep, "secure", lang)
     if memorable:
         mots = EXEMPLE_MOTS.get(lang, EXEMPLE_MOTS["en"])[:words]
         c = (motif + sep if motif else "") + sep.join(list(mots) + [EXEMPLE_NOMBRE])
         return c + (sep or "-") + caractere_controle(c, "chiffres") if check else c
-    alphabet = _alphabet_valide(alphabet, lang)
-    if not isinstance(motif, str):
-        raise TypeError(texte("err_motif_type", lang))
-    modele, nb_x, _numero, _forme = _analyser(motif)
-    if nb_x == 0:
-        raise ValueError(texte("err_no_x", lang))
+    alphabet, modele, nb_x = analyse[:3]
     c = modele.format(*_remplissage(alphabet, nb_x), N=start)
     return c + _separateur_controle(motif) + caractere_controle(c, alphabet) if check else c

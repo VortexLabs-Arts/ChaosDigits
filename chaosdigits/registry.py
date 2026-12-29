@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
+import contextlib
 import os
 import sys
 import time
+
+from .i18n import texte
 
 
 def dossier_donnees():
@@ -22,12 +25,21 @@ class Registre:
 
     def __init__(self, chemin=None):
         import sqlite3
+        prive = chemin in (None, True) and os.name == "posix"
         self.chemin = os.fspath(chemin) if chemin not in (None, True) else registre_par_defaut()
         dossier = os.path.dirname(os.path.abspath(self.chemin))
         os.makedirs(dossier, exist_ok=True)
+        if prive:
+            os.chmod(dossier, 0o700)
+            os.close(os.open(self.chemin, os.O_CREAT | os.O_RDWR, 0o600))
+            os.chmod(self.chemin, 0o600)
         self.base = sqlite3.connect(self.chemin, timeout=10)
-        self.base.execute("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, motif TEXT, date TEXT)")
-        self.base.execute("CREATE INDEX IF NOT EXISTS codes_motif ON codes (motif)")
+        try:
+            self.base.execute("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, motif TEXT, date TEXT)")
+            self.base.execute("CREATE INDEX IF NOT EXISTS codes_motif ON codes (motif)")
+        except sqlite3.Error:
+            self.base.close()
+            raise
 
     def compter(self, motif=None):
         if motif is None:
@@ -44,20 +56,64 @@ class Registre:
 
     def ajouter(self, liste, motif):
         date = time.strftime("%Y-%m-%d %H:%M:%S")
-        with self.base:
-            self.base.executemany("INSERT OR IGNORE INTO codes VALUES (?, ?, ?)", [(c, motif, date) for c in liste])
+        self.base.executemany("INSERT INTO codes VALUES (?, ?, ?)", [(c, motif, date) for c in liste])
 
     def vider(self):
-        with self.base:
-            self.base.execute("DELETE FROM codes")
+        self.base.execute("DELETE FROM codes")
 
     def fermer(self):
         self.base.close()
 
 
-def vider_registre(chemin=None):
-    registre = Registre(chemin)
+class RegistreAbime(ValueError):
+    pass
+
+
+@contextlib.contextmanager
+def ouvrir_registre(chemin, lang=None):
+    import sqlite3
+    registre = None
     try:
-        registre.vider()
+        registre = Registre(chemin)
+        registre.base.execute("BEGIN IMMEDIATE")
+        with registre.base:
+            yield registre
+    except (sqlite3.Error, OSError, TypeError, ValueError) as e:
+        if registre is not None and isinstance(e, (TypeError, ValueError)):
+            raise
+        defaut = chemin in (None, True)
+        chemin = registre_par_defaut() if defaut else chemin
+        if type(e) is sqlite3.DatabaseError:
+            cle = "err_registry_damaged" if defaut else "err_registry_file"
+            raise RegistreAbime(texte(cle, lang, chemin=chemin)) from None
+        cle = "err_registry_busy" if "locked" in str(e) else "err_registry"
+        raise ValueError(texte(cle, lang, chemin=chemin, erreur=e)) from None
     finally:
-        registre.fermer()
+        if registre is not None:
+            registre.fermer()
+
+
+def vider_registre(chemin=None, lang=None):
+    """Forget every code of the registry. A damaged file is kept next to the new one, under another name."""
+    try:
+        with ouvrir_registre(chemin, lang) as registre:
+            sain = registre.base.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok"
+            if sain:
+                registre.vider()
+    except RegistreAbime:
+        sain = False
+    if not sain:
+        abime = os.fspath(chemin) if chemin not in (None, True) else registre_par_defaut()
+        garde = nom = abime + time.strftime(".damaged-%Y%m%d-%H%M%S")
+        numero = 1
+        while os.path.exists(garde):
+            numero += 1
+            garde = f"{nom}-{numero}"
+        try:
+            for suffixe in ("-journal", "-wal", "-shm", ""):
+                if os.path.exists(abime + suffixe):
+                    os.replace(abime + suffixe, garde + suffixe)
+        except OSError as e:
+            raise ValueError(texte("err_registry", lang, chemin=abime, erreur=e)) from None
+        with ouvrir_registre(chemin, lang):
+            pass

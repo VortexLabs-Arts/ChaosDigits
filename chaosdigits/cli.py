@@ -3,16 +3,20 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 
-from .core import ALIAS_ALPHABETS, ALPHABETS, codes, verify
-from .export import csv_texte
+from .core import ALIAS_ALPHABETS, ALPHABETS, codes, exemple, verify
+from .export import csv_texte, verifier_taille_xlsx, xlsx_octets
 from .i18n import LANGUES, TEXTES, texte
-from .qr import nom_fichier_qr, qr_png
+from .qr import nom_fichier_qr, qr_matrice, qr_png
+from .registry import registre_par_defaut
+from .words import MOTS
 
 USAGE = ('chaosdigits "PATTERN" [-n N] [--alphabet digits|letters|alnum] [--check] [--start N] [--no-filter]\n'
-         '                   [--registry [FILE]] [--json | --csv] [-o FILE] [--qr FOLDER] [--chaos] [--lang LANG]\n'
+         '                   [--registry [FILE]] [--json | --csv | --xlsx] [-o FILE] [--qr FOLDER] [--chaos]\n'
+         '                   [--lang LANG]\n'
          '       chaosdigits --memorable [PREFIX] [-n N] [--words 2|3]\n'
-         '       chaosdigits --verify CODE [--alphabet ...]\n'
+         '       chaosdigits --verify CODE [--alphabet ... | --memorable [PREFIX]]\n'
          '       chaosdigits --web [--port PORT] [--host ADDRESS --allow-remote] [--chaos] [--no-browser] [--no-effects]\n'
          '       chaosdigits --diagnostic')
 
@@ -49,15 +53,59 @@ def _lang_argv(argv):
     return "en"
 
 
-def _ecrire(texte_sortie, flux):
+def _ecrire(texte_sortie, lang):
+    flux = sys.stdout
     try:
-        flux.write(texte_sortie)
+        try:
+            flux.write(texte_sortie)
+        except UnicodeEncodeError:
+            flux.buffer.write(texte_sortie.encode("utf-8"))
         flux.flush()
-    except UnicodeEncodeError:
-        flux.buffer.write(texte_sortie.encode("utf-8"))
-        flux.flush()
-    except BrokenPipeError:
+    except OSError as e:
         os.dup2(os.open(os.devnull, os.O_WRONLY), flux.fileno())
+        if not isinstance(e, BrokenPipeError):
+            message = texte("cli_write_error", lang, file="stdout", error=e.strerror)
+            print(texte("cli_error", lang, message=message), file=sys.stderr)
+            return 1
+    return 0
+
+
+def _plus_long_code(args, lang):
+    if args.memorable:
+        mot = max(MOTS.get(lang, MOTS["en"]).split(), key=len)
+        return "-".join([args.motif or ""] + [mot] * args.words + ["0000"] + ["0"] * args.check)
+    return exemple(args.motif, args.alphabet, check=args.check, start=args.start + args.nombre - 1, lang=lang)
+
+
+def _meme_fichier(a, b):
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def _est_une_base(chemin):
+    if not os.path.isfile(chemin):
+        return False
+    try:
+        with open(chemin, "rb") as f:
+            return f.read(16) == b"SQLite format 3\0"
+    except OSError:
+        return False
+
+
+def _verifier_ecriture(chemin):
+    reel = os.path.realpath(chemin)
+    existe = os.path.exists(chemin) or os.path.exists(reel)
+    if not existe or os.path.isfile(reel) or os.path.isdir(reel):
+        open(reel, "ab").close()
+        if not existe:
+            os.remove(reel)
+
+
+def _verifier_dossier(chemin):
+    os.makedirs(chemin, exist_ok=True)
+    tempfile.TemporaryFile(dir=chemin).close()
 
 
 def main(argv=None):
@@ -110,6 +158,7 @@ def _principal(argv):
     f = p.add_mutually_exclusive_group()
     f.add_argument("--json", action="store_true", help=t("cli_h_json"))
     f.add_argument("--csv", action="store_true", help=t("cli_h_csv"))
+    f.add_argument("--xlsx", action="store_true", help=t("cli_h_xlsx"))
     p.add_argument("-o", "--sortie", "--output", metavar="FILE", help=t("cli_h_output"))
     p.add_argument("--qr", metavar="FOLDER", help=t("cli_h_qr"))
     p.add_argument("--chaos", action="store_true", help=t("cli_h_chaos"))
@@ -133,9 +182,8 @@ def _principal(argv):
         diagnostic(lang)
         return 0
     if args.verify is not None:
-        valide = verify(args.verify, args.alphabet)
-        print(t("cli_valid" if valide else "cli_invalid"))
-        return 0 if valide else 1
+        valide = verify(args.verify, args.alphabet, memorable=args.memorable, prefix=args.motif)
+        return _ecrire(t("cli_valid" if valide else "cli_invalid") + "\n", lang) or int(not valide)
     if args.web:
         from .ui.theme import effets_forces
         from .web import servir_web
@@ -146,12 +194,28 @@ def _principal(argv):
             return erreur(e)
     if args.motif is None and not args.memorable:
         p.error(t("cli_missing"))
+    if args.xlsx and not args.sortie:
+        p.error(t("cli_xlsx_file"))
+    registres = [registre_par_defaut()] + [args.registry] * isinstance(args.registry, str)
+    if args.sortie and (_est_une_base(args.sortie) or any(_meme_fichier(args.sortie, r) for r in registres)):
+        return erreur(t("cli_output_registry", file=args.sortie))
     try:
+        if args.xlsx or args.qr:
+            plus_long = _plus_long_code(args, lang)
+        if args.xlsx:
+            verifier_taille_xlsx(args.nombre, len(plus_long), lang)
+        if args.qr:
+            qr_matrice(plus_long, lang)
+        for chemin, verifier in ((args.qr, _verifier_dossier), (args.sortie, _verifier_ecriture)):
+            if chemin:
+                verifier(chemin)
         liste = codes(args.motif, args.nombre, args.alphabet, safe=not args.no_filter, check=args.check,
                       registry=args.registry, start=args.start, memorable=args.memorable, words=args.words,
                       lang=lang, mode="chaos" if args.chaos else "secure")
     except (TypeError, ValueError) as e:
         return erreur(e)
+    except OSError as e:
+        return erreur(t("cli_write_error", file=chemin, error=e.strerror))
     if args.json:
         texte_sortie = json.dumps(liste, ensure_ascii=False) + "\n"
     elif args.csv and args.sortie:
@@ -173,10 +237,12 @@ def _principal(argv):
         print(t("cli_qr_written", n=len(liste), folder=args.qr), file=sys.stderr)
     if args.sortie:
         try:
-            with open(args.sortie, "w", encoding="utf-8-sig" if args.csv else "utf-8", newline="") as fichier:
-                fichier.write(texte_sortie)
+            with open(args.sortie, "wb") as fichier:
+                fichier.write(xlsx_octets(liste, lang) if args.xlsx else
+                              texte_sortie.encode("utf-8-sig" if args.csv else "utf-8", "surrogatepass"))
         except OSError as e:
             return erreur(t("cli_write_error", file=args.sortie, error=e.strerror))
+        except ValueError as e:
+            return erreur(e)
         return 0
-    _ecrire(texte_sortie, sys.stdout)
-    return 0
+    return _ecrire(texte_sortie, lang)

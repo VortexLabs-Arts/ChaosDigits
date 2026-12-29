@@ -5,7 +5,7 @@ import time
 import tkinter.font as tkfont
 from collections import deque
 
-from .theme import GLYPHES_POISSON, MONO, POISSONS, THEME as T
+from .theme import GLYPHES_POISSON, MONO, POISSONS, THEMES
 
 
 def largeur_poisson(u):
@@ -35,15 +35,16 @@ class Poisson:
 
 class Aquarium:
 
-    def __init__(self, toile, quand_lent):
+    def __init__(self, toile, quand_lent, theme, haut):
         self.toile = toile
         self.quand_lent = quand_lent
+        self.couleurs, self.teintes = THEMES[theme], POISSONS[theme]
         self.police = tkfont.Font(family=MONO, size=10)
         self.cw = max(6, self.police.measure("M"))
         self.ch = self.police.metrics("linespace") + 2
         self.k = self.ch / self.cw
         self.cols = self.rows = 0
-        self.haut = int(math.ceil(80 / self.ch))
+        self.haut = math.ceil(haut / self.ch)
         self.mode = "aucun"
         self.poissons, self.bulles = [], []
         self.avant, self.items, self.libres = {}, {}, []
@@ -54,12 +55,23 @@ class Aquarium:
         self.couts = deque(maxlen=60)
         toile.bind("<Configure>", self._taille_changee, add="+")
 
-    def _fond(self, c, r):
-        if c % 16 == 0 and r % 8 == 0:
-            return "+", T["grille_forte"]
-        if c % 4 == 0 and r % 2 == 0:
-            return "·", T["grille"]
-        return None
+    def _dessiner_grille(self):
+        self.toile.delete("grille")
+        for r in range(0, self.rows, 2):
+            motifs = {"grille": "·   "}
+            if r % 8 == 0:
+                motifs = {"grille": "    ·   ·   ·   ", "grille_forte": "+" + " " * 15}
+            for couleur, motif in motifs.items():
+                texte = (motif * (self.cols // len(motif) + 1))[:self.cols]
+                self.toile.create_text(0, r * self.ch + self.ch / 2, anchor="w", text=texte,
+                                       fill=self.couleurs[couleur], font=self.police, tags="grille")
+        self.toile.tag_lower("grille")
+
+    def colorer(self, theme):
+        self.couleurs, self.teintes = THEMES[theme], POISSONS[theme]
+        self._dessiner_grille()
+        if self.mode != "aucun":
+            self.rendu(0)
 
     def _taille_changee(self, _evt):
         if self.minuteur_taille:
@@ -77,9 +89,12 @@ class Aquarium:
             self._cacher(cle)
         self.avant = {}
         self._calculer_masque()
+        self._dessiner_grille()
         for f in self.poissons:
-            f.x = min(max(f.x, 2), cols - 2)
-            f.y = min(max(f.y, (self.haut + 2) * self.k), (rows - 2) * self.k)
+            x = min(max(f.x, 2), cols - 2)
+            y = min(max(f.y, (self.haut + 2) * self.k), (rows - 2) * self.k)
+            f.trace = [(tx + x - f.x, ty + y - f.y) for tx, ty in f.trace]
+            f.x, f.y = x, y
         if self.mode != "aucun":
             self.rendu(0)
 
@@ -99,14 +114,6 @@ class Aquarium:
         self.masque = masque
         for cle in [c for c in self.items if masque[c]]:
             self._cacher(cle)
-        self.toile.delete("grille")
-        for r in range(0, rows, 2):
-            for c in range(0, cols, 4):
-                fond = self._fond(c, r)
-                if fond and not masque[r * cols + c]:
-                    self.toile.create_text(c * self.cw + self.cw / 2, r * self.ch + self.ch / 2, text=fond[0],
-                                           fill=fond[1], font=self.police, tags="grille")
-        self.toile.tag_lower("grille")
 
     def _cacher(self, cle):
         paire = self.items.pop(cle)
@@ -213,7 +220,7 @@ class Aquarium:
         f.a = math.atan2(math.sin(f.a), math.cos(f.a))
         v = f.v * (.85 + .15 * math.sin(self.temps * 1.3 + f.phi))
         f.x += math.cos(f.a) * v * dt
-        f.y += math.sin(f.a) * v * dt
+        f.y = max(f.y + math.sin(f.a) * v * dt, (self.haut + 1.7) * k)
         tx, ty = f.trace[0]
         if math.hypot(f.x - tx, f.y - ty) >= .5:
             f.trace.insert(0, (f.x, f.y))
@@ -265,7 +272,7 @@ class Aquarium:
     def rendu(self, dt):
         self.temps += dt
         cols, rows, k = self.cols, self.rows, self.k
-        etats, cases = {}, {}
+        etats, cases, couleurs = {}, {}, self.couleurs
         for f in self.poissons:
             self._diriger(f, dt)
         if self.mode == "complets":
@@ -286,13 +293,13 @@ class Aquarium:
                 restantes.append(b)
                 if 0 <= c < cols and r < rows:
                     glyphe = "·" if b[3] < 1.2 else "°" if b[3] < 2.6 else "o"
-                    etats[r * cols + c] = (glyphe, T["bulle_douce"] if glyphe == "·" else T["bulle"], T["fond"])
+                    etats[r * cols + c] = (glyphe, couleurs["bulle_douce" if glyphe == "·" else "bulle"], couleurs["fond"])
             self.bulles = restantes
         for f in self.poissons:
             self._poser(cases, f)
         glyphes = GLYPHES_POISSON
         for cle, (niveau, couleur) in cases.items():
-            fonds, devants = POISSONS[couleur]
+            fonds, devants = self.teintes[couleur]
             c, r = cle % cols, cle // cols
             glyphe = "o" if niveau == 4 else glyphes[(c * 7 + r * 13) % len(glyphes)]
             etats[cle] = (glyphe, devants[niveau], fonds[niveau])

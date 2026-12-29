@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import contextlib
 import hmac
 import json
 import os
@@ -9,126 +10,131 @@ import threading
 
 from .core import LONGUEURS, SEPARATEURS, codes, exemple, motif_simple, verify
 from .details import traduire_detail
-from .export import csv_texte
+from .export import csv_texte, xlsx_octets
 from .i18n import LANGUES, LANGUES_RTL, NOMS_LANGUES, TEXTES, texte
 from .qr import qr_png, qr_zip
 from .registry import vider_registre
-from .ui.theme import EFFETS, GLYPHES_POISSON, MAX_CODES_INTERFACE, POISSONS, PRESET_DEFAUT, PRESETS, THEME
+from .ui.theme import (CHOIX_THEME, EFFETS, GLYPHES_POISSON, MAX_CODES_INTERFACE, POISSONS, PRESET_DEFAUT, PRESETS,
+                       THEMES)
 
 PAGE_WEB = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark"><title>ChaosDigits</title>
+<meta name="color-scheme" content="light dark"><title>ChaosDigits</title>
 <style>
 /*THEME*/
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--fond);color:var(--texte);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Noto Sans","Noto Sans Arabic","Noto Sans Devanagari","Noto Sans CJK SC",sans-serif}
-.mono,input.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;direction:ltr;unicode-bidi:isolate}
+.mono,input.mono,#codes{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
+.mono,input.mono{direction:ltr;unicode-bidi:isolate}
 #aquarium{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
-main{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:22px 16px 48px;transition:opacity .2s ease-out}
+main{position:relative;z-index:1;max-width:820px;overflow-wrap:anywhere;margin:0 auto;padding:22px 16px 48px;transition:opacity .2s ease-out}
 main.change{opacity:.35;transition:none}
 .tete{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-h1{font:700 30px/1.1 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;margin:0;letter-spacing:.5px;direction:ltr}
-h1 b{color:var(--primaire)}
-.sous{color:var(--texte-doux);margin:2px 0 0}
+h1{font-size:30px;line-height:1.1;margin:0;direction:ltr}
+h1 b{color:var(--texte-doux)}
+.sous{color:var(--texte-doux);margin:0;padding-top:2px}
+h1,.sous{width:fit-content;background:var(--fond)}
 .langue{position:relative;flex:none}
-#btn-langue{display:flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 9px;border-radius:20px;background:var(--carte);border:1px solid var(--bordure);font-weight:700;letter-spacing:.5px;transition:border-color .12s,transform .12s}
-#btn-langue:hover{border-color:var(--primaire);transform:translateY(-1px)}
-#btn-langue svg{width:22px;height:22px;display:block}
-#menu-langue{position:absolute;top:46px;inset-inline-start:0;z-index:6;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:6px;min-width:170px;box-shadow:0 12px 30px #0008;display:none}
+#btn-langue{display:flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 9px;border-radius:6px;background:var(--carte);border:1px solid var(--ligne);font-weight:700;letter-spacing:.5px;transition:background .12s}
+#btn-langue svg{width:22px;height:22px;display:block;color:var(--texte-doux)}
+#menu-langue{position:absolute;top:46px;inset-inline-start:0;z-index:6;background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:6px;min-width:170px;display:none}
 #menu-langue.ouvert{display:block;animation:apparait .12s ease-out}
 @keyframes apparait{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-#menu-langue button{display:flex;justify-content:space-between;gap:16px;width:100%;background:none;border:0;border-radius:8px;padding:7px 10px;text-align:start}
-#menu-langue button:hover,#menu-langue button.actif{background:#16213A;color:var(--primaire-survol)}
+#menu-langue button{display:flex;justify-content:space-between;gap:16px;width:100%;background:none;border:1px solid transparent;border-radius:6px;padding:6px 9px;text-align:start}
+#menu-langue button.actif{border-color:var(--accent)}
 #menu-langue small{color:var(--texte-doux);font-family:ui-monospace,Consolas,monospace}
-.carte{background:var(--carte);border:1px solid var(--bordure);border-radius:14px;padding:16px;margin-bottom:14px}
-.presets{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-bottom:14px}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:8px;padding:16px;margin-bottom:14px}
+.presets{display:grid;grid-template-columns:repeat(7,minmax(min-content,1fr));overflow-wrap:normal;gap:7px;margin-bottom:14px}
 button{font:inherit;color:inherit;cursor:pointer}
-.preset{background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:12px 4px;font-weight:600;font-size:14px;line-height:1.2;transition:transform .12s,border-color .12s,background .12s}
-.preset:hover{transform:translateY(-2px);border-color:var(--primaire)}
-.preset.actif{background:#0E2633;border-color:var(--primaire);color:var(--primaire-survol)}
+#btn-langue:hover,.preset:hover,.bouton:hover,.segments button:hover,#codes button:hover,#menu-langue button:hover,.sous-menu button:hover{background:var(--survol)}
+.preset{background:var(--carte);border:1px solid var(--ligne);border-radius:6px;padding:12px 10px;font-weight:600;font-size:14px;line-height:1.2;transition:border-color .12s,background .12s}
+.preset.actif{border-color:var(--accent)}
 .ligne{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin:8px 0}
-.ligne>span:first-child{color:var(--texte-doux)}
-input,select{background:var(--champ);border:1px solid var(--bordure);color:var(--texte);border-radius:9px;padding:9px 11px;font:inherit;min-width:0}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--primaire);outline-offset:2px}
-.champs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.ligne>:first-child{color:var(--texte-doux)}
+input,select{background:var(--carte);border:1px solid var(--bord);color:var(--texte);border-radius:6px;padding:9px 11px;font:inherit;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.champs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.champs span{white-space:nowrap}
+.champs input,.champs select{height:42px}
 .champs label{display:flex;flex-direction:column;gap:4px;color:var(--texte-doux);font-size:13px}
-#prefixe{width:150px;font-size:16px}
-#motif{width:260px;font-size:16px}
-.exemple{flex:1;min-width:190px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--texte-doux)}
-.exemple output{font-style:italic;color:#7D8DA6;font-size:17px;padding:8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.exemple output.erreur{color:var(--erreur);font-style:normal;font-size:14px;white-space:normal}
-.segments{display:inline-flex;border:1px solid var(--bordure);border-radius:9px;overflow:hidden;width:max-content}
-.segments button{background:var(--champ);border:0;padding:8px 14px;transition:background .12s}
-.segments button+button{border-inline-start:1px solid var(--bordure)}
-.segments button:hover{background:#16213A}
-.segments button.actif{background:var(--secondaire);color:#fff}
+#prefixe{width:150px;max-width:100%;font-size:16px}
+#motif{width:260px;max-width:100%;font-size:16px}
+.exemple{flex:1 1 190px;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--texte-doux)}
+.exemple output{font-style:italic;color:var(--texte-doux);font-size:17px;line-height:22px;min-height:42px;padding:10px 2px;overflow-wrap:anywhere}
+.exemple output.erreur{color:var(--erreur);font-family:inherit;font-style:normal;font-size:14px;direction:inherit}
+.segments{display:inline-flex;gap:4px;width:max-content;max-width:100%}
+.segments button{flex:1 0 auto;background:var(--fond);border:1px solid var(--ligne);border-radius:6px;padding:8px 14px;transition:background .12s,border-color .12s}
+.segments button.actif{background:var(--carte);border-color:var(--accent)}
 .segments button:disabled{opacity:.45;cursor:default}
-.nombre{display:flex;gap:12px;align-items:center}
+.nombre{display:flex;gap:12px;align-items:center;min-width:0}
 .nombre input[type=number]{width:90px;text-align:center}
-.nombre input[type=range]{flex:1;accent-color:var(--primaire);padding:0;border:0;background:none}
-#generer{position:relative;display:block;width:100%;height:62px;border:0;border-radius:12px;margin:4px 0 14px;background:var(--primaire);color:var(--sur-primaire);font-weight:800;font-size:21px;letter-spacing:.3px;transition:background .12s}
-#generer::after{content:"";position:absolute;inset:-1px;border-radius:13px;border:2px solid var(--primaire);opacity:0;pointer-events:none;animation:pouls 2.6s ease-out infinite;will-change:transform,opacity}
-#generer:hover{background:var(--primaire-survol)}
-#generer:hover::after{animation-play-state:paused;opacity:0}
-@keyframes pouls{0%{transform:scale(1,1);opacity:.55}70%,100%{transform:scale(1.02,1.16);opacity:0}}
+.nombre input[type=range]{flex:1;accent-color:var(--texte);padding:0;border:0;background:none}
+#generer{display:block;width:100%;height:62px;border:0;border-radius:6px;margin:4px 0 14px;background:var(--texte);color:var(--sur-principal);font-weight:700;font-size:21px;transition:background .12s}
+#generer:hover{background:var(--principal-survol)}
+[aria-disabled=true]{opacity:.7;cursor:progress}
 .resultats-tete{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .resultats-tete .info{flex:1;color:var(--texte-doux);min-width:160px}
-.bouton{background:var(--champ);border:1px solid var(--bordure);border-radius:9px;padding:8px 13px;transition:border-color .12s,color .12s}
-.bouton:hover{border-color:var(--primaire);color:var(--primaire-survol)}
+.bouton{background:var(--carte);border:1px solid var(--ligne);border-radius:6px;padding:8px 13px;transition:background .12s}
 a.bouton{display:inline-block;text-decoration:none;color:inherit;margin-top:4px}
 .deroulant{position:relative}
-.sous-menu{position:absolute;top:40px;inset-inline-end:0;z-index:6;background:var(--carte);border:1px solid var(--bordure);border-radius:10px;padding:5px;min-width:200px;box-shadow:0 12px 30px #0008;display:none}
+.sous-menu{position:absolute;top:40px;inset-inline-end:0;z-index:6;background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:5px;min-width:200px;display:none}
 .sous-menu.ouvert{display:block;animation:apparait .12s ease-out}
-.sous-menu button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:7px;padding:7px 10px}
-.sous-menu button:hover{background:#16213A;color:var(--primaire-survol)}
+.sous-menu button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:6px;padding:7px 10px}
 .zone-codes{display:flex;gap:12px}
-#codes{flex:1;list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;align-content:start}
+#codes{flex:1;list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;font-size:15px;grid-template-columns:repeat(auto-fill,minmax(min(max(230px,var(--longueur,0)*1ch + 68px),100%),1fr));gap:6px;align-content:start}
 #codes li{display:flex;gap:4px}
-#codes button.code{flex:1;min-width:0;text-align:start;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;padding:7px 10px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:border-color .1s,color .1s}
-#codes button.qr{flex:none;width:38px;background:var(--champ);border:1px solid var(--bordure);border-radius:8px;color:var(--texte-doux);font-size:11px;font-weight:700;transition:border-color .1s,color .1s}
-#codes button:hover{border-color:var(--primaire);color:var(--primaire-survol)}
+#codes button.code{flex:1;min-width:0;text-align:start;background:var(--carte);border:1px solid var(--ligne);border-radius:6px;padding:7px 10px;font-size:inherit;overflow-wrap:anywhere;transition:background .1s}
+#codes button.qr{flex:none;width:38px;background:var(--carte);border:1px solid var(--ligne);border-radius:6px;color:var(--texte-doux);font-size:11px;font-weight:700;transition:background .1s}
 #codes button.copie{border-color:var(--succes);color:var(--succes)}
 #codes li.cascade{animation:entree 90ms ease-out both}
 @keyframes entree{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 #billet{display:none;flex:none;width:210px;text-align:center}
 #billet.visible{display:block}
-#billet img{width:200px;height:200px;image-rendering:pixelated;border-radius:8px;background:#fff}
-#billet p{margin:6px 0;word-break:break-all}
-.vide{color:var(--texte-doux);padding:8px 2px}
-.repli{overflow:hidden;max-height:0;transition:max-height .15s ease-out;padding:0 16px;margin-top:-6px}
-.repli.ouvert{padding:6px 16px 16px}
-.repli:not(.ouvert){border-color:transparent;background:none}
+#billet img{width:200px;height:200px;image-rendering:pixelated;border-radius:6px;background:#fff}
+#billet p{margin:6px 0;overflow-wrap:anywhere}
+.repli{display:grid;grid-template-rows:0fr;visibility:hidden;padding:0 16px;margin-top:-6px;border-color:transparent;background:none;transition:grid-template-rows .15s ease-out}
+.repli>div{overflow:hidden;min-width:0;min-height:0}
+.repli.ouvert{grid-template-rows:1fr;visibility:visible;padding:6px 16px 16px;border-color:var(--ligne);background:var(--carte)}
 .repli h3{font-size:14px;margin:14px 0 6px;color:var(--texte-doux);font-weight:600}
-.option{display:flex;align-items:center;gap:9px;margin:9px 0}
-.option input[type=checkbox]{width:18px;height:18px;accent-color:var(--primaire)}
+.option{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:9px 0}
+label.option:has(input[type=checkbox]){flex-wrap:nowrap}
+.option input[type=checkbox]+label{max-width:calc(100% - 27px)}
+.option input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--accent)}
 .option input[type=number]{width:90px}
-#verifier{width:230px}
-#resultat-verif{font-weight:600}
-.lien{background:none;border:0;color:var(--primaire);padding:0;text-decoration:underline;text-underline-offset:3px}
+#verifier{width:230px;max-width:100%}
+#resultat-verif{font-weight:600;color:var(--erreur)}
+#resultat-verif.valide{color:var(--succes)}
+.lien{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;text-underline-offset:3px}
 #sources{width:100%;border-collapse:collapse;font-size:13px}
-#sources td{padding:3px 6px;border-top:1px solid var(--bordure);vertical-align:top}
+#sources td{padding:3px 6px;border-top:1px solid var(--ligne);vertical-align:top;overflow-wrap:anywhere}
 #sources td.ok{color:var(--succes);white-space:nowrap}#sources td.echec{color:var(--erreur);white-space:nowrap}
-#sources td.cat{color:var(--secondaire);font-weight:600;padding-top:9px}
+#sources td.mono{unicode-bidi:plaintext}
+#sources td.cat{font-weight:600;padding-top:9px}
 .note{color:var(--texte-doux);font-size:13px}
-#fenetre-qr{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center}
-#fenetre-qr.ouvert{display:flex;animation:apparait .12s ease-out}
-#fenetre-qr .carte{text-align:center;min-width:320px}
-#fenetre-qr img{width:300px;height:300px;image-rendering:pixelated;border-radius:8px;background:#fff;display:block;margin:6px auto 10px}
-#fenetre-qr .actions{display:flex;gap:8px;justify-content:center}
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 40px));background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:10px;z-index:9;transition:transform .15s ease-out;pointer-events:none}
+#fenetre-qr{padding:0;border:0;background:none;color:inherit;width:min(360px,100vw - 20px);max-width:none;max-height:calc(100vh - 20px);overflow:auto}
+#fenetre-qr[open]{animation:apparait .12s ease-out}
+#fenetre-qr::backdrop{background:var(--voile)}
+#fenetre-qr .carte{text-align:center;margin:0;overflow-wrap:anywhere}
+#fenetre-qr h3{margin:0 0 6px}
+#fenetre-qr p{margin:8px 0}
+#fenetre-qr img{width:min(300px,100%,max(130px,100vh - 190px));aspect-ratio:1;image-rendering:pixelated;border-radius:6px;background:#fff;display:block;margin:0 auto}
+#fenetre-qr .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.erreur-qr{color:var(--erreur)}
+.toast{position:fixed;left:50%;bottom:22px;width:max-content;max-width:calc(100vw - 20px);overflow-wrap:anywhere;transform:translate(-50%,calc(100% + 40px));background:var(--carte);border:1px solid var(--succes);color:var(--succes);padding:9px 18px;border-radius:8px;z-index:9;transition:transform .15s ease-out;pointer-events:none}
 .toast.visible{transform:translate(-50%,0)}
 .toast.erreur{border-color:var(--erreur);color:var(--erreur)}
 [hidden]{display:none!important}
 body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media (max-width:700px){.presets{grid-template-columns:repeat(2,1fr)}.ligne{grid-template-columns:1fr}.zone-codes{flex-direction:column}}
-</style></head>
+@media (max-width:700px){.presets{grid-template-columns:repeat(2,minmax(min-content,1fr))}.ligne{grid-template-columns:minmax(0,1fr)}.zone-codes{flex-direction:column}#billet{width:auto}.resultats-tete{position:relative}.deroulant{position:static}.sous-menu{top:100%;inset-inline:0}.segments{flex-wrap:wrap}h1{font-size:min(30px,8vw)}}
+</style>
+<script id="theme-garde">try { document.documentElement.dataset.theme = localStorage.getItem("chaosdigits.theme"); } catch (e) { }</script></head>
 <body>
 <canvas id="aquarium" aria-hidden="true"></canvas>
 <main id="principal">
 <div class="tete">
 <div class="langue"><button id="btn-langue" type="button" aria-haspopup="true" aria-expanded="false"><span id="globe"></span><span id="code-langue">EN</span></button>
-<div id="menu-langue" role="menu"></div></div>
+<div id="menu-langue" role="menu" aria-labelledby="btn-langue"></div></div>
 <div><h1>Chaos<b>Digits</b></h1><p class="sous" data-t="app_sous"></p></div>
 </div>
 <div class="presets" id="presets"></div>
@@ -146,49 +152,52 @@ body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animatio
 </div>
 <p class="note" id="aide-motif" data-t="custom_hint" hidden></p>
 <div class="ligne" id="ligne-types"><span data-t="characters"></span><div class="segments" id="types"></div></div>
-<label class="ligne"><span data-t="how_many"></span><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10"></span></label>
+<div class="ligne"><label for="nombre" id="nom-nombre" data-t="how_many"></label><span class="nombre"><input id="nombre" type="number" min="1" value="10"><input id="curseur" type="range" min="1" value="10" aria-labelledby="nom-nombre"></span></div>
 </section>
 <button id="generer" data-t="generate"></button>
 <section class="carte">
-<div class="resultats-tete"><span class="info" id="info"></span>
+<div class="resultats-tete"><span class="info" id="info" role="status"></span>
 <button class="bouton" id="tout" data-t="copy_all"></button>
-<div class="deroulant"><button class="bouton" id="btn-enregistrer" aria-haspopup="true"></button>
-<div class="sous-menu" id="menu-enregistrer"><button data-t="save_txt" data-format="txt"></button><button data-t="save_csv" data-format="csv"></button><button data-t="save_zip" data-format="zip"></button></div></div>
+<div class="deroulant"><button class="bouton" id="btn-enregistrer" aria-haspopup="true" aria-expanded="false"></button>
+<div class="sous-menu" id="menu-enregistrer" role="menu" aria-labelledby="btn-enregistrer"><button role="menuitem" data-t="save_txt" data-format="txt"></button><button role="menuitem" data-t="save_xlsx" data-format="xlsx"></button><button role="menuitem" data-t="save_csv" data-format="csv"></button><button role="menuitem" data-t="save_zip" data-format="zip"></button></div></div>
 <button class="bouton" id="btn-options" aria-expanded="false"></button>
 <button class="bouton" id="btn-details" aria-expanded="false"></button></div>
 <div class="zone-codes"><ul id="codes"></ul>
-<div id="billet"><img id="billet-img" alt=""><p class="mono" id="billet-code"></p><a class="bouton" id="billet-png" data-t="save_png" download></a></div></div>
+<div id="billet"><img id="billet-img" alt=""><p class="erreur-qr" id="billet-erreur" role="alert"></p><p class="mono" id="billet-code"></p><a class="bouton" id="billet-png" data-t="save_png" download></a></div></div>
 </section>
-<section class="carte repli" id="options" aria-hidden="true">
+<section class="carte repli" id="options"><div>
 <label class="option"><input type="checkbox" id="opt-filtre" checked><span data-t="opt_filter"></span></label>
 <label class="option"><input type="checkbox" id="opt-controle"><span data-t="opt_check"></span></label>
 <div class="option"><input type="checkbox" id="opt-unique"><label for="opt-unique" data-t="opt_unique"></label><button class="bouton" id="vider" data-t="clear_registry"></button></div>
 <label class="option"><span data-t="start_at"></span><input type="number" id="debut" min="0" value="1"></label>
-<div class="option"><span data-t="verify"></span><input id="verifier" class="mono" spellcheck="false" autocomplete="off"><output id="resultat-verif"></output></div>
+<div class="option"><label for="verifier" data-t="verify"></label><input id="verifier" class="mono" spellcheck="false" autocomplete="off" maxlength="300"><output id="resultat-verif"></output></div>
 <div class="option"><button class="lien" id="lien-motif"></button></div>
-</section>
-<section class="carte repli" id="details" aria-hidden="true">
+</div></section>
+<section class="carte repli" id="details"><div>
 <h3 data-t="effects"></h3>
 <div class="segments" id="effets"></div>
 <p class="note" id="note-effets"></p>
+<h3 data-t="theme"></h3>
+<div class="segments" id="themes"></div>
 <label class="option"><input type="checkbox" id="opt-chaos"><span data-t="chaos_mode"></span></label>
 <p class="note" data-t="chaos_note"></p>
 <h3 data-t="sources"></h3>
 <p class="note" id="bilan"></p>
 <table id="sources"></table>
-</section>
+</div></section>
 </main>
-<div id="fenetre-qr" role="dialog" aria-modal="true"><div class="carte"><h3 data-t="qr_title"></h3><img id="qr-img" alt=""><p class="mono" id="qr-code"></p>
-<div class="actions"><a class="bouton" id="qr-png" data-t="save_png" download></a><button class="bouton" id="qr-fermer" data-t="close"></button></div></div></div>
+<dialog id="fenetre-qr" aria-labelledby="titre-qr"><div class="carte"><h3 id="titre-qr" data-t="qr_title"></h3><img id="qr-img" alt=""><p class="erreur-qr" id="qr-erreur" role="alert"></p><p class="mono" id="qr-code"></p>
+<div class="actions"><a class="bouton" id="qr-png" data-t="save_png" download></a><button class="bouton" id="qr-fermer" data-t="close"></button></div></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 const C = /*CONFIG*/null;
 const $ = s => document.querySelector(s);
 const TYPES = [["type_digits", "chiffres"], ["type_letters", "lettres"], ["type_alnum", "alnum"]];
+const THEMES = [["theme_system", "systeme"], ["theme_light", "clair"], ["theme_dark", "sombre"]];
 const EFFETS = [["eff_full", "complets"], ["eff_light", "legers"], ["eff_none", "aucun"]];
 let lang = "en", alphabet = "alnum", genre = "simple", personnalise = false, liste = [], selection = 0;
-let minuteurExemple = 0, minuteurToast = 0, minuteurVerif = 0, numeroExemple = 0;
+let minuteurExemple = 0, minuteurToast = 0, minuteurVerif = 0, numeroExemple = 0, numeroVerif = 0;
 const t = (cle, v) => { let s = (C.textes[lang] || C.textes.en)[cle] ?? C.textes.en[cle] ?? cle; for (const k in v || {}) s = s.split("{" + k + "}").join(v[k]); return s; };
 
 function globe() {
@@ -196,7 +205,6 @@ function globe() {
   e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
     '<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>' +
     '<path d="M2.8 8.5h18.4M2.8 15.5h18.4M12 2.5v19"/></svg>';
-  e.firstChild.style.color = C.theme.primaire;
   return e.firstChild;
 }
 function segments(conteneur, options, rappel) {
@@ -209,34 +217,71 @@ function segments(conteneur, options, rappel) {
   }
 }
 function activer(conteneur, valeur) {
-  for (const b of conteneur.children) b.classList.toggle("actif", b.dataset.valeur === valeur);
+  for (const b of conteneur.children) presser(b, b.dataset.valeur === valeur);
 }
-function toast(texte, erreur) {
+function presser(bouton, actif) {
+  bouton.classList.toggle("actif", actif);
+  bouton.setAttribute("aria-pressed", String(actif));
+}
+async function occuper(bouton, action) {
+  if (bouton.getAttribute("aria-disabled") === "true") return;
+  bouton.setAttribute("aria-disabled", "true");
+  try { await action(); } catch (e) { toast(e.message, true); } finally { bouton.removeAttribute("aria-disabled"); }
+}
+function menu(bouton, liste) {
+  const ouvrir = ouvert => { liste.classList.toggle("ouvert", ouvert); bouton.setAttribute("aria-expanded", String(ouvert)); };
+  const estOuvert = () => liste.classList.contains("ouvert");
+  bouton.addEventListener("click", () => {
+    ouvrir(!estOuvert());
+    if (estOuvert()) (liste.querySelector("[aria-checked=true]") || liste.firstElementChild).focus();
+  });
+  liste.addEventListener("click", () => { ouvrir(false); bouton.focus(); });
+  liste.addEventListener("keydown", e => {
+    const b = [...liste.children], i = b.indexOf(document.activeElement);
+    const cible = {ArrowDown: b[(i + 1) % b.length], ArrowUp: b[(i || b.length) - 1], Home: b[0], End: b[b.length - 1]}[e.key];
+    if (cible) { e.preventDefault(); cible.focus(); }
+    if (e.key === "Tab") ouvrir(false);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && estOuvert()) { ouvrir(false); bouton.focus(); } });
+  document.addEventListener("click", e => { if (!liste.contains(e.target) && !bouton.contains(e.target)) ouvrir(false); });
+}
+function toast(texte, erreur, garder) {
   const e = $("#toast");
   e.textContent = texte; e.classList.toggle("erreur", !!erreur); e.classList.add("visible");
   clearTimeout(minuteurToast);
-  minuteurToast = setTimeout(() => e.classList.remove("visible"), erreur ? 3500 : 1500);
+  if (!garder) minuteurToast = setTimeout(() => e.classList.remove("visible"), erreur ? 3500 : 1500);
+}
+async function demander(chemin, options) {
+  let r;
+  try { r = await fetch(chemin, options); } catch (e) { throw new Error(t("server_stopped")); }
+  if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).erreur || m; } catch (e) { } throw new Error(m); }
+  return r;
 }
 async function poster(chemin, corps, brut) {
-  const r = await fetch(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
+  const r = await demander(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify(Object.assign({lang}, corps))});
-  if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).erreur || m; } catch (e) { } throw new Error(m); }
   return brut ? r.blob() : r.json();
 }
 function chaosCoche() { return $("#opt-chaos").checked && !$("#opt-chaos").disabled; }
+function lireDebut() {
+  const v = $("#debut").value.trim();
+  return /^\d+$/.test(v) ? +v : 1;
+}
 function reglages() {
-  const o = {check: $("#opt-controle").checked, start: Math.max(0, parseInt($("#debut").value, 10) || 0), chaos: chaosCoche()};
+  const o = {check: $("#opt-controle").checked, start: lireDebut(), chaos: chaosCoche()};
   if (genre === "memorable") return Object.assign(o, {memorable: true, motif: $("#prefixe").value, sep: $("#separateur").value, words: +$("#mots").value});
   if (personnalise) return Object.assign(o, {motif: $("#motif").value, alphabet});
   return Object.assign(o, {prefixe: $("#prefixe").value, sep: $("#separateur").value, longueur: +$("#longueur").value, alphabet});
 }
-function alphabetVerif() { return genre === "memorable" ? "chiffres" : alphabet; }
 function traduire() {
   document.documentElement.lang = lang;
   document.documentElement.dir = C.rtl.includes(lang) ? "rtl" : "ltr";
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
   $("#code-langue").textContent = lang.toUpperCase();
-  for (const b of $("#menu-langue").children) b.classList.toggle("actif", b.dataset.valeur === lang);
+  for (const b of $("#menu-langue").children) {
+    b.classList.toggle("actif", b.dataset.valeur === lang);
+    b.setAttribute("aria-checked", String(b.dataset.valeur === lang));
+  }
   [...$("#presets").children].forEach((b, i) => { b.textContent = t("preset_" + C.presets[i][0]); });
   const sep = $("#separateur"), choix = sep.value;
   sep.textContent = "";
@@ -249,15 +294,15 @@ function traduire() {
   $("#info").textContent = liste.length ? t(liste.length > 1 ? "ready_many" : "ready_one", {n: liste.length}) : t("click_generate");
   $("#nombre").title = $("#curseur").title = t("how_many");
   $("#btn-langue").title = t("language");
+  for (const b of document.querySelectorAll("#codes button.qr")) nommerQr(b, liste[b.dataset.i]);
   if (Aquarium.mode() === "aucun" && C.effets === "aucun") $("#note-effets").textContent = t("effects_forced");
-  verifier(); reglageChange();
+  reglageChange();
+  Aquarium.redessiner();
   if ($("#details").classList.contains("ouvert")) chargerEtat();
 }
 function choisirLangue(l, anime) {
   lang = l;
   try { localStorage.setItem("chaosdigits.langue", l); } catch (e) { }
-  $("#menu-langue").classList.remove("ouvert");
-  $("#btn-langue").setAttribute("aria-expanded", "false");
   if (anime && Aquarium.mode() !== "aucun") { const m = $("#principal"); m.classList.add("change"); void m.offsetWidth; requestAnimationFrame(() => m.classList.remove("change")); }
   traduire();
 }
@@ -274,10 +319,10 @@ function reglageChange() {
   for (const b of $("#types").children) b.disabled = memo;
   activer($("#types"), memo ? "" : alphabet);
   $("#lien-motif").textContent = personnalise ? t("simple_fields") : t("custom_pattern");
-  $("#billet").classList.toggle("visible", genre === "ticket" && liste.length > 0);
+  montrerBillet(selection);
   [...$("#presets").children].forEach((b, i) => {
     const p = C.presets[i], memoP = p[5] === "memorable";
-    b.classList.toggle("actif", !personnalise && p[5] === genre && $("#prefixe").value === p[1] && $("#separateur").value === p[2]
+    presser(b, !personnalise && p[5] === genre && $("#prefixe").value === p[1] && $("#separateur").value === p[2]
       && (memoP ? $("#mots").value === String(p[3]) : $("#longueur").value === String(p[3]) && alphabet === p[4]));
   });
   clearTimeout(minuteurExemple);
@@ -286,6 +331,7 @@ function reglageChange() {
     try { const d = await poster("api/exemple", reglages()); if (numero === numeroExemple) { sortie.textContent = d.exemple; sortie.classList.remove("erreur"); } }
     catch (e) { if (numero === numeroExemple) { sortie.textContent = e.message; sortie.classList.add("erreur"); } }
   }, 60);
+  verifier();
 }
 function lireNombre() {
   const v = $("#nombre").value.trim();
@@ -297,24 +343,38 @@ async function copier(texte) {
   zone.value = texte; zone.style.position = "fixed"; zone.style.opacity = "0";
   document.body.appendChild(zone); zone.select(); document.execCommand("copy"); zone.remove();
 }
-const urlQr = c => "api/qr?code=" + encodeURIComponent(c);
+const urlQr = c => "api/qr?lang=" + lang + "&code=" + encodeURIComponent(c);
 const nomQr = c => (c.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+|[._]+$/g, "") || "code") + ".png";
 function montrerBillet(i) {
   selection = i;
   if (genre !== "ticket" || !liste.length) { $("#billet").classList.remove("visible"); return; }
-  const c = liste[i];
-  $("#billet-img").src = urlQr(c); $("#billet-code").textContent = c;
-  $("#billet-png").href = urlQr(c); $("#billet-png").download = nomQr(c);
+  montrerQr("billet", liste[i]);
   $("#billet").classList.add("visible");
+}
+const nommerQr = (e, c) => { e.textContent = t("qr"); e.title = t("qr_title"); e.setAttribute("aria-label", t("qr_title") + " : " + c); };
+function montrerQr(ou, c) {
+  const image = $(`#${ou}-img`), lien = $(`#${ou}-png`), erreur = $(`#${ou}-erreur`), adresse = urlQr(c);
+  image.alt = t("qr_title") + " : " + c;
+  if (image.getAttribute("src") === adresse) return;
+  image.hidden = lien.hidden = false; erreur.textContent = "";
+  image.onerror = async () => {
+    let message = "";
+    try { await demander(adresse); } catch (e) { message = e.message; }
+    if (image.getAttribute("src") !== adresse) return;
+    image.hidden = lien.hidden = true; erreur.textContent = message;
+  };
+  image.src = lien.href = adresse; lien.download = nomQr(c);
+  $(`#${ou}-code`).textContent = c;
 }
 function afficher(codes) {
   const ul = $("#codes"), morceau = document.createDocumentFragment();
   const cascade = Aquarium.mode() !== "aucun";
   ul.textContent = "";
+  ul.style.setProperty("--longueur", Math.max(...codes.map(c => c.length)));
   codes.forEach((c, i) => {
     const li = document.createElement("li"), b = document.createElement("button"), q = document.createElement("button");
     b.type = q.type = "button"; b.className = "code mono"; b.textContent = c; b.dataset.i = q.dataset.i = i;
-    q.className = "qr"; q.textContent = t("qr"); q.title = t("qr_title");
+    q.className = "qr"; nommerQr(q, c);
     if (cascade && i < 40) { li.className = "cascade"; li.style.animationDelay = Math.min(i, 15) * 3 + "ms"; }
     li.append(b, q); morceau.appendChild(li);
   });
@@ -325,7 +385,7 @@ async function generer() {
   const n = lireNombre();
   if (n === null) { toast(t("count_error", {max: C.max}), true); return; }
   const corps = Object.assign(reglages(), {n, safe: $("#opt-filtre").checked, unique: $("#opt-unique").checked});
-  try { liste = (await poster("api/codes", corps)).codes; } catch (e) { toast(e.message, true); return; }
+  liste = (await poster("api/codes", corps)).codes;
   afficher(liste);
   $("#info").textContent = t(n > 1 ? "ready_many" : "ready_one", {n});
   if ($("#details").classList.contains("ouvert")) setTimeout(chargerEtat, 400);
@@ -337,27 +397,27 @@ function telecharger(blob, nom) {
   toast(t("saved", {file: nom}));
 }
 async function enregistrer(format) {
-  $("#menu-enregistrer").classList.remove("ouvert");
   if (!liste.length) { toast(t("nothing_save"), true); return; }
-  try {
-    if (format === "txt") telecharger(new Blob([liste.join("\n") + "\n"], {type: "text/plain"}), "codes.txt");
-    else if (format === "csv") telecharger(await poster("api/csv", {codes: liste}, true), "codes.csv");
-    else telecharger(await poster("api/zip", {codes: liste}, true), "qr-codes.zip");
-  } catch (e) { toast(e.message, true); }
+  if (format === "txt") { telecharger(new Blob([liste.join("\n") + "\n"], {type: "text/plain"}), "codes.txt"); return; }
+  await occuper($("#btn-enregistrer"), async () => {
+    toast(t("saving"), false, true);
+    telecharger(await poster("api/" + format, {codes: liste}, true), format === "zip" ? "qr-codes.zip" : "codes." + format);
+  });
 }
 function ouvrirQr(i) {
-  const c = liste[i];
-  $("#qr-img").src = urlQr(c); $("#qr-code").textContent = c;
-  $("#qr-png").href = urlQr(c); $("#qr-png").download = nomQr(c);
-  $("#fenetre-qr").classList.add("ouvert"); $("#qr-fermer").focus();
+  montrerQr("qr", liste[i]);
+  $("#fenetre-qr").showModal(); $("#qr-fermer").focus();
 }
 function verifier() {
   clearTimeout(minuteurVerif);
-  const v = $("#verifier").value.trim(), sortie = $("#resultat-verif");
+  const v = $("#verifier").value.trim(), sortie = $("#resultat-verif"), numero = ++numeroVerif;
   if (!v) { sortie.textContent = ""; return; }
   minuteurVerif = setTimeout(async () => {
-    try { const d = await poster("api/verifier", {code: v, alphabet: alphabetVerif()}); sortie.textContent = t(d.valide ? "valid" : "invalid"); sortie.style.color = d.valide ? C.theme.succes : C.theme.erreur; }
-    catch (e) { sortie.textContent = ""; }
+    let valide = null;
+    try { valide = (await poster("api/verifier", {code: v, alphabet, memorable: genre === "memorable", prefixe: $("#prefixe").value})).valide; } catch (e) { }
+    if (numero !== numeroVerif) return;
+    sortie.textContent = valide === null ? "" : t(valide ? "valid" : "invalid");
+    sortie.classList.toggle("valide", !!valide);
   }, 120);
 }
 async function chargerEtat() {
@@ -365,12 +425,17 @@ async function chargerEtat() {
   if (!chaosCoche()) {
     table.textContent = "";
     $("#bilan").textContent = t(C.distant ? "chaos_remote_off" : "secure_summary");
-    for (const id of ["#details", "#options"]) if ($(id).classList.contains("ouvert")) $(id).style.maxHeight = $(id).scrollHeight + "px";
     return;
   }
   try {
-    const d = await (await fetch("api/etat?lang=" + lang + (chaosCoche() ? "&recolter=1" : ""))).json();
-    if (!d.pret) { $("#bilan").textContent = t("harvesting"); setTimeout(chargerEtat, 500); return; }
+    await poster("api/recolter", {chaos: true});
+    let d;
+    while (!(d = await (await demander("api/etat?lang=" + lang)).json()).pret) {
+      $("#bilan").textContent = t("harvesting");
+      await new Promise(suite => setTimeout(suite, 500));
+    }
+    if (!chaosCoche()) return;
+    if (d.echec) { table.textContent = ""; $("#bilan").textContent = t("harvest_failed"); return; }
     $("#bilan").textContent = t("web_summary", {system: d.systeme, ok: d.ok, fail: d.total - d.ok, total: d.total, bytes: d.octets});
     table.textContent = ""; let cat = "";
     for (const [cle, categorie, statut, resume] of d.sources) {
@@ -378,25 +443,21 @@ async function chargerEtat() {
       const r = table.insertRow(), a = r.insertCell(), b = r.insertCell(), c = r.insertCell();
       a.textContent = t("src_" + cle); b.textContent = t(statut === "ok" ? "status_ok" : "status_fail"); b.className = statut; c.textContent = resume; c.className = "note mono";
     }
-    for (const id of ["#details", "#options"]) if ($(id).classList.contains("ouvert")) $(id).style.maxHeight = $(id).scrollHeight + "px";
-  } catch (e) { $("#bilan").textContent = t("server_stopped"); }
+  } catch (e) { $("#bilan").textContent = e.message; }
 }
-function basculer(id, bouton, cle) {
-  const d = $(id), ouvrir = !d.classList.contains("ouvert");
-  for (const [autre, b, k] of [["#options", "#btn-options", "options"], ["#details", "#btn-details", "details"]])
-    if (autre !== id && $(autre).classList.contains("ouvert")) { $(autre).classList.remove("ouvert"); $(autre).style.maxHeight = "0"; $(autre).setAttribute("aria-hidden", "true"); $(b).textContent = t(k) + " ▸"; $(b).setAttribute("aria-expanded", "false"); }
-  d.classList.toggle("ouvert", ouvrir);
-  d.style.maxHeight = ouvrir ? d.scrollHeight + "px" : "0";
-  d.setAttribute("aria-hidden", String(!ouvrir));
-  $(bouton).textContent = t(cle) + (ouvrir ? " ▾" : " ▸");
-  $(bouton).setAttribute("aria-expanded", String(ouvrir));
-  if (ouvrir && id === "#details") chargerEtat();
+function basculer(nom) {
+  for (const cle of ["options", "details"]) {
+    const ouvert = $("#" + cle).classList.toggle("ouvert", cle === nom && !$("#" + cle).classList.contains("ouvert"));
+    $("#btn-" + cle).textContent = t(cle) + (ouvert ? " ▾" : " ▸");
+    $("#btn-" + cle).setAttribute("aria-expanded", String(ouvert));
+    if (ouvert && cle === "details") chargerEtat();
+  }
 }
 
 const Aquarium = (() => {
-  const toile = $("#aquarium"), g = toile.getContext("2d", {alpha: false}), T = C.theme;
+  const toile = $("#aquarium"), g = toile.getContext("2d", {alpha: false});
   const POLICE = '14px ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace', HC = 17;
-  let cw = 8, k = 2, cols = 0, rows = 0, mode = "aucun", poissons = [], bulles = [], avant = new Map();
+  let T, teintes, cw = 8, k = 2, cols = 0, rows = 0, haut = 0, mode = "aucun", poissons = [], bulles = [], avant = new Map();
   let temps = 0, dernier = 0, actif = false, lents = 0, ident = 0;
 
   function fondCase(c, r) {
@@ -415,14 +476,19 @@ const Aquarium = (() => {
     g.font = POLICE; cw = Math.max(6, Math.ceil(g.measureText("M").width)); k = HC / cw;
     g.textAlign = "center"; g.textBaseline = "middle";
     cols = Math.ceil(W / cw); rows = Math.ceil(H / HC);
+    haut = Math.ceil(($(".tete").getBoundingClientRect().bottom + scrollY) / HC);
     g.fillStyle = T.fond; g.fillRect(0, 0, W, H);
     for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c += 4) peindre(c, r, ...fondCase(c, r));
     avant = new Map();
-    for (const f of poissons) { f.x = Math.min(Math.max(f.x, 2), cols - 2); f.y = Math.min(Math.max(f.y, 2 * k), (rows - 2) * k); }
+    for (const f of poissons) {
+      const x = Math.min(Math.max(f.x, 2), cols - 2), y = Math.min(Math.max(f.y, (haut + 2) * k), (rows - 2) * k);
+      f.trace = f.trace.map(([tx, ty]) => [tx + x - f.x, ty + y - f.y]);
+      f.x = x; f.y = y;
+    }
   }
   function nouveauPoisson(i) {
     const L = 13 + Math.random() * 7, a = (Math.random() < .5 ? 0 : Math.PI) + (Math.random() - .5) * .5;
-    const x = 4 + Math.random() * Math.max(1, cols - 8), y = (2 + Math.random() * Math.max(1, rows - 4)) * k;
+    const x = 4 + Math.random() * Math.max(1, cols - 8), y = (haut + 2 + Math.random() * Math.max(1, rows - haut - 4)) * k;
     const f = {x, y, a, av: 0, v: 2.2 + Math.random() * 2, L, T: 1.5 + Math.random() * 0.9,
       phi: Math.random() * 6.3, couleur: i % 2 ? "orange" : "bleu", virage: null, trace: []};
     for (let s = .5; s <= L + 2; s += .5) f.trace.push([x - Math.cos(a) * s, y - Math.sin(a) * s]);
@@ -435,7 +501,7 @@ const Aquarium = (() => {
     return .2 + (u - .78) * 6;
   }
   function diriger(f, dt) {
-    const H = rows * k, haut = 2 * k, bas = H - 2 * k;
+    const H = rows * k, bas = H - 2 * k;
     if (!f.virage) {
       const gauche = f.x < 3 && Math.cos(f.a) < 0, droite = f.x > cols - 3 && Math.cos(f.a) > 0;
       if (gauche || droite || Math.random() < dt * .035) {
@@ -452,11 +518,11 @@ const Aquarium = (() => {
       f.a += f.av * dt - Math.sin(2 * f.a) * .25 * dt;
     }
     const sens = Math.cos(f.a) >= 0 ? 1 : -1;
-    if (f.y < haut && Math.sin(f.a) < 0) f.a += sens * 1.6 * dt;
+    if (f.y < (haut + 2) * k && Math.sin(f.a) < 0) f.a += sens * 1.6 * dt;
     if (f.y > bas && Math.sin(f.a) > 0) f.a -= sens * 1.6 * dt;
     f.a = Math.atan2(Math.sin(f.a), Math.cos(f.a));
     const v = f.v * (.85 + .15 * Math.sin(temps * 1.3 + f.phi));
-    f.x += Math.cos(f.a) * v * dt; f.y += Math.sin(f.a) * v * dt;
+    f.x += Math.cos(f.a) * v * dt; f.y = Math.max(f.y + Math.sin(f.a) * v * dt, (haut + 1.7) * k);
     const t0 = f.trace[0];
     if (Math.hypot(f.x - t0[0], f.y - t0[1]) >= .5) {
       f.trace.unshift([f.x, f.y]);
@@ -478,7 +544,7 @@ const Aquarium = (() => {
       for (let i = 0; i <= m; i++) {
         const o = -w + i * 2 * w / m;
         const c = Math.floor(cx + nx * o), r = Math.floor((cy + ny * o) / k);
-        if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+        if (c < 0 || r < haut || c >= cols || r >= rows) continue;
         const niveau = Math.max(0, Math.min(3, Math.round(base - Math.abs(o) * 2 / (w + .01))));
         const cle = r * cols + c, ancien = cases.get(cle);
         if (!ancien || ancien[0] < niveau) cases.set(cle, [niveau, f.couleur]);
@@ -488,7 +554,7 @@ const Aquarium = (() => {
         oeil = [Math.floor(cx + nx * w * .45 * cote), Math.floor((cy + ny * w * .45 * cote) / k)];
       }
     }
-    if (oeil && oeil[0] >= 0 && oeil[1] >= 0 && oeil[0] < cols && oeil[1] < rows) cases.set(oeil[1] * cols + oeil[0], [4, f.couleur]);
+    if (oeil && oeil[0] >= 0 && oeil[1] >= haut && oeil[0] < cols && oeil[1] < rows) cases.set(oeil[1] * cols + oeil[0], [4, f.couleur]);
   }
   function rendu(dt) {
     temps += dt;
@@ -500,7 +566,7 @@ const Aquarium = (() => {
       bulles = bulles.filter(b => {
         b.age += dt; b.y -= b.v * k * dt; b.x += Math.sin(b.age * 3 + b.ph) * .6 * dt;
         const c = Math.floor(b.x), r = Math.floor(b.y / k);
-        if (r < 0) return false;
+        if (r < haut) return false;
         if (c >= 0 && c < cols && r < rows) {
           const gl = b.age < 1.2 ? "·" : b.age < 2.6 ? "°" : "o";
           etats.set(r * cols + c, [gl, gl === "·" ? T.bulle_douce : T.bulle, T.fond]);
@@ -510,7 +576,7 @@ const Aquarium = (() => {
     }
     for (const f of poissons) poser(cases, f);
     for (const [cle, [niveau, couleur]] of cases) {
-      const [fonds, devants] = C.poissons[couleur], c = cle % cols, r = (cle - c) / cols;
+      const [fonds, devants] = teintes[couleur], c = cle % cols, r = (cle - c) / cols;
       const gl = niveau === 4 ? "o" : C.glyphes[(c * 7 + r * 13) % C.glyphes.length];
       etats.set(cle, [gl, devants[niveau], fonds[niveau]]);
     }
@@ -543,24 +609,40 @@ const Aquarium = (() => {
     document.body.classList.toggle("sans-effets", m === "aucun");
     activer($("#effets"), m);
     const n = m === "complets" ? 8 : m === "legers" ? 4 : 0;
-    if (!cols) mesurer();
     poissons = poissons.slice(0, n);
     while (poissons.length < n) poissons.push(nouveauPoisson(poissons.length));
     bulles = []; mesurer();
     if (n) { rendu(0); demarrer(); }
   }
+  function redessiner() {
+    mesurer();
+    if (mode !== "aucun") rendu(0);
+  }
+  function colorer(theme) {
+    T = C.themes[theme]; teintes = C.poissons[theme];
+    redessiner();
+  }
   addEventListener("blur", arreter);
   addEventListener("focus", demarrer);
   document.addEventListener("visibilitychange", () => document.hidden ? arreter() : demarrer());
   let minuteur = 0;
-  addEventListener("resize", () => { clearTimeout(minuteur); minuteur = setTimeout(() => { mesurer(); if (mode !== "aucun") rendu(0); }, 120); });
-  return {appliquer, mode: () => mode};
+  addEventListener("resize", () => { clearTimeout(minuteur); minuteur = setTimeout(redessiner, 120); });
+  return {appliquer, colorer, redessiner, mode: () => mode};
 })();
+
+const systemeSombre = matchMedia("(prefers-color-scheme: dark)");
+let theme = "systeme";
+function appliquerTheme(choix) {
+  theme = document.documentElement.dataset.theme = choix;
+  activer($("#themes"), choix);
+  Aquarium.colorer(choix === "systeme" ? systemeSombre.matches ? "sombre" : "clair" : choix);
+}
+systemeSombre.addEventListener("change", () => appliquerTheme(theme));
 
 $("#globe").appendChild(globe());
 for (const l of C.langues) {
   const b = document.createElement("button");
-  b.type = "button"; b.dataset.valeur = l; b.setAttribute("role", "menuitem"); b.lang = l;
+  b.type = "button"; b.dataset.valeur = l; b.setAttribute("role", "menuitemradio"); b.lang = l;
   b.dir = C.rtl.includes(l) ? "rtl" : "ltr";
   const nom = document.createElement("span"), code = document.createElement("small");
   nom.textContent = C.noms[l]; code.textContent = l.toUpperCase();
@@ -568,15 +650,9 @@ for (const l of C.langues) {
   b.addEventListener("click", () => choisirLangue(l, true));
   $("#menu-langue").appendChild(b);
 }
-$("#btn-langue").addEventListener("click", e => {
-  e.stopPropagation();
-  const ouvert = $("#menu-langue").classList.toggle("ouvert");
-  $("#btn-langue").setAttribute("aria-expanded", String(ouvert));
-});
-$("#btn-enregistrer").addEventListener("click", e => { e.stopPropagation(); $("#menu-enregistrer").classList.toggle("ouvert"); });
+menu($("#btn-langue"), $("#menu-langue"));
+menu($("#btn-enregistrer"), $("#menu-enregistrer"));
 for (const b of $("#menu-enregistrer").children) b.addEventListener("click", () => enregistrer(b.dataset.format));
-document.addEventListener("click", () => { $("#menu-langue").classList.remove("ouvert"); $("#menu-enregistrer").classList.remove("ouvert"); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { $("#fenetre-qr").classList.remove("ouvert"); $("#menu-langue").classList.remove("ouvert"); $("#menu-enregistrer").classList.remove("ouvert"); } });
 for (const v of C.longueurs) $("#longueur").add(new Option(String(v), String(v)));
 for (const s of C.separateurs) $("#separateur").add(new Option(s, s));
 segments($("#types"), TYPES, v => { alphabet = v; reglageChange(); });
@@ -586,15 +662,17 @@ for (const p of C.presets) {
   b.addEventListener("click", () => appliquerPreset(p));
   $("#presets").appendChild(b);
 }
+segments($("#themes"), THEMES, v => { try { localStorage.setItem("chaosdigits.theme", v); } catch (e) { } appliquerTheme(v); });
 segments($("#effets"), EFFETS, v => { try { localStorage.setItem("chaosdigits.effets", v); } catch (e) { } Aquarium.appliquer(v); });
 $("#nombre").max = $("#curseur").max = C.max;
 for (const id of ["#prefixe", "#motif"]) $(id).addEventListener("input", reglageChange);
 for (const id of ["#separateur", "#longueur", "#mots", "#opt-controle", "#debut"]) $(id).addEventListener("change", reglageChange);
 $("#debut").addEventListener("input", reglageChange);
+$("#debut").addEventListener("change", () => { $("#debut").value = lireDebut(); });
 $("#nombre").addEventListener("input", () => { const n = lireNombre(); if (n) $("#curseur").value = n; });
 $("#curseur").addEventListener("input", () => { $("#nombre").value = $("#curseur").value; });
-for (const id of ["#prefixe", "#motif", "#nombre"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") generer(); });
-$("#generer").addEventListener("click", generer);
+for (const id of ["#prefixe", "#motif", "#nombre"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("#generer").click(); });
+$("#generer").addEventListener("click", () => occuper($("#generer"), generer));
 $("#codes").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   const i = +b.dataset.i;
@@ -608,10 +686,15 @@ $("#tout").addEventListener("click", async () => {
   if (!liste.length) { toast(t("nothing_copy"), true); return; }
   await copier(liste.join("\n")); toast(t("copied_all", {n: liste.length}));
 });
-$("#btn-options").addEventListener("click", () => basculer("#options", "#btn-options", "options"));
-$("#btn-details").addEventListener("click", () => basculer("#details", "#btn-details", "details"));
-$("#lien-motif").addEventListener("click", () => {
-  if (!personnalise) { const r = reglages(); $("#motif").value = genre === "memorable" ? "XXXX-XXXX" : (r.prefixe ? r.prefixe + r.sep : "") + "X".repeat(r.longueur || 8); if (genre === "memorable") genre = "simple"; }
+$("#btn-options").addEventListener("click", () => basculer("options"));
+$("#btn-details").addEventListener("click", () => basculer("details"));
+$("#lien-motif").addEventListener("click", async () => {
+  if (!personnalise) {
+    let motif = "XXXX-XXXX";
+    if (genre !== "memorable") try { motif = (await poster("api/exemple", reglages())).motif; } catch (e) { toast(e.message, true); return; }
+    else genre = "simple";
+    $("#motif").value = motif;
+  }
   personnalise = !personnalise; reglageChange();
   if (personnalise) $("#motif").focus();
 });
@@ -621,16 +704,17 @@ $("#vider").addEventListener("click", async () => {
   if (!confirm(t("confirm_clear"))) return;
   try { await poster("api/vider", {}); toast(t("registry_cleared")); } catch (e) { toast(e.message, true); }
 });
-$("#qr-fermer").addEventListener("click", () => $("#fenetre-qr").classList.remove("ouvert"));
-$("#fenetre-qr").addEventListener("click", e => { if (e.target === $("#fenetre-qr")) $("#fenetre-qr").classList.remove("ouvert"); });
-let choixLangue = null, choix = null, choixChaos = null;
-try { choixLangue = localStorage.getItem("chaosdigits.langue"); choix = localStorage.getItem("chaosdigits.effets"); choixChaos = localStorage.getItem("chaosdigits.chaos"); } catch (e) { }
+$("#qr-fermer").addEventListener("click", () => $("#fenetre-qr").close());
+$("#fenetre-qr").addEventListener("click", e => { if (e.target === $("#fenetre-qr")) $("#fenetre-qr").close(); });
+let choixLangue = null, choix = null, choixChaos = null, choixTheme = null;
+try { choixLangue = localStorage.getItem("chaosdigits.langue"); choix = localStorage.getItem("chaosdigits.effets"); choixChaos = localStorage.getItem("chaosdigits.chaos"); choixTheme = localStorage.getItem("chaosdigits.theme"); } catch (e) { }
 $("#opt-chaos").checked = !C.distant && (choixChaos === null ? C.chaos : choixChaos === "1");
-$("#opt-chaos").disabled = C.distant;
+$("#opt-chaos").disabled = $("#vider").hidden = C.distant;
 const demande = new URLSearchParams(location.search).get("lang");
 const navigateur = (navigator.languages || [navigator.language || "en"]).map(l => l.slice(0, 2).toLowerCase()).find(l => C.langues.includes(l));
 lang = [demande, choixLangue, navigateur].find(l => C.langues.includes(l)) || "en";
 appliquerPreset(C.presets[C.defaut]);
+appliquerTheme(C.choix_theme.includes(choixTheme) ? choixTheme : "systeme");
 const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (C.effets === "aucun") for (const b of $("#effets").children) b.disabled = true;
 Aquarium.appliquer(C.effets || (C.effets_valides.includes(choix) ? choix : reduit ? "aucun" : "complets"));
@@ -646,9 +730,16 @@ def _textes_interface():
     return {lang: {k: v for k, v in table.items() if not k.startswith(exclus)} for lang, table in TEXTES.items()}
 
 
+def _css_theme(theme, schema):
+    return f"{{color-scheme:{schema};" + "".join(
+        f"--{k.replace('_', '-')}:{v};" for k, v in THEMES[theme].items()) + "}"
+
+
 def page_web(effets=None, chaos=False, distant=False):
-    css = ":root{" + "".join(f"--{k.replace('_', '-')}:{v};" for k, v in THEME.items()) + "}"
-    config = {"theme": THEME, "presets": PRESETS, "defaut": PRESET_DEFAUT, "max": MAX_CODES_INTERFACE,
+    clair, sombre = _css_theme("clair", "light"), _css_theme("sombre", "dark")
+    css = (f":root{clair}@media (prefers-color-scheme:dark){{:root:not([data-theme=clair]){sombre}}}"
+           f":root[data-theme=sombre]{sombre}")
+    config = {"themes": THEMES, "choix_theme": CHOIX_THEME, "presets": PRESETS, "defaut": PRESET_DEFAUT, "max": MAX_CODES_INTERFACE,
               "effets": effets, "effets_valides": list(EFFETS), "poissons": POISSONS, "glyphes": GLYPHES_POISSON,
               "textes": _textes_interface(), "langues": list(LANGUES), "noms": NOMS_LANGUES, "rtl": list(LANGUES_RTL),
               "separateurs": list(SEPARATEURS), "longueurs": list(LONGUEURS), "chaos": bool(chaos) and not distant,
@@ -658,6 +749,7 @@ def page_web(effets=None, chaos=False, distant=False):
 
 
 HOTE_LOCAL = "127.0.0.1"
+CONNEXIONS_MUETTES = 64
 
 
 def _est_ip(hote):
@@ -671,7 +763,7 @@ def _est_ip(hote):
 
 
 def _hote_local(hote):
-    return hote in (HOTE_LOCAL, "localhost", "::1") or hote.startswith("127.")
+    return hote in ("localhost", "::1") or hote.startswith("127.") and _est_ip(hote)
 
 
 class EtatWeb:
@@ -689,6 +781,8 @@ class EtatWeb:
             if self.en_cours:
                 return
             self.en_cours = True
+        if "sources" not in self.resume:
+            self.resume = {"pret": False}
         threading.Thread(target=self._travail, daemon=True).start()
 
     def _travail(self):
@@ -708,7 +802,7 @@ class EtatWeb:
                             for c, r in sorted(resultats.items(), key=lambda e: ordre(par_cle[e[0]][1]))],
             }
         except Exception:
-            self.resume = dict(self.resume, pret=True)
+            self.resume = {"pret": True, "echec": True}
         finally:
             self.en_cours = False
 
@@ -722,7 +816,7 @@ def _options_demande(demande, lang):
         prefixe, sep, longueur = demande.get("prefixe"), demande.get("sep", "-"), demande.get("longueur", 5)
         if not isinstance(prefixe, str) or not isinstance(sep, str) or longueur not in LONGUEURS:
             raise TypeError(texte("err_motif_type", lang))
-        motif = motif_simple(prefixe[:40], sep[:3], longueur)
+        motif = motif_simple(prefixe[:40], sep[:3], longueur, lang)
     return dict(motif=motif, alphabet=demande.get("alphabet", "alnum"), check=bool(demande.get("check")),
                 start=demande.get("start", 1), memorable=memorable, words=demande.get("words", 2),
                 sep=demande.get("sep", "-"), lang=lang)
@@ -737,7 +831,14 @@ def _gestionnaire(page, etat, jeton=None):
     class Gestionnaire(BaseHTTPRequestHandler):
         server_version = "ChaosDigits"
         sys_version = ""
+        timeout = 10
         lang = "en"
+
+        def parse_request(self):
+            complete = super().parse_request()
+            self.server.ecoutee(self.connection)
+            self.connection.settimeout(60)
+            return complete
 
         def log_message(self, *_args):
             pass
@@ -792,17 +893,16 @@ def _gestionnaire(page, etat, jeton=None):
             if chemin in ("/", "/index.html"):
                 self._envoyer(200, page, "text/html; charset=utf-8")
             elif chemin == "/api/etat":
-                if parse_qs(requete).get("recolter") and not etat.resume["pret"]:
-                    etat.recolter()
                 lang = parse_qs(requete).get("lang", ["en"])[0]
                 resume = dict(etat.resume, chaos_permis=etat.chaos_permis)
                 if "sources" in resume:
                     resume["sources"] = [[*s[:3], traduire_detail(s[3], lang)[:120]] for s in resume["sources"]]
                 self._envoyer(200, resume)
             elif chemin == "/api/qr":
-                valeur = parse_qs(requete).get("code", [""])[0]
+                valeurs = parse_qs(requete)
                 try:
-                    self._envoyer(200, qr_png(valeur[:300], echelle=10), "image/png")
+                    self._envoyer(200, qr_png(valeurs.get("code", [""])[0], echelle=10,
+                                              lang=valeurs.get("lang", ["en"])[0]), "image/png")
                 except ValueError as e:
                     self._envoyer(400, {"erreur": str(e)})
             elif chemin == "/favicon.ico":
@@ -826,12 +926,13 @@ def _gestionnaire(page, etat, jeton=None):
             corps, self.a_lire = self.rfile.read(taille), 0
             try:
                 demande = json.loads(corps.decode("utf-8"))
+                json.dumps(demande, ensure_ascii=False).encode("utf-8")
                 if not isinstance(demande, dict):
                     raise ValueError
-            except ValueError:
+            except (ValueError, RecursionError):
                 self._erreur(400, "web_bad_json")
                 return None
-            if demande.get("lang") in TEXTES:
+            if demande.get("lang") in LANGUES:
                 self.lang = demande["lang"]
             return demande
 
@@ -856,12 +957,16 @@ def _gestionnaire(page, etat, jeton=None):
             demande = self._chemin()
             if demande is None:
                 return
+            origine = self.headers.get("Origin")
+            if origine is not None and origine.lower() != "http://" + self.headers["Host"].strip().lower():
+                return self._erreur(403, "web_bad_host")
             chemin = demande[0]
             actions = {"/api/codes": self._codes, "/api/exemple": self._exemple, "/api/verifier": self._verifier,
-                       "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv}
+                       "/api/vider": self._vider, "/api/zip": self._zip, "/api/csv": self._csv,
+                       "/api/xlsx": self._xlsx, "/api/recolter": self._recolter}
             if chemin not in actions:
                 return self._erreur(404, "web_not_found")
-            demande = self._lire_json(131072 if chemin in ("/api/zip", "/api/csv") else 4096)
+            demande = self._lire_json(1 << 20 if chemin in ("/api/zip", "/api/csv", "/api/xlsx") else 4096)
             if demande is not None:
                 try:
                     actions[chemin](demande)
@@ -883,13 +988,24 @@ def _gestionnaire(page, etat, jeton=None):
 
         def _exemple(self, demande):
             options = _options_demande(demande, self.lang)
-            self._envoyer(200, {"exemple": exemple(options.pop("motif"), **options)})
+            motif = options.pop("motif")
+            self._envoyer(200, {"exemple": exemple(motif, **options), "motif": motif})
 
         def _verifier(self, demande):
-            self._envoyer(200, {"valide": verify(demande.get("code"), demande.get("alphabet", "alnum"))})
+            prefixe = demande.get("prefixe")
+            valide = verify(demande.get("code"), demande.get("alphabet", "alnum"),
+                            memorable=bool(demande.get("memorable")), prefix=prefixe if isinstance(prefixe, str) else "")
+            self._envoyer(200, {"valide": valide})
+
+        def _recolter(self, demande):
+            if demande.get("chaos") is True and "sources" not in etat.resume:
+                etat.recolter()
+            self._envoyer(200, {"ok": True})
 
         def _vider(self, _demande):
-            vider_registre()
+            if jeton:
+                return self._erreur(403, "web_remote_clear")
+            vider_registre(lang=self.lang)
             self._envoyer(200, {"ok": True})
 
         def _liste(self, demande):
@@ -899,11 +1015,15 @@ def _gestionnaire(page, etat, jeton=None):
             return liste[:MAX_CODES_INTERFACE]
 
         def _zip(self, demande):
-            self._envoyer(200, qr_zip(self._liste(demande)), "application/zip", "qr-codes.zip")
+            self._envoyer(200, qr_zip(self._liste(demande), lang=self.lang), "application/zip", "qr-codes.zip")
 
         def _csv(self, demande):
             donnees = ("\ufeff" + csv_texte(self._liste(demande), self.lang)).encode("utf-8")
             self._envoyer(200, donnees, "text/csv; charset=utf-8", "codes.csv")
+
+        def _xlsx(self, demande):
+            self._envoyer(200, xlsx_octets(self._liste(demande), self.lang),
+                          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "codes.xlsx")
 
     return Gestionnaire
 
@@ -926,7 +1046,29 @@ def servir_web(hote=HOTE_LOCAL, port=None, navigateur=True, effets=None, sortie=
     class Serveur(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = sys.platform != "win32"
+        request_queue_size = 128
         address_family = socket.AF_INET6 if ":" in hote else socket.AF_INET
+
+        def __init__(self, *args):
+            self.verrou, self.muettes = threading.Lock(), {}
+            super().__init__(*args)
+
+        def process_request(self, connexion, adresse):
+            with self.verrou:
+                if len(self.muettes) >= CONNEXIONS_MUETTES:
+                    with contextlib.suppress(OSError):
+                        next(iter(self.muettes)).shutdown(socket.SHUT_RDWR)
+                    del self.muettes[next(iter(self.muettes))]
+                self.muettes[connexion] = True
+            super().process_request(connexion, adresse)
+
+        def ecoutee(self, connexion):
+            with self.verrou:
+                self.muettes.pop(connexion, None)
+
+        def shutdown_request(self, connexion):
+            self.ecoutee(connexion)
+            super().shutdown_request(connexion)
 
         def server_bind(self):
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):

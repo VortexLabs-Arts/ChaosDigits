@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 import json
-import math
 import os
 import queue
 import sys
@@ -17,14 +16,16 @@ import chaosdigits as cd
 from chaosdigits.core import LONGUEURS, SEPARATEURS
 
 from .aquarium import Aquarium
-from .theme import EFFETS as NOMS_EFFETS, MAX_CODES_INTERFACE, MONO, PRESET_DEFAUT, PRESETS, THEME as T
+from .theme import (CASCADE, CHOIX_THEME, EFFETS as NOMS_EFFETS, ICONE, MAX_CODES_INTERFACE, MONO, PRESET_DEFAUT, PRESETS,
+                    THEME as T, THEMES)
 
 TYPES = (("type_digits", "chiffres"), ("type_letters", "lettres"), ("type_alnum", "alnum"))
+THEMES_AFFICHES = (("theme_system", "systeme"), ("theme_light", "clair"), ("theme_dark", "sombre"))
 EFFETS = (("eff_full", "complets"), ("eff_light", "legers"), ("eff_none", "aucun"))
 MAX_CODES = MAX_CODES_INTERFACE
 MARGE_ECRAN, BARRE_TACHES = 90, 48
-CASCADE = ["#24324F", "#3E5273", "#7D90AE", "#B8C6DA", T["texte"]]
-GRIS_EXEMPLE = "#7D8DA6"
+PERIODE_THEME = 3000
+HAUTEUR_TITRE, MARGE_LISTE, COTE_BILLET, HAUTEUR_CAPTEURS = 78, 12, 190, 200
 POLICES = {
     "ja": ("Yu Gothic UI", "Meiryo UI", "Meiryo", "MS UI Gothic", "Noto Sans CJK JP", "Noto Sans JP", "IPAGothic",
            "IPAexGothic", "TakaoGothic", "VL Gothic", "Hiragino Sans", "Droid Sans Fallback"),
@@ -144,18 +145,38 @@ def ecrire_config(donnees):
 
 def icone_de():
     img = tk.PhotoImage(width=32, height=32)
-    img.put("#1E4FA8", to=(2, 2, 30, 30))
-    img.put("#3B82F6", to=(3, 3, 29, 29))
+    img.put(ICONE["bord"], to=(2, 2, 30, 30))
+    img.put(ICONE["face"], to=(3, 3, 29, 29))
     for x, y in ((9, 9), (23, 9), (16, 16), (9, 23), (23, 23)):
-        img.put("#FFFFFF", to=(x - 3, y - 3, x + 3, y + 3))
+        img.put(ICONE["point"], to=(x - 3, y - 3, x + 3, y + 3))
     return img
+
+
+class Segments(ctk.CTkSegmentedButton):
+
+    def _unselect_button_by_value(self, value):
+        super()._unselect_button_by_value(value)
+        if value in self._buttons_dict:
+            self._buttons_dict[value].configure(border_color=T["ligne"])
+
+    def _select_button_by_value(self, value):
+        super()._select_button_by_value(value)
+        self._buttons_dict[value].configure(border_color=T["accent"])
+
+
+def theme_du_systeme():
+    return "sombre" if ctk.AppearanceModeTracker.detect_appearance_mode() else "clair"
 
 
 class App(ctk.CTk):
 
     def __init__(self, effets=None):
+        self.preferences = lire_config()
+        choix = self.preferences.get("theme")
+        self.choix_theme = choix if choix in CHOIX_THEME else "systeme"
+        self.theme = theme_du_systeme() if self.choix_theme == "systeme" else self.choix_theme
+        ctk.set_appearance_mode("dark" if self.theme == "sombre" else "light")
         super().__init__(fg_color=T["fond"])
-        ctk.set_appearance_mode("dark")
         self.title("ChaosDigits")
         z = self._zoom()
         ecran_l, ecran_h = self.winfo_screenwidth(), self.winfo_screenheight()
@@ -173,7 +194,6 @@ class App(ctk.CTk):
         except tk.TclError:
             pass
 
-        self.preferences = lire_config()
         self.effets_forces = effets
         choix = self.preferences.get("effets")
         self.effets = effets or (choix if choix in NOMS_EFFETS else "complets")
@@ -201,22 +221,24 @@ class App(ctk.CTk):
         self.codes, self.selection = [], 0
         self.genre, self.personnalise, self.alphabet = "simple", False, "alnum"
         self.textes = []
-        self.etat_texte = ("preparing", {}, T["orange"]) if self.var_chaos.get() else ("ready_start", {}, T["succes"])
+        self.etat_texte = ("preparing", {}, T["attention"]) if self.var_chaos.get() else ("ready_start", {}, T["succes"])
         self.bilan_valeurs = None
-        self.hist_souris, self.hist_molette, self.hist_touches = deque(), deque(), deque()
-        self._derniere_pos, self._appuyees, self._suivi_actif = None, {}, False
+        self._oublier_gestes()
+        self._suivi_actif = False
         self._toast_id = None
         self.details = None
         self.ouvert, self._anime, self._delta = None, False, 0
-        self._survol_generer, self._focus, self._phase_pouls = False, True, 0.0
-        self.menu_langue = self.fenetre_qr = None
+        self._focus = True
+        self.menu_langue = self.fenetre_qr = self._focus_avant = None
+        self.anneau = [tk.Frame(self) for _ in range(4)]
         self._minuteur_masque = self._minuteur_cascade = None
 
-        self.toile = tk.Canvas(self, bg=T["fond"], highlightthickness=0, borderwidth=0)
+        self.toile = tk.Canvas(self, highlightthickness=0, borderwidth=0)
         self.toile.place(x=0, y=0, relwidth=1, relheight=1)
         tk.Misc.lower(self.toile)
-        self.aquarium = Aquarium(self.toile, self._trop_lent)
+        self.aquarium = Aquarium(self.toile, self._trop_lent, self.theme, HAUTEUR_TITRE * z)
         self._construire()
+        self._colorer()
         self.bind_all("<KeyPress>", self._touche_pressee, add="+")
         self.bind_all("<KeyRelease>", self._touche_relachee, add="+")
         self.bind_all("<MouseWheel>", self._molette, add="+")
@@ -231,6 +253,7 @@ class App(ctk.CTk):
         self._traduire(depart=True)
         self._lire_file()
         self.after(1, self._demarrer_effets)
+        self.after(PERIODE_THEME, self._suivre_systeme)
         if self.var_chaos.get():
             self.after(50, self._activer_chaos)
         if manquante:
@@ -241,6 +264,32 @@ class App(ctk.CTk):
             self._afficher_toast(self.t("internal_error", name=exc.__name__), T["erreur"])
         except Exception:
             pass
+
+    def _suivre_systeme(self):
+        if self.choix_theme == "systeme":
+            threading.Thread(target=lambda: self.file.put(("theme", theme_du_systeme(), None)), daemon=True).start()
+        self.after(PERIODE_THEME, self._suivre_systeme)
+
+    def _appliquer_theme(self, theme):
+        if theme == self.theme:
+            return
+        self.theme = theme
+        ctk.set_appearance_mode("dark" if theme == "sombre" else "light")
+        self._colorer()
+        self.aquarium.colorer(theme)
+
+    def _colorer(self):
+        c = THEMES[self.theme]
+        self.toile.configure(bg=c["fond"])
+        for etiquette, cle in (("titre_a", "texte"), ("titre_b", "texte_doux"), ("titre_c", "texte_doux")):
+            self.toile.itemconfigure(etiquette, fill=c[cle])
+        for trait in self.anneau:
+            trait.configure(bg=c["accent"])
+        self.globe.configure(bg=c["carte"])
+        self.globe.itemconfigure("cercle", outline=c["texte_doux"])
+        self.globe.itemconfigure("trait", fill=c["texte_doux"])
+        for liste, cle in ((self.liste, "texte"), (self.liste_qr, "texte_doux")):
+            liste.configure(bg=c["carte"], fg=c[cle], selectbackground=c["survol"], selectforeground=c["accent"])
 
     def _zoom(self):
         return self._get_window_scaling()
@@ -287,53 +336,93 @@ class App(ctk.CTk):
         return self._lier(lbl, cle) if cle else lbl
 
     def _carte(self, parent=None, **options):
-        reglages = dict(fg_color=T["carte"], border_color=T["bordure"], border_width=1, corner_radius=14,
+        reglages = dict(fg_color=T["carte"], border_color=T["ligne"], border_width=1, corner_radius=8,
                         bg_color=T["fond"] if parent is None else "transparent")
         reglages.update(options)
         return ctk.CTkFrame(parent or self, **reglages)
 
     def _bouton(self, parent, cle, commande, **options):
-        reglages = dict(fg_color=T["champ"], hover_color="#16213A", border_color=T["bordure"], border_width=1,
-                        text_color=T["texte"], corner_radius=9, height=34, font=self.polices["normal"])
+        reglages = dict(fg_color=T["carte"], hover_color=T["survol"], border_color=T["ligne"], border_width=1,
+                        text_color=T["texte"], corner_radius=6, height=34, font=self.polices["normal"])
         reglages.update(options)
         b = ctk.CTkButton(parent, text="", command=commande, **reglages)
-        b.bind("<Enter>", lambda _e: b.configure(border_color=T["primaire"]), add="+")
-        b.bind("<Leave>", lambda _e: b.configure(border_color=getattr(b, "_bordure_repos", T["bordure"])), add="+")
+        self._clavier(b, {"space Return": b.invoke})
         if cle:
             self._lier(b, cle)
         return b
 
+    def _case(self, parent, cle, **options):
+        reglages = dict(checkbox_width=18, checkbox_height=18, fg_color=T["accent"],
+                        hover_color=T["accent"], border_color=T["bord"], checkmark_color=T["sur_principal"],
+                        text_color=T["texte"], font=self.polices["normal"])
+        reglages.update(options)
+        case = ctk.CTkCheckBox(parent, text="", **reglages)
+        self._clavier(case, {"space Return": case.toggle})
+        return self._lier(case, cle)
+
+    def _clavier(self, widget, actions):
+        tk.Misc.configure(widget, takefocus=1)
+        for touches, action in actions.items():
+            for touche in touches.split():
+                tk.Misc.bind(widget, f"<{touche}>", lambda _e, a=action: (a(), "break")[1])
+        tk.Misc.bind(widget, "<FocusIn>", lambda _e: self._entourer(widget), add="+")
+        tk.Misc.bind(widget, "<FocusOut>", lambda _e: self._entourer(None), add="+")
+
+    def _entourer(self, widget):
+        cotes = ((0, 0, 1, 0), (0, 1, 1, 0), (0, 0, 0, 1), (1, 0, 0, 1))
+        for trait, (relx, rely, relw, relh) in zip(self.anneau, cotes):
+            trait.place_forget()
+            if widget is not None:
+                trait.place(in_=widget, relx=relx, rely=rely, relwidth=relw, relheight=relh, x=6 * relx - 4,
+                            y=6 * rely - 4, width=8 if relw else 2, height=8 if relh else 2)
+                trait.lift()
+
+    def _choix_au_clavier(self, widget, commande):
+        def bouger(pas):
+            valeurs = widget.cget("values")
+            i = valeurs.index(widget.get()) + pas
+            if widget.cget("state") != "disabled" and 0 <= i < len(valeurs):
+                widget.set(valeurs[i])
+                commande(valeurs[i])
+        self._clavier(widget, {"Left Up": lambda: bouger(-1), "Right Down": lambda: bouger(1)})
+        return widget
+
     def _segments(self, parent, commande):
-        return ctk.CTkSegmentedButton(parent, values=["-"], command=commande, fg_color=T["champ"],
-                                      selected_color=T["secondaire"], selected_hover_color="#7C4DEB",
-                                      unselected_color=T["champ"], unselected_hover_color="#16213A",
-                                      text_color=T["texte"], font=self.polices["normal"])
+        return self._choix_au_clavier(Segments(
+            parent, values=["-"], command=commande, corner_radius=6, border_width=1, fg_color=T["ligne"],
+            selected_color=T["carte"], selected_hover_color=T["carte"], unselected_color=T["fond"],
+            unselected_hover_color=T["survol"], text_color=T["texte"], text_color_disabled=T["texte_doux"],
+            font=self.polices["normal"]), commande)
 
     def _menu_options(self, parent, largeur, commande):
-        return ctk.CTkOptionMenu(parent, values=["-"], width=largeur, height=36, command=commande,
-                                 fg_color=T["champ"], button_color=T["bordure"], button_hover_color=T["secondaire"],
-                                 text_color=T["texte"], font=self.polices["normal"],
-                                 dropdown_font=self.polices["normal"], dropdown_fg_color=T["carte"],
-                                 dropdown_hover_color="#16213A", dropdown_text_color=T["texte"], dynamic_resizing=False)
+        cadre = ctk.CTkFrame(parent, fg_color=T["carte"], border_color=T["bord"], border_width=1, corner_radius=6)
+        menu = ctk.CTkOptionMenu(
+            cadre, values=["-"], width=largeur - 4, height=32, corner_radius=4, command=commande, fg_color=T["carte"],
+            button_color=T["carte"], button_hover_color=T["survol"], text_color=T["texte"],
+            font=self.polices["normal"], dropdown_font=self.polices["normal"], dropdown_fg_color=T["carte"],
+            dropdown_hover_color=T["survol"], dropdown_text_color=T["texte"], dynamic_resizing=False)
+        menu.pack(padx=2, pady=2)
+        return self._choix_au_clavier(menu, commande)
 
     def _entree(self, parent, **options):
-        reglages = dict(fg_color=T["champ"], border_color=T["bordure"], text_color=T["texte"], corner_radius=9,
-                        height=36)
+        reglages = dict(fg_color=T["carte"], border_color=T["bord"], border_width=1, text_color=T["texte"],
+                        corner_radius=6, height=36)
         reglages.update(options)
-        return ctk.CTkEntry(parent, **reglages)
+        entree = ctk.CTkEntry(parent, **reglages)
+        entree.bind("<FocusIn>", lambda _e: self._entourer(entree), add="+")
+        entree.bind("<FocusOut>", lambda _e: self._entourer(None), add="+")
+        return entree
 
     def _construire(self):
         self.grid_columnconfigure(0, weight=1, minsize=24)
         self.grid_columnconfigure(2, weight=1, minsize=24)
-        self.grid_rowconfigure(0, minsize=round(78 * self._zoom()))
+        self.grid_rowconfigure(0, minsize=round(HAUTEUR_TITRE * self._zoom()))
         self.grid_rowconfigure(5, weight=1, minsize=round(150 * self._zoom()))
 
-        self.toile.create_text(0, 0, text="Chaos", anchor="nw", fill=T["texte"], font=(MONO, 22, "bold"),
-                               tags=("titre", "titre_a"))
-        self.toile.create_text(0, 0, text="Digits", anchor="nw", fill=T["primaire"], font=(MONO, 22, "bold"),
-                               tags=("titre", "titre_b"))
-        self.toile.create_text(0, 0, text="", anchor="nw", fill=T["texte_doux"],
-                               font=self.polices["sous_titre"], tags=("titre", "titre_c"))
+        titre = (self.police_defaut, 22, "bold")
+        self.toile.create_text(0, 0, text="Chaos", anchor="nw", font=titre, tags=("titre", "titre_a"))
+        self.toile.create_text(0, 0, text="Digits", anchor="nw", font=titre, tags=("titre", "titre_b"))
+        self.toile.create_text(0, 0, text="", anchor="nw", font=self.polices["sous_titre"], tags=("titre", "titre_c"))
         self._construire_langue()
 
         haut = self._carte()
@@ -345,7 +434,7 @@ class App(ctk.CTk):
         for i, preset in enumerate(PRESETS):
             presets.grid_columnconfigure(i, weight=1)
             b = self._bouton(presets, None, lambda p=preset: self._appliquer_preset(p), height=50, width=96,
-                             corner_radius=12, font=self.polices["titre"])
+                             font=self.polices["titre"])
             b.grid(row=0, column=i, sticky="ew", padx=3)
             self.boutons_presets.append(b)
 
@@ -360,19 +449,19 @@ class App(ctk.CTk):
         self.prefixe.grid(row=1, column=0, sticky="w", padx=(0, 10))
         self._label(self.champs_simples, "separator", anchor="w").grid(row=0, column=1, sticky="w")
         self.separateur = self._menu_options(self.champs_simples, 104, lambda _v: self._reglage_change())
-        self.separateur.grid(row=1, column=1, sticky="w", padx=(0, 10))
+        self.separateur.master.grid(row=1, column=1, sticky="w", padx=(0, 10))
         self._seps = [(self._nom_sep(x), x) for x in SEPARATEURS]
         self.separateur.configure(values=[n for n, _x in self._seps])
         self.titre_longueur = self._label(self.champs_simples, "length", anchor="w")
         self.titre_longueur.grid(row=0, column=2, sticky="w")
         self.longueur = self._menu_options(self.champs_simples, 76, lambda _v: self._reglage_change())
         self.longueur.configure(values=[str(v) for v in LONGUEURS])
-        self.longueur.grid(row=1, column=2, sticky="w", padx=(0, 16))
+        self.longueur.master.grid(row=1, column=2, sticky="w", padx=(0, 16))
         self.mots = self._menu_options(self.champs_simples, 76, lambda _v: self._reglage_change())
         self.mots.configure(values=["2", "3"])
         self.mots.set("2")
         self._label(self.champs_simples, "example", anchor="w").grid(row=0, column=3, sticky="w")
-        self.exemple = ctk.CTkLabel(self.champs_simples, text="", anchor="w", text_color=GRIS_EXEMPLE,
+        self.exemple = ctk.CTkLabel(self.champs_simples, text="", anchor="w", text_color=T["texte_doux"],
                                     font=self.exemple_police, width=260)
         self.exemple.grid(row=1, column=3, sticky="w")
 
@@ -382,7 +471,7 @@ class App(ctk.CTk):
         self.motif = self._entree(self.champs_motif, width=320, font=self.mono)
         self.motif.grid(row=1, column=0, sticky="w", padx=(0, 16))
         self._label(self.champs_motif, "example", anchor="w").grid(row=0, column=1, sticky="w")
-        self.exemple_motif = ctk.CTkLabel(self.champs_motif, text="", anchor="w", text_color=GRIS_EXEMPLE,
+        self.exemple_motif = ctk.CTkLabel(self.champs_motif, text="", anchor="w", text_color=T["texte_doux"],
                                           font=self.exemple_police, width=260)
         self.exemple_motif.grid(row=1, column=1, sticky="w")
         self._label(self.champs_motif, "custom_hint", police="petit", anchor="w").grid(row=2, column=0,
@@ -404,20 +493,19 @@ class App(ctk.CTk):
         self.nombre.bind("<KeyRelease>", self._nombre_change, add="+")
         self.nombre.bind("<Return>", lambda _e: self.generer(), add="+")
         self.curseur = ctk.CTkSlider(ligne, from_=1, to=MAX_CODES, number_of_steps=MAX_CODES - 1,
-                                     command=self._curseur_change, button_color=T["primaire"],
-                                     button_hover_color=T["primaire_survol"], progress_color=T["primaire"],
-                                     fg_color=T["bordure"])
+                                     command=self._curseur_change, button_color=T["texte"],
+                                     button_hover_color=T["principal_survol"], progress_color=T["bord"],
+                                     fg_color=T["ligne"])
         self.curseur.set(10)
         self.curseur.grid(row=0, column=1, sticky="ew", padx=(12, 0))
 
-        self.bouton = ctk.CTkButton(self, text="", height=62, corner_radius=12, bg_color=T["fond"],
-                                    fg_color=T["primaire"], hover_color=T["primaire_survol"],
-                                    text_color=T["sur_primaire"], font=self.polices["generer"],
+        self.bouton = ctk.CTkButton(self, text="", height=62, corner_radius=6, bg_color=T["fond"],
+                                    fg_color=T["texte"], hover_color=T["principal_survol"],
+                                    text_color=T["sur_principal"], font=self.polices["generer"],
                                     command=self.generer)
         self._lier(self.bouton, "generate")
+        self._clavier(self.bouton, {"space Return": self.bouton.invoke})
         self.bouton.grid(row=2, column=1, sticky="ew", pady=(0, 10))
-        self.bouton.bind("<Enter>", lambda _e: self._survol(True), add="+")
-        self.bouton.bind("<Leave>", lambda _e: self._survol(False), add="+")
 
         resultats = self._carte()
         resultats.grid(row=5, column=1, sticky="nsew", pady=(0, 10))
@@ -426,8 +514,9 @@ class App(ctk.CTk):
         tete = ctk.CTkFrame(resultats, fg_color="transparent")
         tete.grid(row=0, column=0, columnspan=4, sticky="ew", padx=14, pady=(12, 6))
         tete.grid_columnconfigure(0, weight=1)
-        self.etat = ctk.CTkLabel(tete, text="", anchor="w", font=self.polices["normal"])
+        self.etat = ctk.CTkLabel(tete, text="", anchor="w", justify="left", font=self.polices["normal"])
         self.etat.grid(row=0, column=0, sticky="ew")
+        self.etat.bind("<Configure>", self._ajuster_etat)
         self._bouton(tete, "copy_all", self._tout_copier, width=100).grid(row=0, column=1, padx=(8, 0))
         self.btn_enregistrer = self._bouton(tete, None, self._menu_enregistrer, width=110)
         self.btn_enregistrer.grid(row=0, column=2, padx=(8, 0))
@@ -435,70 +524,69 @@ class App(ctk.CTk):
         self.btn_options.grid(row=0, column=3, padx=(8, 0))
         self.btn_details = self._bouton(tete, None, lambda: self._basculer("details"), width=100)
         self.btn_details.grid(row=0, column=4, padx=(8, 0))
-        listes = dict(activestyle="none", borderwidth=0, highlightthickness=0, bg=T["carte"], fg=T["texte"],
-                      selectbackground="#123B4A", selectforeground=T["primaire_survol"], cursor="hand2", height=8,
+        listes = dict(activestyle="none", borderwidth=0, selectborderwidth=0, highlightthickness=0, cursor="hand2", height=8,
                       exportselection=False)
         self.liste = tk.Listbox(resultats, font=(MONO, 14), **listes)
-        self.liste.grid(row=1, column=0, sticky="nsew", padx=(16, 0), pady=(0, 12))
+        self.liste.grid(row=1, column=0, sticky="nsew", padx=(16, 0), pady=(0, MARGE_LISTE))
         self.liste_qr = tk.Listbox(resultats, font=(MONO, 14), width=3, justify="center", **listes)
-        self.liste_qr.configure(fg=T["texte_doux"])
-        self.liste_qr.grid(row=1, column=1, sticky="ns", padx=(4, 0), pady=(0, 12))
-        self.barre = ctk.CTkScrollbar(resultats, command=self._defiler_vers, button_color=T["bordure"],
-                                      button_hover_color=T["secondaire"], fg_color=T["carte"])
-        self.barre.grid(row=1, column=2, sticky="ns", pady=(0, 12), padx=(0, 6))
+        self.liste_qr.grid(row=1, column=1, sticky="ns", padx=(4, 0), pady=(0, MARGE_LISTE))
+        self.barre = ctk.CTkScrollbar(resultats, command=self._defiler_vers, button_color=T["bord"],
+                                      button_hover_color=T["texte_doux"], fg_color=T["carte"])
+        self.barre.grid(row=1, column=2, sticky="ns", pady=(0, MARGE_LISTE), padx=(0, 6))
+        self._ligne = tkfont.Font(font=(MONO, 14)).metrics("linespace") + 1
+        self._reste = self._place = 0
+        self.liste.bind("<Configure>", self._lignes_entieres)
         self.liste.configure(yscrollcommand=self._liste_defilee)
-        self.liste.bind("<ButtonRelease-1>", self._copier_un)
-        self.liste_qr.bind("<ButtonRelease-1>", self._qr_clique)
-        for lb in (self.liste, self.liste_qr):
+        self.liste_qr.configure(yscrollcommand=lambda debut, _fin: self.liste.yview_moveto(debut))
+        for lb, action in ((self.liste, self._copier_un), (self.liste_qr, self._ouvrir_qr)):
+            lb.bind("<ButtonRelease-1>", lambda e, lb=lb, action=action: action(lb.nearest(e.y)))
+            self._clavier(lb, {"space Return": lambda lb=lb, action=action: action(lb.index("active"))})
+            lb.bind("<FocusIn>", lambda _e, lb=lb: lb.curselection() or lb.selection_set("active"), add="+")
             lb.bind("<MouseWheel>", self._molette_liste)
             lb.bind("<Button-4>", lambda _e: self._defiler(-3))
             lb.bind("<Button-5>", lambda _e: self._defiler(3))
         self.billet = ctk.CTkFrame(resultats, fg_color="transparent")
-        self.billet_toile = tk.Canvas(self.billet, width=190, height=190, bg="#FFFFFF", highlightthickness=0)
-        self.billet_toile.pack(pady=(0, 6))
+        self.billet_toile = tk.Canvas(self.billet, bg="#FFFFFF", highlightthickness=0)
+        self.billet_toile.pack()
         self.billet_code = ctk.CTkLabel(self.billet, text="", font=ctk.CTkFont(family=MONO, size=12),
-                                        text_color=T["texte"], wraplength=190)
+                                        text_color=T["texte"], wraplength=COTE_BILLET)
         self.billet_code.pack()
         self._bouton(self.billet, "save_png", lambda: self._enregistrer_png(self.codes[self.selection]),
                      width=150, height=30).pack(pady=(6, 0))
 
-        self.toast = ctk.CTkLabel(self, text="", fg_color=T["carte"], corner_radius=10, text_color=T["succes"],
-                                  bg_color=T["fond"], height=36, font=self.polices["toast"])
+        self.cadre_toast = self._carte(border_color=T["bord"])
+        self.toast = ctk.CTkLabel(self.cadre_toast, text="", height=32, font=self.polices["toast"])
+        self.toast.pack(padx=8, pady=2)
         self._construire_options()
         self.cartes = [haut, self.bouton, resultats]
         self.bind("<Configure>", self._disposition_changee, add="+")
 
     def _construire_langue(self):
-        self.btn_langue = ctk.CTkFrame(self, fg_color=T["carte"], border_color=T["bordure"], border_width=1,
-                                       corner_radius=18, bg_color=T["fond"], height=38)
-        globe = tk.Canvas(self.btn_langue, width=22, height=22, bg=T["carte"], highlightthickness=0)
-        c = T["primaire"]
-        globe.create_oval(2, 2, 20, 20, outline=c, width=1.6)
-        globe.create_oval(7, 2, 15, 20, outline=c, width=1.4)
-        globe.create_line(3, 8, 19, 8, fill=c, width=1.4)
-        globe.create_line(3, 14, 19, 14, fill=c, width=1.4)
-        globe.create_line(11, 2, 11, 20, fill=c, width=1.4)
+        self.btn_langue = ctk.CTkFrame(self, fg_color=T["carte"], border_color=T["ligne"], border_width=1,
+                                       corner_radius=6, bg_color=T["fond"], height=38)
+        self.globe = globe = tk.Canvas(self.btn_langue, width=22, height=22, highlightthickness=0)
+        globe.create_oval(2, 2, 20, 20, width=1.6, tags="cercle")
+        globe.create_oval(7, 2, 15, 20, width=1.4, tags="cercle")
+        for trait in ((3, 8, 19, 8), (3, 14, 19, 14), (11, 2, 11, 20)):
+            globe.create_line(*trait, width=1.4, tags="trait")
         globe.pack(side="left", padx=(10, 5), pady=7)
         self.code_langue = ctk.CTkLabel(self.btn_langue, text="EN", text_color=T["texte"], width=24,
                                         font=ctk.CTkFont(size=13, weight="bold"))
         self.code_langue.pack(side="left", padx=(0, 12))
         for w in (self.btn_langue, globe, self.code_langue):
             w.bind("<Button-1>", lambda _e: self._basculer_menu_langue(), add="+")
-            w.bind("<Enter>", lambda _e: self.btn_langue.configure(border_color=T["primaire"]), add="+")
-            w.bind("<Leave>", lambda _e: self.btn_langue.configure(border_color=T["bordure"]), add="+")
+            w.bind("<Enter>", lambda _e: self.btn_langue.configure(border_color=T["bord"]), add="+")
+            w.bind("<Leave>", lambda _e: self.btn_langue.configure(border_color=T["ligne"]), add="+")
             w.configure(cursor="hand2")
+        self._clavier(self.btn_langue, {"space Return": self._basculer_menu_langue})
 
     def _construire_options(self):
         self.options = self._carte()
         self.options.grid_columnconfigure(1, weight=1)
-        cases = dict(checkbox_width=18, checkbox_height=18, fg_color=T["primaire"], hover_color=T["primaire_survol"],
-                     border_color=T["bordure"], checkmark_color=T["sur_primaire"], text_color=T["texte"],
-                     font=self.polices["normal"])
         r = 0
         for var, cle in ((self.var_filtre, "opt_filter"), (self.var_controle, "opt_check"),
                          (self.var_unique, "opt_unique")):
-            case = ctk.CTkCheckBox(self.options, text="", variable=var, command=self._reglage_change, **cases)
-            self._lier(case, cle)
+            case = self._case(self.options, cle, variable=var, command=self._reglage_change)
             case.grid(row=r, column=0, columnspan=2 if r < 2 else 1, sticky="w", padx=18, pady=(14 if r == 0 else 4, 4))
             r += 1
         self._bouton(self.options, "clear_registry", self._vider_registre, height=28).grid(row=2, column=1, sticky="w")
@@ -516,8 +604,9 @@ class App(ctk.CTk):
         self.resultat_verif = ctk.CTkLabel(ligne, text="", font=self.polices["gras"], width=110, anchor="w")
         self.resultat_verif.pack(side="left", padx=10)
         self.lien_motif = ctk.CTkButton(self.options, text="", command=self._basculer_motif, fg_color="transparent",
-                                        hover_color=T["carte"], text_color=T["primaire"], anchor="w", height=26,
+                                        hover_color=T["carte"], text_color=T["accent"], anchor="w", height=26,
                                         font=ctk.CTkFont(size=13, underline=True), cursor="hand2")
+        self._clavier(self.lien_motif, {"space Return": self.lien_motif.invoke})
         self.lien_motif.grid(row=5, column=0, columnspan=2, sticky="w", padx=12, pady=(4, 14))
 
     def _construire_details(self):
@@ -532,18 +621,18 @@ class App(ctk.CTk):
         self.choix_effets.pack(side="left")
         if self.effets_forces:
             self.choix_effets.configure(state="disabled")
-            self._label(ligne, "effects_forced").pack(side="left", padx=10)
-        case = ctk.CTkCheckBox(self.details, text="", variable=self.var_chaos, command=self._chaos_change,
-                               checkbox_width=18, checkbox_height=18, fg_color=T["secondaire"],
-                               hover_color=T["primaire_survol"], border_color=T["bordure"],
-                               checkmark_color=T["texte"], text_color=T["texte"], font=self.polices["gras"])
-        self._lier(case, "chaos_mode")
-        case.grid(row=1, column=0, sticky="w", padx=18, pady=(8, 0))
+            self._label(self.details, "effects_forced", anchor="w").grid(row=1, column=0, sticky="ew", padx=18)
+        self._label(ligne, "theme").pack(side="left", padx=(24, 10))
+        self.segments_theme = self._segments(ligne, self._theme_choisi)
+        self.segments_theme.pack(side="left")
+        case = self._case(self.details, "chaos_mode", variable=self.var_chaos, command=self._chaos_change,
+                          font=self.polices["gras"])
+        case.grid(row=2, column=0, sticky="w", padx=18, pady=(8, 0))
         self._label(self.details, "chaos_note", couleur=T["texte_doux"], police="petit", anchor="w",
-                    justify="left", wraplength=880).grid(row=2, column=0, sticky="ew", padx=18)
+                    justify="left", wraplength=880).grid(row=3, column=0, sticky="ew", padx=18)
         self.bilan = ctk.CTkLabel(self.details, text="", text_color=T["texte_doux"], anchor="w", justify="left",
                                   font=self.polices["petit"], wraplength=880)
-        self.bilan.grid(row=3, column=0, sticky="ew", padx=18, pady=(4, 12))
+        self.bilan.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 12))
         if self.var_chaos.get():
             self._construire_zone_chaos()
         self._traduire_details()
@@ -559,7 +648,7 @@ class App(ctk.CTk):
             recommande = chaos.profil_recommande()
             self.vars = {s[0]: tk.BooleanVar(self, value=s[0] in recommande) for s in self.sources}
         self.zone_chaos = zone = ctk.CTkFrame(self.details, fg_color="transparent")
-        zone.grid(row=4, column=0, sticky="ew", padx=14, pady=(0, 14))
+        zone.grid(row=5, column=0, sticky="ew", padx=14, pady=(0, 14))
         zone.grid_columnconfigure(0, weight=1)
         ligne = ctk.CTkFrame(zone, fg_color="transparent")
         ligne.grid(row=0, column=0, sticky="ew")
@@ -567,9 +656,10 @@ class App(ctk.CTk):
                             ("recommended", lambda: self._cocher(lambda c: c in chaos.profil_recommande())),
                             ("check_all", lambda: self._cocher(lambda c: True))):
             self._bouton(ligne, cle, action, width=110, height=28).pack(side="right", padx=(6, 0))
-        corps = ctk.CTkScrollableFrame(zone, height=180 if self.winfo_screenheight() >= 1000 * self._zoom() else 90,
-                                       fg_color=T["champ"], corner_radius=10, scrollbar_button_color=T["bordure"],
-                                       scrollbar_button_hover_color=T["secondaire"])
+        self.capteurs = corps = ctk.CTkScrollableFrame(
+            zone, height=HAUTEUR_CAPTEURS, fg_color=T["fond"], corner_radius=6, scrollbar_button_color=T["bord"],
+            scrollbar_button_hover_color=T["texte_doux"])
+        corps._scrollbar.configure(height=0)
         corps.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         corps.grid_columnconfigure(0, weight=1)
         r = 0
@@ -577,15 +667,13 @@ class App(ctk.CTk):
             sources = [s for s in self.sources if s[1] == cat]
             if not sources:
                 continue
-            self._label(corps, "cat_" + cat, couleur=T["secondaire"], police="titre").grid(
+            self._label(corps, "cat_" + cat, couleur=T["texte"], police="titre").grid(
                 row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(8, 2))
             r += 1
             for s in sources:
-                case = ctk.CTkCheckBox(corps, text="", variable=self.vars[s[0]], checkbox_width=18,
-                                       checkbox_height=18, fg_color=T["primaire"], hover_color=T["primaire_survol"],
-                                       border_color=T["bordure"], checkmark_color=T["sur_primaire"],
-                                       text_color=T["texte"], font=self.polices["normal"])
-                self._lier(case, s[2])
+                case = self._case(corps, s[2], variable=self.vars[s[0]])
+                tk.Misc.bind(case, "<FocusIn>", lambda _e, c=case: corps.master.yview_moveto(
+                    max(0, c.winfo_y() - 20) / corps.winfo_height()), add="+")
                 case.grid(row=r, column=0, sticky="w", padx=14, pady=2)
                 lbl = ctk.CTkLabel(corps, text="", width=110, anchor="e", font=self.polices["petit"])
                 lbl.grid(row=r, column=1, sticky="e", padx=8)
@@ -606,8 +694,13 @@ class App(ctk.CTk):
             self._suivi_passif()
         self._recolter()
 
+    def _oublier_gestes(self):
+        self.hist_souris, self.hist_molette, self.hist_touches = deque(), deque(), deque()
+        self._derniere_pos, self._appuyees = None, {}
+
     def _chaos_change(self):
         actif = self.var_chaos.get()
+        self._oublier_gestes()
         self.preferences["chaos"] = actif
         ecrire_config(self.preferences)
         if actif:
@@ -626,18 +719,25 @@ class App(ctk.CTk):
         self._disposition_changee()
 
     def _faire_place(self, panneau, base):
+        if self.zone_chaos is not None:
+            self.capteurs.configure(height=HAUTEUR_CAPTEURS)
         self.update_idletasks()
         z, haut = self._zoom(), self.cartes[0]
         maximum = max(base, self.winfo_screenheight() - MARGE_ECRAN)
         besoin = panneau.winfo_reqheight() + round(14 * z)
         reste = maximum - besoin - self.bouton.winfo_reqheight() - round(98 * z)
+        trois_codes = self.btn_details.master.winfo_reqheight() + 3 * self._ligne + MARGE_LISTE + round(34 * z)
+        if panneau is self.details and self.var_chaos.get() and reste < trois_codes:
+            manque = min(trois_codes - reste, round((HAUTEUR_CAPTEURS - 60) * z))
+            self.capteurs.configure(height=HAUTEUR_CAPTEURS - manque / z)
+            besoin, reste = besoin - manque, reste + manque
         reste_complet = reste - haut.winfo_reqheight() - round(10 * z)
         if reste_complet >= 150 * z:
             self._montrer_reglages()
         elif haut.winfo_ismapped():
             self.grid_columnconfigure(1, minsize=haut.winfo_width())
             haut.grid_remove()
-        self.grid_rowconfigure(5, minsize=round(min(150 * z, max(56 * z, reste))))
+        self.grid_rowconfigure(5, minsize=round(min(150 * z, max(trois_codes - 2 * self._ligne, reste))))
         return min(besoin, maximum - base)
 
     def _montrer_reglages(self):
@@ -659,6 +759,9 @@ class App(ctk.CTk):
         noms = [self.t(cle) for cle, _v in EFFETS]
         self.choix_effets.configure(values=noms)
         self.choix_effets.set(noms[[v for _c, v in EFFETS].index(self.effets)])
+        noms = [self.t(cle) for cle, _v in THEMES_AFFICHES]
+        self.segments_theme.configure(values=noms)
+        self.segments_theme.set(noms[[v for _c, v in THEMES_AFFICHES].index(self.choix_theme)])
         for cle in self.statuts:
             self._statut(cle, self.etats_sources.get(cle, "attente"))
         if not self.var_chaos.get():
@@ -703,16 +806,15 @@ class App(ctk.CTk):
             self.fenetre_qr.destroy()
             self.fenetre_qr = None
         self._reglage_change()
-        self._verifier()
         self._placer_titre()
         if anime and self.effets != "aucun":
             self._cascade_textes(0)
 
     def _cascade_textes(self, etape):
-        couleur = CASCADE[min(etape, len(CASCADE) - 1)]
         for b in self.boutons_presets + [self.etat]:
-            b.configure(text_color=couleur if etape < len(CASCADE) - 1 else T["texte"])
-        self.toile.itemconfigure("titre_c", fill=couleur if etape < len(CASCADE) - 1 else T["texte_doux"])
+            b.configure(text_color=CASCADE[etape])
+        self.toile.itemconfigure("titre_c", fill=self._apply_appearance_mode(
+            CASCADE[etape] if etape < len(CASCADE) - 1 else T["texte_doux"]))
         if etape < len(CASCADE) - 1:
             self.after(35, self._cascade_textes, etape + 1)
         else:
@@ -734,28 +836,38 @@ class App(ctk.CTk):
         self.etat.configure(text=self.t(cle, **valeurs), text_color=couleur)
 
     def _basculer_menu_langue(self):
-        if self.menu_langue is not None and self.menu_langue.winfo_ismapped():
-            self.menu_langue.place_forget()
+        ouvert = self.menu_langue is not None and self.menu_langue.winfo_ismapped()
+        self._fermer_surcouches()
+        if ouvert:
             return
         if self.menu_langue is None:
-            self.menu_langue = self._carte(corner_radius=12)
+            self.menu_langue = self._carte()
             self.items_langue = {}
             for lang in cd.LANGUES:
                 famille = self._famille(lang) or self.police_defaut
                 nom = cd.NOMS_LANGUES[lang]
                 b = ctk.CTkButton(self.menu_langue, text=(arabe_visuel(nom) if lang == "ar" and self.x11 else nom)
-                                  + "   " + lang.upper(), anchor="w", width=180, height=30, corner_radius=8,
-                                  fg_color="transparent", hover_color="#16213A", text_color=T["texte"],
+                                  + "   " + lang.upper(), anchor="w", width=180, height=30, corner_radius=6,
+                                  fg_color="transparent", hover_color=T["survol"], border_width=1,
+                                  border_color=T["carte"], text_color=T["texte"],
                                   font=ctk.CTkFont(family=famille, size=14),
                                   command=lambda l=lang: self._choisir_langue(l))
                 b.pack(padx=6, pady=(6 if lang == "en" else 0, 6 if lang == "hi" else 0))
+                self._clavier(b, {"space Return": b.invoke,
+                                  "Down": lambda b=b: tk.Misc.focus_set(b.tk_focusNext()),
+                                  "Up": lambda b=b: tk.Misc.focus_set(b.tk_focusPrev())})
                 self.items_langue[lang] = b
         for lang, b in self.items_langue.items():
-            b.configure(fg_color="#16213A" if lang == self.lang else "transparent",
-                        text_color=T["primaire_survol"] if lang == self.lang else T["texte"])
+            b.configure(border_color=T["accent" if lang == self.lang else "carte"])
         tk.Place.place_configure(self.menu_langue, x=self.btn_langue.winfo_x(),
                                  y=self.btn_langue.winfo_y() + self.btn_langue.winfo_height() + 6)
         self.menu_langue.lift()
+        self._prendre_focus(self.items_langue[self.lang])
+
+    def _prendre_focus(self, widget):
+        self._focus_avant = self.focus_get()
+        self.update_idletasks()
+        tk.Misc.focus_set(widget)
 
     def _dans(self, widget, parent):
         while widget is not None:
@@ -767,13 +879,13 @@ class App(ctk.CTk):
     def _clic_global(self, evt):
         if self.menu_langue is not None and self.menu_langue.winfo_ismapped():
             if not self._dans(evt.widget, self.menu_langue) and not self._dans(evt.widget, self.btn_langue):
-                self.menu_langue.place_forget()
+                self._fermer_surcouches()
 
     def _fermer_surcouches(self):
-        if self.menu_langue is not None:
-            self.menu_langue.place_forget()
-        if self.fenetre_qr is not None:
-            self.fenetre_qr.place_forget()
+        for panneau in (self.menu_langue, self.fenetre_qr):
+            if panneau is not None and panneau.winfo_ismapped():
+                panneau.place_forget()
+                tk.Misc.focus_set(self._focus_avant or self)
 
     def _choisir_langue(self, lang):
         self._fermer_surcouches()
@@ -781,10 +893,22 @@ class App(ctk.CTk):
         self.preferences["langue"] = self.lang
         ecrire_config(self.preferences)
         self._traduire(anime=True)
+        self._reajuster_panneau()
         if manquante:
             self._afficher_toast(self._t_en_manque(manquante), T["texte_doux"], 4000)
 
-    def _disposition_changee(self, _evt=None):
+    def _ajuster_etat(self, _evt=None):
+        tete = self.btn_details.master
+        if not tete.winfo_exists():
+            return
+        boutons = sum(b.winfo_reqwidth() for b in tete.winfo_children()) - self.etat.winfo_reqwidth()
+        place = max(120, int((self.winfo_width() - boutons) / self._zoom()) - 112)
+        if place != self.etat.cget("wraplength"):
+            self.etat.configure(wraplength=place)
+
+    def _disposition_changee(self, evt=None):
+        if evt is None or evt.widget is self:
+            self._ajuster_etat()
         if self._minuteur_masque:
             self.after_cancel(self._minuteur_masque)
         self._minuteur_masque = self.after(120, self._placer_titre)
@@ -800,16 +924,15 @@ class App(ctk.CTk):
         tk.Place.place_configure(self.btn_langue, x=x, y=round(20 * z))
         self.update_idletasks()
         x2 = x + self.btn_langue.winfo_width() + round(16 * z)
-        self.toile.coords("titre_a", x2, round(14 * z))
+        self.toile.coords("titre_a", x2, round(10 * z))
         bbox = self.toile.bbox("titre_a")
-        self.toile.coords("titre_b", bbox[2] if bbox else x2 + 80, round(14 * z))
+        self.toile.coords("titre_b", bbox[2] if bbox else x2 + 80, round(10 * z))
         self.toile.coords("titre_c", x2 + 2, round(46 * z))
         self.toile.tag_raise("titre")
 
     def _demarrer_effets(self):
         self._placer_titre()
         self.aquarium.appliquer(self.effets)
-        self._pouls()
 
     def _effets_choisis(self, nom):
         self.effets = dict((self.t(c), v) for c, v in EFFETS).get(nom, self.effets)
@@ -818,6 +941,12 @@ class App(ctk.CTk):
         self.aquarium.appliquer(self.effets)
         if self._focus is False:
             self.aquarium.arreter()
+
+    def _theme_choisi(self, nom):
+        self.choix_theme = dict((self.t(c), v) for c, v in THEMES_AFFICHES)[nom]
+        self.preferences["theme"] = self.choix_theme
+        ecrire_config(self.preferences)
+        self._appliquer_theme(theme_du_systeme() if self.choix_theme == "systeme" else self.choix_theme)
 
     def _trop_lent(self):
         self.effets = "legers"
@@ -842,23 +971,6 @@ class App(ctk.CTk):
             self.aquarium.demarrer()
         else:
             self.aquarium.arreter()
-
-    def _survol(self, dedans):
-        self._survol_generer = dedans
-        if not dedans:
-            self.bouton.configure(fg_color=T["primaire"])
-
-    def _pouls(self):
-        if self.effets == "aucun" or self._survol_generer or not self._focus:
-            if not self._survol_generer:
-                self.bouton.configure(fg_color=T["primaire"])
-            self.after(400, self._pouls)
-            return
-        self._phase_pouls = (self._phase_pouls + .1 / 2.6) % 1
-        m = (1 - math.cos(self._phase_pouls * 2 * math.pi)) / 2 * .55
-        dep, arr = (0x22, 0xD3, 0xEE), (0x67, 0xE8, 0xF9)
-        self.bouton.configure(fg_color="#%02X%02X%02X" % tuple(int(a + (b - a) * m) for a, b in zip(dep, arr)))
-        self.after(100, self._pouls)
 
     def _basculer(self, nom):
         if self._anime:
@@ -906,10 +1018,9 @@ class App(ctk.CTk):
             return
         if res == "attente":
             actif = self.vars[cle].get()
-            lbl.configure(text=self.t("waiting" if actif else "disabled"),
-                          text_color=T["texte_doux"] if actif else "#4A5A78")
+            lbl.configure(text=self.t("waiting" if actif else "disabled"), text_color=T["texte_doux"])
         elif res is None:
-            lbl.configure(text=self.t("reading"), text_color=T["orange"])
+            lbl.configure(text=self.t("reading"), text_color=T["attention"])
         else:
             ok = res[0] == "ok"
             lbl.configure(text=self.t("status_ok" if ok else "status_fail"),
@@ -929,14 +1040,12 @@ class App(ctk.CTk):
             self.type.set(self.t(dict((v, c) for c, v in TYPES)[alphabet]))
         self.lien_motif.configure(text=self.t("custom_pattern"))
         self._reglage_change()
-        self._verifier()
         if self.codes:
             self._montrer_billet(self.selection)
 
     def _type_choisi(self):
         self.alphabet = dict((self.t(c), v) for c, v in TYPES).get(self.type.get(), "alnum")
         self._reglage_change()
-        self._verifier()
 
     def _basculer_motif(self):
         if not self.personnalise:
@@ -973,25 +1082,24 @@ class App(ctk.CTk):
             self.champs_motif.grid_remove()
             self.champs_simples.grid(row=0, column=0, sticky="ew")
         self._lier_titre_longueur("words" if memorable else "length")
-        (self.longueur if memorable else self.mots).grid_remove()
-        (self.mots if memorable else self.longueur).grid(row=1, column=2, sticky="w", padx=(0, 16))
+        (self.longueur if memorable else self.mots).master.grid_remove()
+        (self.mots if memorable else self.longueur).master.grid(row=1, column=2, sticky="w", padx=(0, 16))
         self.type.configure(state="disabled" if memorable else "normal")
         prefixe, sep = self.prefixe.get(), self._sep()
         for b, p in zip(self.boutons_presets, PRESETS):
             actif = (not self.personnalise and p[5] == self.genre and p[1] == prefixe and p[2] == sep
                      and (self.mots.get() == str(p[3]) if memorable
                           else self.longueur.get() == str(p[3]) and self.alphabet == p[4]))
-            b._bordure_repos = T["primaire"] if actif else T["bordure"]
-            b.configure(fg_color="#0E2633" if actif else T["carte"], border_color=b._bordure_repos,
-                        text_color=T["primaire_survol"] if actif else T["texte"])
+            b.configure(border_color=T["accent" if actif else "ligne"], text_color=T["texte"])
         cible = self.exemple_motif if self.personnalise else self.exemple
         try:
             texte = cd.exemple(**self._reglages())
-            cible.configure(text=texte, text_color=GRIS_EXEMPLE, font=self.exemple_police)
+            cible.configure(text=texte, text_color=T["texte_doux"], font=self.exemple_police)
         except (TypeError, ValueError) as e:
             cible.configure(text=self._aff(str(e)), text_color=T["erreur"], font=self.polices["petit"])
         if self.genre != "ticket":
             self.billet.grid_remove()
+        self._verifier()
 
     def _lier_titre_longueur(self, cle):
         for i, (w, _c, s) in enumerate(self.textes):
@@ -1033,6 +1141,8 @@ class App(ctk.CTk):
         self.liste.insert("end", *self.codes)
         self.liste_qr.delete(0, "end")
         self.liste_qr.insert("end", *([self.t("qr")] * len(self.codes)))
+        self.liste.activate(0)
+        self.liste_qr.activate(0)
         if self._minuteur_cascade:
             self.after_cancel(self._minuteur_cascade)
             self._minuteur_cascade = None
@@ -1045,18 +1155,25 @@ class App(ctk.CTk):
 
     def _cascade(self, etape, visibles):
         for i in range(visibles):
-            niveau = max(0, min(len(CASCADE) - 1, etape - i // 8))
-            self.liste.itemconfigure(i, fg=CASCADE[niveau])
+            niveau = max(0, etape - i // 8)
+            self.liste.itemconfigure(i, fg=self._apply_appearance_mode(CASCADE[niveau])
+                                     if niveau < len(CASCADE) - 1 else "")
         if etape < len(CASCADE) - 1 + (visibles - 1) // 8:
             self._minuteur_cascade = self.after(15, self._cascade, etape + 1, visibles)
         else:
             self._minuteur_cascade = None
 
     def _dessiner_qr(self, toile, texte, cote):
+        try:
+            m = cd.qr_matrice(texte, self.lang)
+        except ValueError as e:
+            self._afficher_toast(self._aff(str(e)), T["erreur"])
+            return False
         toile.delete("all")
-        m = cd.qr_matrice(texte)
         n = len(m)
-        k = max(1, cote // (n + 8))
+        cote = max(cote, n + 8)
+        toile.configure(width=cote, height=cote)
+        k = cote // (n + 8)
         marge = (cote - n * k) // 2
         for y, ligne in enumerate(m):
             x = 0
@@ -1068,40 +1185,48 @@ class App(ctk.CTk):
                     toile.create_rectangle(marge + debut * k, marge + y * k, marge + x * k, marge + (y + 1) * k,
                                            fill="#000000", width=0)
                 x += 1
+        return True
 
     def _montrer_billet(self, i):
         self.selection = i
         if self.genre != "ticket" or not self.codes:
             self.billet.grid_remove()
             return
-        self.billet.grid(row=1, column=3, sticky="n", padx=(8, 16), pady=(0, 12))
-        self._dessiner_qr(self.billet_toile, self.codes[i], 190)
         self.billet_code.configure(text=self.codes[i])
+        self.billet.update_idletasks()
+        autres = self.billet.winfo_reqheight() - self.billet_toile.winfo_reqheight()
+        cote = max(COTE_BILLET // 2, min(COTE_BILLET, self._place - autres))
+        if self._dessiner_qr(self.billet_toile, self.codes[i], cote):
+            self.billet.grid(row=1, column=3, sticky="n", padx=(8, 16), pady=(0, MARGE_LISTE))
+        else:
+            self.billet.grid_remove()
 
     def _ouvrir_qr(self, i):
+        if not self.codes:
+            return
         code = self.codes[i]
         if self.fenetre_qr is None:
-            self.fenetre_qr = self._carte(corner_radius=16)
+            self.fenetre_qr = self._carte()
             self._label(self.fenetre_qr, "qr_title", couleur=T["texte"], police="gras").pack(pady=(14, 6))
-            self.qr_toile = tk.Canvas(self.fenetre_qr, width=290, height=290, bg="#FFFFFF", highlightthickness=0)
+            self.qr_toile = tk.Canvas(self.fenetre_qr, bg="#FFFFFF", highlightthickness=0)
             self.qr_toile.pack(padx=20)
             self.qr_code = ctk.CTkLabel(self.fenetre_qr, text="", font=ctk.CTkFont(family=MONO, size=15),
                                         text_color=T["texte"])
             self.qr_code.pack(pady=6)
             ligne = ctk.CTkFrame(self.fenetre_qr, fg_color="transparent")
             ligne.pack(pady=(0, 16))
-            self._bouton(ligne, "save_png", lambda: self._enregistrer_png(self.qr_code.cget("text")),
-                         width=150).pack(side="left", padx=4)
-            self._bouton(ligne, "close", lambda: self.fenetre_qr.place_forget(), width=100).pack(side="left", padx=4)
-        self._dessiner_qr(self.qr_toile, code, 290)
+            png = self._bouton(ligne, "save_png", lambda: self._enregistrer_png(self.qr_code.cget("text")), width=150)
+            png.pack(side="left", padx=4)
+            self.qr_fermer = self._bouton(ligne, "close", self._fermer_surcouches, width=100)
+            self.qr_fermer.pack(side="left", padx=4)
+            for bouton, autre in ((png, self.qr_fermer), (self.qr_fermer, png)):
+                self._clavier(bouton, {"Tab Shift-Tab <PrevWindow>": lambda autre=autre: tk.Misc.focus_set(autre)})
+        if not self._dessiner_qr(self.qr_toile, code, 290):
+            return
         self.qr_code.configure(text=code)
         self.fenetre_qr.place(relx=.5, rely=.5, anchor="center")
         self.fenetre_qr.lift()
-
-    def _qr_clique(self, evt):
-        if self.codes:
-            self._ouvrir_qr(self.liste_qr.nearest(evt.y))
-        self.liste_qr.selection_clear(0, "end")
+        self._prendre_focus(self.qr_fermer)
 
     def _afficher_toast(self, texte, couleur=None, duree=None):
         couleur = couleur or T["succes"]
@@ -1112,23 +1237,22 @@ class App(ctk.CTk):
         etapes = 1 if self.effets == "aucun" else 5
 
         def pas(i):
-            self.toast.place(relx=.5, rely=1 - montee * (1 - (1 - i / etapes) ** 2), anchor="n")
-            self.toast.lift()
+            self.cadre_toast.place(relx=.5, rely=1 - montee * (1 - (1 - i / etapes) ** 2), anchor="n")
+            self.cadre_toast.lift()
             if i < etapes:
                 self._toast_id = self.after(25, pas, i + 1)
             else:
                 attente = duree or (3500 if couleur == T["erreur"] else 1500)
-                self._toast_id = self.after(attente, self.toast.place_forget)
+                self._toast_id = self.after(attente, self.cadre_toast.place_forget)
         pas(1)
 
     def _copier(self, texte):
         self.clipboard_clear()
         self.clipboard_append(texte)
 
-    def _copier_un(self, evt):
+    def _copier_un(self, i):
         if not self.codes:
             return
-        i = self.liste.nearest(evt.y)
         self.liste.selection_clear(0, "end")
         self.liste.selection_set(i)
         self._copier(self.codes[i])
@@ -1143,9 +1267,11 @@ class App(ctk.CTk):
         self._afficher_toast(self.t("copied_all", n=len(self.codes)))
 
     def _menu_enregistrer(self):
-        menu = tk.Menu(self, tearoff=0, bg=T["carte"], fg=T["texte"], activebackground="#16213A",
-                       activeforeground=T["primaire_survol"], font=self.polices["normal"], borderwidth=1)
-        for cle, format_fichier in (("save_txt", "txt"), ("save_csv", "csv"), ("save_zip", "zip")):
+        c = THEMES[self.theme]
+        menu = tk.Menu(self, tearoff=0, bg=c["carte"], fg=c["texte"], activebackground=c["survol"],
+                       activeforeground=c["texte"], font=self.polices["normal"], borderwidth=1)
+        for cle, format_fichier in (("save_txt", "txt"), ("save_xlsx", "xlsx"), ("save_csv", "csv"),
+                                    ("save_zip", "zip")):
             menu.add_command(label=self.t(cle), command=lambda f=format_fichier: self._enregistrer(f))
         b = self.btn_enregistrer
         menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height() + 2)
@@ -1158,8 +1284,8 @@ class App(ctk.CTk):
         if not self.codes:
             self._afficher_toast(self.t("nothing_save"), T["erreur"])
             return
-        nom, cle = {"txt": ("codes.txt", "file_text"), "csv": ("codes.csv", "file_csv"),
-                    "zip": ("qr-codes.zip", "file_zip")}[format_fichier]
+        nom, cle = {"txt": ("codes.txt", "file_text"), "xlsx": ("codes.xlsx", "file_xlsx"),
+                    "csv": ("codes.csv", "file_csv"), "zip": ("qr-codes.zip", "file_zip")}[format_fichier]
         chemin = self._demander_fichier(nom, nom[nom.rfind("."):], cle)
         if not chemin:
             return
@@ -1171,8 +1297,10 @@ class App(ctk.CTk):
                     f.write("\n".join(liste) + "\n")
             elif format_fichier == "csv":
                 cd.ecrire_csv(liste, chemin, self.lang)
+            elif format_fichier == "xlsx":
+                cd.ecrire_xlsx(liste, chemin, self.lang)
             else:
-                cd.qr_zip(liste, chemin)
+                cd.qr_zip(liste, chemin, self.lang)
         self._ecrire_en_fond(ecrire, chemin)
 
     def _ecrire_en_fond(self, ecrire, chemin):
@@ -1187,14 +1315,14 @@ class App(ctk.CTk):
     def _enregistrer_png(self, code):
         chemin = self._demander_fichier(cd.nom_fichier_qr(code), ".png", "file_png")
         if chemin:
-            self._ecrire_en_fond(lambda: cd.qr_png(code, chemin), chemin)
+            self._ecrire_en_fond(lambda: cd.qr_png(code, chemin, lang=self.lang), chemin)
 
     def _vider_registre(self):
         if not messagebox.askyesno("ChaosDigits", cd.texte("confirm_clear", self.lang), parent=self):
             return
         try:
-            cd.vider_registre()
-        except Exception as e:
+            cd.vider_registre(lang=self.lang)
+        except ValueError as e:
             self._afficher_toast(self._aff(str(e)), T["erreur"])
             return
         self._afficher_toast(self.t("registry_cleared"))
@@ -1204,9 +1332,20 @@ class App(ctk.CTk):
         if not texte:
             self.resultat_verif.configure(text="")
             return
-        valide = cd.verify(texte, "chiffres" if self.genre == "memorable" else self.alphabet)
+        valide = cd.verify(texte, self.alphabet, memorable=self.genre == "memorable", prefix=self.prefixe.get())
         self.resultat_verif.configure(text=self.t("valid" if valide else "invalid"),
                                       text_color=T["succes"] if valide else T["erreur"])
+
+    def _lignes_entieres(self, evt):
+        place = evt.height + self._reste
+        if place != self._place:
+            self._place = place
+            self._montrer_billet(self.selection)
+        reste = place % self._ligne
+        if reste != self._reste:
+            self._reste = reste
+            for liste in (self.liste, self.liste_qr):
+                liste.grid_configure(pady=(0, MARGE_LISTE + reste))
 
     def _liste_defilee(self, debut, fin):
         self.barre.set(debut, fin)
@@ -1226,11 +1365,14 @@ class App(ctk.CTk):
 
     def _mouvement(self, evt):
         pos = (evt.x_root, evt.y_root)
-        if pos != self._derniere_pos:
+        if self.var_chaos.get() and pos != self._derniere_pos:
             self._derniere_pos = pos
             self.hist_souris.append((time.perf_counter_ns(), pos[0], pos[1]))
 
     def _suivi_passif(self):
+        if not self.var_chaos.get():
+            self._suivi_actif = False
+            return
         t = time.perf_counter_ns()
         try:
             pos = self.winfo_pointerxy()
@@ -1243,13 +1385,10 @@ class App(ctk.CTk):
         for h in (self.hist_souris, self.hist_molette, self.hist_touches):
             while h and h[0][0] < limite:
                 h.popleft()
-        if self.var_chaos.get():
-            self.after(50, self._suivi_passif)
-        else:
-            self._suivi_actif = False
+        self.after(50, self._suivi_passif)
 
     def _touche_pressee(self, evt):
-        if evt.keycode not in self._appuyees:
+        if self.var_chaos.get() and evt.keycode not in self._appuyees:
             self._appuyees[evt.keycode] = time.perf_counter_ns()
 
     def _touche_relachee(self, evt):
@@ -1258,7 +1397,8 @@ class App(ctk.CTk):
             self.hist_touches.append((t0, time.perf_counter_ns() - t0))
 
     def _molette(self, evt):
-        self.hist_molette.append((time.perf_counter_ns(), evt.delta))
+        if self.var_chaos.get():
+            self.hist_molette.append((time.perf_counter_ns(), evt.delta))
 
     def _recolter(self):
         if self.recolte_en_cours or not self.var_chaos.get():
@@ -1293,6 +1433,9 @@ class App(ctk.CTk):
                     self._statut(a, b)
                 elif quoi == "tout":
                     self._fin_recolte(a, b)
+                elif quoi == "theme":
+                    if self.choix_theme == "systeme":
+                        self._appliquer_theme(a)
                 elif quoi == "ecrit":
                     self._afficher_toast(self.t("saved", file=a))
                 elif quoi == "echec_ecriture":
