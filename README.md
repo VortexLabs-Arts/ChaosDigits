@@ -1,11 +1,11 @@
 # 🎲 ShintMikuji
 
-Formerly ChaosDigits. The new name comes from *omikuji*, the paper fortunes drawn at random in Japanese shrines.
+Formerly ChaosDigits ([coming from version 5.0.0?](docs/releases/6.0.0.md#coming-from-version-500)). The new name comes from *omikuji*, the paper fortunes drawn at random in Japanese shrines.
 
 > **Unique codes in one click**: promo codes, license keys, PIN codes, invitations, tickets, identifiers…
 > **Secure by default** (`os.urandom`), instant, and everything stays on your computer: no account, no server, no internet.
 
-ShintMikuji turns a pattern like `PROMO-XXXXX` into as many different codes as you need. It is a window (Windows, Linux, macOS), a command, a page in your browser and a small Python library. An optional, educational **Chaos mode** shows the entropy of your computer's sensors.
+ShintMikuji turns a pattern like `PROMO-XXXXX` into as many different codes as you need. It is a window (Windows, Linux), and a command, a page in your browser and a small Python library (Windows, Linux, macOS). An optional, educational **Chaos mode** shows the entropy of your computer's sensors.
 
 | Light theme | Dark theme |
 |---|---|
@@ -23,16 +23,19 @@ ShintMikuji turns a pattern like `PROMO-XXXXX` into as many different codes as y
 
 ## 📦 Installation
 
-> **Downloads**: the latest version is in the **Releases** tab, with the SHA-256 checksums of its files.
+> **Downloads**: [the latest version](https://github.com/VortexLabs-Arts/ShintMikuji/releases/latest), with the SHA-256 checksums of its files.
 
 | You have | Do this |
 |---|---|
-| Windows | download `ShintMikuji.exe` from the **Releases** tab and double-click it |
-| Linux with a desktop | download `ShintMikuji-linux`, then `chmod +x ShintMikuji-linux && ./ShintMikuji-linux` |
-| Python 3.8+ (any system) | `pipx install git+https://github.com/VortexLabs-Arts/ShintMikuji` (or `pip install …`), then `shintmikuji "EKL-XXXX" -n 10` |
+| Windows | download `ShintMikuji.exe` from [Releases](https://github.com/VortexLabs-Arts/ShintMikuji/releases/latest) and double-click it. The file is not signed: if Windows shows a warning, click **More info**, then **Run anyway** |
+| Linux with a desktop | download `ShintMikuji-linux` from [Releases](https://github.com/VortexLabs-Arts/ShintMikuji/releases/latest), then `chmod +x ShintMikuji-linux && ./ShintMikuji-linux` |
+| Python 3.8+ (Windows, Linux, macOS) | `pipx install git+https://github.com/VortexLabs-Arts/ShintMikuji`, then `shintmikuji --web` (page in your browser) or `shintmikuji "EKL-XXXX" -n 10` (command) |
+| A Python project | `pip install git+https://github.com/VortexLabs-Arts/ShintMikuji`, then [`from shintmikuji import codes`](#-library) |
 | The source code | `pip install -r requirements.txt`, then `python main.py` (window) or `python -m shintmikuji` (command) |
 
 On Linux, the window from source also needs `sudo apt install python3-tk`. The engine, the command and `--web` need nothing but Python.
+
+On macOS, use the command or the web page: the window has never been tried on a Mac.
 
 ---
 
@@ -62,7 +65,7 @@ In a custom pattern (**Options**), each `X` becomes a random character, each `#`
 ## ✨ Features
 
 - **7 presets** and a custom pattern, letters without `0`, `O`, `1` or `I` to avoid confusion.
-- **All different**: codes from one generation never repeat; the optional **registry** (local SQLite) never gives a code twice, even after a restart.
+- **All different**: codes from one generation never repeat; the option **Never repeat a code already given** (or `--registry`) remembers them in a file on your computer, the registry, even after a restart.
 - **Embarrassing words filter** (en, fr, es, de, it, also written with `0`/`1`/`3`/`4`/`5`), on by default.
 - **Check character** (Damm algorithm): with letters + digits, it always catches one digit typed for another, one letter typed for another and two neighbouring digits swapped; **Check a code** says ✅ or ❌ ([what it catches](#-check-character)).
 - **Numbering** with `#` and *Start at*.
@@ -107,20 +110,20 @@ Options: `alphabet="digits"|"letters"|"alnum"`, `check=True`, `start=1`, `memora
 ## ⌨️ Command line
 
 ```bash
-python -m shintmikuji "EKL-XXXX" -n 50
-python -m shintmikuji "LOT-####-XXXX" -n 100 --check --xlsx -o codes.xlsx
-python -m shintmikuji --memorable -n 10
-python -m shintmikuji --verify EKL-7K3P-F
-python -m shintmikuji "TICKET-XXXXX" -n 20 --qr qr
+shintmikuji "EKL-XXXX" -n 50
+shintmikuji "LOT-####-XXXX" -n 100 --check --xlsx -o codes.xlsx
+shintmikuji --memorable -n 10
+shintmikuji --verify EKL-7K3P-F
+shintmikuji "TICKET-XXXXX" -n 20 --qr qr
 ```
 
-One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. Installed with pip/pipx, the command is simply `shintmikuji`.
+One code per line, nothing else. Other options: `--json`, `--csv`, `--alphabet digits|letters|alnum`, `--start N`, `--no-filter`, `--registry [FILE]`, `--words 2|3`, `--lang fr`, `--chaos`, `--help`. Exit code `0` on success, `1` on error. From the source code, without installing, write `python -m shintmikuji` instead of `shintmikuji`.
 
 ---
 
 ## 🌐 Web mode
 
-`python -m shintmikuji --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
+`shintmikuji --web` opens the same interface in your browser, served by your own computer on `127.0.0.1` only (stop it with Ctrl+C): presets, Options, QR codes, Excel, CSV, .zip, 10 languages. Everything is inside the package: no CDN, no external file.
 
 Any other `--host` is refused. To open it to your network on purpose: `--host 0.0.0.0 --allow-remote`. A random token is then required in the address, a warning is shown, Chaos mode is off, and the registry cannot be cleared from that page. The address travels over plain HTTP: people on the same network can read it, so use it on a network you trust.
 
@@ -128,7 +131,7 @@ Any other `--host` is refused. To open it to your network on purpose: `--host 0.
 
 ## 🌀 Chaos mode
 
-Tick **Chaos mode** in **Details** (window or web page), use `--chaos` or `mode="chaos"`. ShintMikuji then reads your computer's sensors (mouse, clocks, CPU jitter, network, disks…: 33 sources on Windows, 24 on Linux, 7 on macOS), turns each measure into ASCII, stirs it in a mill of 27 mathematical formulas and lists the sources with their OK / Failed status. `python -m shintmikuji --diagnostic` shows the same in the terminal.
+Tick **Chaos mode** in **Details** (window or web page), use `--chaos` or `mode="chaos"`. ShintMikuji then reads your computer's sensors (mouse, clocks, CPU jitter, network, disks…: 33 sources on Windows, 24 on Linux, 7 on macOS), turns each measure into ASCII, stirs it in a mill of 27 mathematical formulas and lists the sources with their OK / Failed status. `shintmikuji --diagnostic` shows the same in the terminal.
 
 **Chaos mode is educational: it shows your PC's entropy, but the security comes from `os.urandom`.** The result of the sensors and the mill is always mixed with `os.urandom(32)` in BLAKE2b, then the characters are drawn by an HMAC-DRBG (SHA-256) seeded with that mix and refreshed with `os.urandom` on every generation. Without Chaos mode, no sensor is read at all.
 
@@ -151,4 +154,4 @@ No interface to guess: a pattern, a number, one function or one command. [`AGENT
 
 ## 📄 License and credits
 
-MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ShintMikuji: no third-party code. Translations and contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `python tests/test_v6.py` (and `test_moulin.py`, `test_v3.py`, `test_v4.py`, `test_v5.py`, `test_page.py` for the `--web` page and `test_fenetre.py` for the window); build: `build.bat` (Windows) or `./build.sh` (Linux).
+MIT license: do what you want with it. Made by VortexLabs Arts. The ASCII aquarium, the QR encoder, the PNG writer and the word lists were written for ShintMikuji: no third-party code. Translations, contributions and tests: [CONTRIBUTING.md](CONTRIBUTING.md). To build the program yourself: `build.bat` (Windows) or `./build.sh` (Linux).

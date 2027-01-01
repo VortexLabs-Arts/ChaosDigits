@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, for example 5.0.0 or 5.0.0-beta.1 (without v)"
+        description: "Version, for example 6.0.0 or 6.0.0-beta.1 (without v)"
         required: true
         type: string
 
@@ -35,11 +35,12 @@ jobs:
         run: |
           refuser() { echo "::error::$1"; exit 1; }
           [ "$GITHUB_REF" = "refs/heads/master" ] || refuser "Run this workflow from the master branch."
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] || refuser "Invalid version: write 5.0.0 or 5.0.0-beta.1, without v."
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] || refuser "Invalid version: write 6.0.0 or 6.0.0-beta.1, without v."
           code=$(python3 -c "import shintmikuji; print(shintmikuji.__version__)")
           paquet=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
           [ "$code" = "$paquet" ] || refuser "shintmikuji/__init__.py says $code but pyproject.toml says $paquet."
           [ "${VERSION%%-*}" = "$code" ] || refuser "The code is version $code: enter $code or $code-beta.1, or change the version in the code first."
+          [ -s "docs/releases/$code.md" ] || refuser "Write the release notes in docs/releases/$code.md first."
           if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then refuser "Version v$VERSION already exists."; fi
 
   tests:
@@ -149,6 +150,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
@@ -169,6 +172,8 @@ jobs:
           - **Linux**: download \`ShintMikuji-linux\`, then run \`chmod +x ShintMikuji-linux && ./ShintMikuji-linux\`.
 
           Codes are secure by default (\`os.urandom\`), and everything stays on your computer.
+
+          $(cat "../docs/releases/${VERSION%%-*}.md")
 
           **SHA-256**
           \`\`\`

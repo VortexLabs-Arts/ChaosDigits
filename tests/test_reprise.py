@@ -452,6 +452,9 @@ def test_variables_d_environnement():
 
 RESTES = {
     "README.md": ["Formerly ChaosDigits"],
+    "docs/releases/6.0.0.md": ["ChaosDigits becomes ShintMikuji", "does not delete `ChaosDigits.exe`",
+                               "run `pipx uninstall chaosdigits`", "ChaosDigits devient ShintMikuji",
+                               "ne supprime pas `ChaosDigits.exe`", "lance `pipx uninstall chaosdigits`"],
     "shintmikuji/chaos.py": ['PERSONNALISATION = b"ChaosDigits Chaos mode"', 'person=b"ChaosDigits v5"'],
     "shintmikuji/registry.py": ['NOM, ANCIEN_NOM = "ShintMikuji", "ChaosDigits"'],
     "shintmikuji/i18n.py": ['os.environ.get("CHAOSDIGITS_" + nom, "")'],
