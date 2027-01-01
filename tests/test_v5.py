@@ -12,9 +12,9 @@ import time
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
 
-import chaosdigits as cd  # noqa: E402
-from chaosdigits import core, qr  # noqa: E402
-from chaosdigits.core import HmacDrbg  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji import core, qr  # noqa: E402
+from shintmikuji.core import HmacDrbg  # noqa: E402
 
 NIST = (
     ("ca851911349384bffe89de1cbdc46e6831e44d34a4fb935ee285dd14b71a7488", "659ba96c601dc69fc902940805ec0ca8", "", "",
@@ -47,23 +47,23 @@ def test_import_leger():
         sortie = json.loads(python(
             "import sys, time, json\n"
             "t = time.perf_counter()\n"
-            "import chaosdigits\n"
+            "import shintmikuji\n"
             "d = time.perf_counter() - t\n"
-            "from chaosdigits import code, codes, verify, qr_png, exemple, motif_simple\n"
+            "from shintmikuji import code, codes, verify, qr_png, exemple, motif_simple\n"
             "print(json.dumps([d, sorted(m for m in sys.modules if m.split('.')[0] in ('ctypes', 'tkinter',"
             " '_tkinter', 'customtkinter', 'sqlite3', 'subprocess', 'http') or m.startswith("
-            "('chaosdigits.chaos', 'chaosdigits.sensors', 'chaosdigits.ui', 'chaosdigits.web')))]))"))
+            "('shintmikuji.chaos', 'shintmikuji.sensors', 'shintmikuji.ui', 'shintmikuji.web')))]))"))
         mesures.append(sortie[0])
         assert sortie[1] == [], sortie[1]
-    print(f"  import chaosdigits : {min(mesures) * 1000:.1f} ms (meilleur de 7)")
+    print(f"  import shintmikuji : {min(mesures) * 1000:.1f} ms (meilleur de 7)")
     assert min(mesures) < 0.05, mesures
 
 
 def test_mode_defaut_sans_capteur():
     with tempfile.TemporaryDirectory() as dossier:
         sortie = python(
-            "import sys, chaosdigits as cd\n"
-            "from chaosdigits import core\n"
+            "import sys, shintmikuji as cd\n"
+            "from shintmikuji import core\n"
             "lus = []\n"
             "vrai = core.TIRAGE_SUR.octets\n"
             "core.TIRAGE_SUR.octets = lambda n: lus.append(n) or vrai(n)\n"
@@ -71,8 +71,8 @@ def test_mode_defaut_sans_capteur():
             "cd.codes(n=5, memorable=True, lang='fr'); c = cd.code('EKL-XXXX', check=True); cd.verify(c)\n"
             "cd.codes('EKL-XXXX', 5, registry=sys.argv[1]); cd.qr_png(c); cd.csv_texte([c])\n"
             "print(len(lus) > 0)\n"
-            "print(sorted(m for m in sys.modules if m.startswith(('chaosdigits.chaos', 'chaosdigits.sensors',"
-            " 'chaosdigits.ui', 'chaosdigits.web')) or m.split('.')[0] in ('ctypes', 'tkinter')))",
+            "print(sorted(m for m in sys.modules if m.startswith(('shintmikuji.chaos', 'shintmikuji.sensors',"
+            " 'shintmikuji.ui', 'shintmikuji.web')) or m.split('.')[0] in ('ctypes', 'tkinter')))",
             os.path.join(dossier, "r.db"))
     assert sortie.split("\n")[:2] == ["True", "[]"], sortie
 
@@ -92,7 +92,7 @@ def test_mode_inconnu_refuse():
 
 
 def test_mode_chaos():
-    from chaosdigits import chaos
+    from shintmikuji import chaos
     debut = time.perf_counter()
     liste = cd.codes("PROMO-XXXX-XXXX", 1000, mode="chaos")
     print(f"  1000 codes Mode Chaos (récolte comprise) : {(time.perf_counter() - debut) * 1000:.0f} ms")
@@ -113,10 +113,10 @@ def test_mode_chaos():
 
 
 def test_mode_chaos_cli():
-    r = subprocess.run([sys.executable, "-m", "chaosdigits", "EKL-XXXX", "-n", "5", "--chaos", "--check"],
+    r = subprocess.run([sys.executable, "-m", "shintmikuji", "EKL-XXXX", "-n", "5", "--chaos", "--check"],
                        capture_output=True, text=True, cwd=RACINE, timeout=120)
     assert r.returncode == 0 and len(set(r.stdout.split())) == 5 and all(cd.verify(c) for c in r.stdout.split())
-    r = subprocess.run([sys.executable, os.path.join(RACINE, "chaosdigits.py"), "EKL-XXXX", "-n", "3"],
+    r = subprocess.run([sys.executable, os.path.join(RACINE, "shintmikuji.py"), "EKL-XXXX", "-n", "3"],
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0 and len(r.stdout.split()) == 3, r.stderr
 
@@ -152,7 +152,7 @@ def test_drbg_nist():
 
 
 def test_chaos_sans_openssl():
-    sortie = python("import sys\nsys.modules['_hashlib'] = None\nimport chaosdigits as cd\n"
+    sortie = python("import sys\nsys.modules['_hashlib'] = None\nimport shintmikuji as cd\n"
                     "print(len(set(cd.codes('EKL-XXXX', 100, mode='chaos'))))")
     assert sortie.strip() == "100", sortie
 
@@ -220,7 +220,7 @@ def test_qr_2000_decodes():
 
 
 def test_vitesse_1000_codes():
-    from chaosdigits import chaos
+    from shintmikuji import chaos
     cd.codes("X", 1, mode="chaos")
     for mode in ("secure", "chaos"):
         durees = []
@@ -235,7 +235,7 @@ def test_vitesse_1000_codes():
 
 
 def test_details_traduits():
-    from chaosdigits import details, sensors_common, sensors_linux, sensors_windows
+    from shintmikuji import details, sensors_common, sensors_linux, sensors_windows
     francais = details.MODELES["fr"]
     assert set(details.MODELES) == set(cd.LANGUES) and len(set(francais)) == len(francais)
     for lang, modeles in details.MODELES.items():
@@ -257,14 +257,14 @@ def test_details_traduits():
 
 
 def test_langue_du_lanceur():
-    from chaosdigits.ui.lanceur import _langue
+    from shintmikuji.ui.lanceur import _langue
     assert _langue(["--diagnostic", "--lang", "ja"]) == _langue(["--lang=JA"]) == "ja"
     for argv in ([], ["--lang"], ["--lang", "xx"], ["--diagnostic"]):
         assert _langue(argv) == cd.langue_systeme(), argv
 
 
 def test_diagnostic_traduit():
-    r = subprocess.run([sys.executable, "-m", "chaosdigits", "--diagnostic", "--lang", "en"], capture_output=True,
+    r = subprocess.run([sys.executable, "-m", "shintmikuji", "--diagnostic", "--lang", "en"], capture_output=True,
                        text=True, encoding="utf-8", cwd=RACINE, timeout=120)
     assert r.returncode == 0, r.stderr
     details = [ligne.split(" ms  ", 1)[1] for ligne in r.stdout.splitlines() if re.search(r"\d ms  ", ligne)]

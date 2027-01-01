@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 import customtkinter as ctk  # noqa: E402
 
-import chaosdigits as cd  # noqa: E402
-from chaosdigits.ui import fenetre  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji.ui import fenetre  # noqa: E402
 
 ZOOM = float(sys.argv[1])
 

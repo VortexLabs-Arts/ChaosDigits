@@ -126,7 +126,7 @@ def lire_env_bruit(ctx):
 
 
 def lire_disque_latence(ctx):
-    chemin = os.path.join(tempfile.gettempdir(), f"chaosdigits_{os.getpid()}_{time.perf_counter_ns()}.tmp")
+    chemin = os.path.join(tempfile.gettempdir(), f"shintmikuji_{os.getpid()}_{time.perf_counter_ns()}.tmp")
     fd = os.open(chemin, os.O_CREAT | os.O_WRONLY | getattr(os, "O_BINARY", 0))
     durees = []
     try:

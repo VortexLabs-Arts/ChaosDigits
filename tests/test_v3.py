@@ -11,13 +11,13 @@ import urllib.request
 
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, RACINE)
-import chaosdigits as cd  # noqa: E402
-from chaosdigits import chaos, web  # noqa: E402
-from chaosdigits.sensors_common import Contexte, executer_source, horloges_de_base  # noqa: E402
-from chaosdigits.sensors_linux import SOURCES_LINUX  # noqa: E402
-from chaosdigits.ui.theme import PRESETS, effets_forces  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji import chaos, web  # noqa: E402
+from shintmikuji.sensors_common import Contexte, executer_source, horloges_de_base  # noqa: E402
+from shintmikuji.sensors_linux import SOURCES_LINUX  # noqa: E402
+from shintmikuji.ui.theme import PRESETS, effets_forces  # noqa: E402
 
-SCRIPT = os.path.join(RACINE, "chaosdigits.py")
+SCRIPT = os.path.join(RACINE, "shintmikuji.py")
 MAIN = os.path.join(RACINE, "main.py")
 LINUX = {s[0]: s for s in SOURCES_LINUX}
 
@@ -146,7 +146,7 @@ def test_recolte_linux_sur_faux_systeme():
 
 
 def test_python_38():
-    noms = ["chaosdigits.py", "main.py"] + [os.path.join(dossier, f) for dossier in ("chaosdigits", "chaosdigits/ui")
+    noms = ["shintmikuji.py", "main.py"] + [os.path.join(dossier, f) for dossier in ("shintmikuji", "shintmikuji/ui")
                                             for f in os.listdir(os.path.join(RACINE, dossier)) if f.endswith(".py")]
     for nom in noms:
         with open(os.path.join(RACINE, nom), encoding="utf-8") as f:
@@ -168,14 +168,14 @@ def test_diagnostic():
     r = lancer(SCRIPT, "--diagnostic", "--lang", "fr")
     assert "Bilan :" in r.stdout and "Graine ASCII" in r.stdout and "Exemples :" in r.stdout
     assert "HMAC-DRBG" in r.stdout and "os.urandom(32)" in r.stdout
-    r = lancer("-m", "chaosdigits", "--diagnostic")
+    r = lancer("-m", "shintmikuji", "--diagnostic")
     assert r.returncode == 0 and "Summary:" in r.stdout, r.stderr
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
     r = subprocess.run([sys.executable, SCRIPT, "--diagnostic", "--lang", "ja"], capture_output=True, env=env, timeout=120)
     assert cd.texte("diag_mix", "ja") in r.stdout.decode("utf-8"), r.stdout[:200]
     code = ("import sys, runpy; sys.modules['customtkinter'] = None; sys.modules['tkinter'] = None; "
             "sys.argv = ['main.py', '--diagnostic']; runpy.run_path(r'%s', run_name='__main__')" % MAIN)
-    r = lancer(code=code, env={"CHAOSDIGITS_LANG": "fr"})
+    r = lancer(code=code, env={"SHINTMIKUJI_LANG": "fr"})
     assert r.returncode == 0 and "Bilan :" in r.stdout and "Traceback" not in r.stderr, r.stderr
 
 
@@ -183,33 +183,33 @@ def test_main_sans_tkinter_ni_ecran():
     for bloque in ("tkinter", "customtkinter"):
         code = ("import sys, runpy; sys.modules[%r] = None; sys.argv = ['main.py']; "
                 "runpy.run_path(r'%s', run_name='__main__')" % (bloque, MAIN))
-        r = lancer(code=code, env={"DISPLAY": ":99", "CHAOSDIGITS_LANG": "fr"})
+        r = lancer(code=code, env={"DISPLAY": ":99", "SHINTMIKUJI_LANG": "fr"})
         assert r.returncode == 1 and "Traceback" not in r.stderr, r.stderr
         lignes = r.stderr.strip().splitlines()
         assert len(lignes) == 3 and "n'est pas installé" in lignes[0], lignes
         assert "sudo apt install python3-tk" in lignes[1] and "pip install customtkinter" in lignes[1]
-        assert "--web" in lignes[2] and "python -m chaosdigits" in lignes[2]
+        assert "--web" in lignes[2] and "python -m shintmikuji" in lignes[2]
     if sys.platform.startswith("linux"):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-        env["CHAOSDIGITS_LANG"] = "en"
+        env["SHINTMIKUJI_LANG"] = "en"
         r = subprocess.run([sys.executable, MAIN], capture_output=True, text=True, encoding="utf-8", env=env,
                            timeout=60)
         assert r.returncode == 1 and "no screen detected" in r.stderr and "Traceback" not in r.stderr, r.stderr
 
 
 def test_effets():
-    ancien = os.environ.pop("CHAOSDIGITS_EFFECTS", None)
+    ancien = os.environ.pop("SHINTMIKUJI_EFFECTS", None)
     try:
         assert effets_forces() is None and effets_forces(True) == "aucun"
         for valeur in ("off", "OFF", "0", "non", "aucun", "none"):
-            os.environ["CHAOSDIGITS_EFFECTS"] = valeur
+            os.environ["SHINTMIKUJI_EFFECTS"] = valeur
             assert effets_forces() == "aucun", valeur
-        os.environ["CHAOSDIGITS_EFFECTS"] = "on"
+        os.environ["SHINTMIKUJI_EFFECTS"] = "on"
         assert effets_forces() is None
     finally:
-        os.environ.pop("CHAOSDIGITS_EFFECTS", None)
+        os.environ.pop("SHINTMIKUJI_EFFECTS", None)
         if ancien is not None:
-            os.environ["CHAOSDIGITS_EFFECTS"] = ancien
+            os.environ["SHINTMIKUJI_EFFECTS"] = ancien
 
 
 def test_page_web_autonome():
@@ -227,11 +227,11 @@ def test_page_web_autonome():
 
 def _demarrer_web(*args):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-    p = subprocess.Popen([sys.executable, "-m", "chaosdigits", "--web", "--no-browser", "--port", "0", *args],
+    p = subprocess.Popen([sys.executable, "-m", "shintmikuji", "--web", "--no-browser", "--port", "0", *args],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env,
                          cwd=RACINE)
     ligne = p.stdout.readline()
-    assert ligne.startswith("ChaosDigits Web: http://"), (ligne, p.stderr.read() if p.poll() is not None else "")
+    assert ligne.startswith("ShintMikuji Web: http://"), (ligne, p.stderr.read() if p.poll() is not None else "")
     return p, ligne.split(": ", 1)[1].strip()
 
 
@@ -298,10 +298,10 @@ def test_web():
 
 def test_web_host_refuse_sans_allow_remote():
     for hote in ("0.0.0.0", "192.168.1.20", "::", "localhost"):
-        r = lancer("-m", "chaosdigits", "--web", "--no-browser", "--host", hote)
+        r = lancer("-m", "shintmikuji", "--web", "--no-browser", "--host", hote)
         assert r.returncode == 1 and r.stdout == "", r
         assert r.stderr.startswith("Error: --web only listens on 127.0.0.1") and "--allow-remote" in r.stderr, r.stderr
-    r = lancer("-m", "chaosdigits", "--web", "--no-browser", "--host", "0.0.0.0", "--lang", "fr")
+    r = lancer("-m", "shintmikuji", "--web", "--no-browser", "--host", "0.0.0.0", "--lang", "fr")
     assert r.returncode == 1 and "--web n'écoute que sur 127.0.0.1" in r.stderr, r.stderr
 
 
@@ -324,7 +324,7 @@ def test_web_allow_remote_exige_le_jeton():
         assert '"distant": true' in _requete(base + jeton + "/")[1].decode()
     finally:
         erreur = _arreter(p)
-    assert erreur.startswith("WARNING: ChaosDigits can be reached from the network on 0.0.0.0"), erreur
+    assert erreur.startswith("WARNING: ShintMikuji can be reached from the network on 0.0.0.0"), erreur
 
 
 def test_web_port_occupe():

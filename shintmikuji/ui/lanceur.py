@@ -3,7 +3,7 @@ import importlib
 import os
 import sys
 
-import chaosdigits as cd
+import shintmikuji as cd
 
 
 def _sans_fenetre(cle, lang):
@@ -64,7 +64,7 @@ def main(argv=None):
     if "--diagnostic" in argv:
         if sys.platform == "win32" and sys.stdout is None:
             _ouvrir_terminal()
-        from chaosdigits.chaos import diagnostic
+        from shintmikuji.chaos import diagnostic
         diagnostic(lang)
         return 0
     if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):

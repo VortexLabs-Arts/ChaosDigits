@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import contextlib
 import json
 import os
 import queue
@@ -12,8 +13,9 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-import chaosdigits as cd
-from chaosdigits.core import LONGUEURS, SEPARATEURS
+import shintmikuji as cd
+from shintmikuji.core import LONGUEURS, SEPARATEURS
+from shintmikuji.registry import ANCIEN_NOM, NOM, dossier_donnees, reprendre_ancien_registre, retirer
 
 from .aquarium import Aquarium
 from .theme import (CASCADE, CHOIX_THEME, EFFETS as NOMS_EFFETS, ICONE, MAX_CODES_INTERFACE, MONO, PRESET_DEFAUT, PRESETS,
@@ -116,31 +118,44 @@ def chemin_ressource(nom):
     return os.path.join(base, nom)
 
 
-def dossier_config():
-    if sys.platform == "win32":
-        base = os.environ.get("APPDATA") or os.path.expanduser("~")
-        return os.path.join(base, "ChaosDigits")
-    if sys.platform == "darwin":
-        return os.path.expanduser("~/Library/Application Support/ChaosDigits")
-    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "chaosdigits")
+def fichier_config(nom=NOM):
+    if sys.platform in ("win32", "darwin"):
+        return os.path.join(dossier_donnees(nom), "config.json")
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, nom.lower(), "config.json")
+
+
+def _lire_reglages(chemin):
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            donnees = json.load(f)
+        return donnees if isinstance(donnees, dict) else None
+    except (OSError, ValueError):
+        return None
 
 
 def lire_config():
-    try:
-        with open(os.path.join(dossier_config(), "config.json"), encoding="utf-8") as f:
-            donnees = json.load(f)
-        return donnees if isinstance(donnees, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    config, anciens = _lire_reglages(fichier_config()) or {}, _lire_reglages(fichier_config(ANCIEN_NOM))
+    if anciens is not None:
+        config = {**anciens, **config}
+        if ecrire_config(config):
+            with contextlib.suppress(OSError):
+                retirer(fichier_config(ANCIEN_NOM))
+    return config
 
 
 def ecrire_config(donnees):
+    chemin = fichier_config()
     try:
-        os.makedirs(dossier_config(), exist_ok=True)
-        with open(os.path.join(dossier_config(), "config.json"), "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(chemin), exist_ok=True)
+        with open(chemin + ".tmp", "w", encoding="utf-8") as f:
             json.dump(donnees, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(chemin + ".tmp", chemin)
     except OSError:
-        pass
+        return False
+    return True
 
 
 def icone_de():
@@ -177,7 +192,7 @@ class App(ctk.CTk):
         self.theme = theme_du_systeme() if self.choix_theme == "systeme" else self.choix_theme
         ctk.set_appearance_mode("dark" if self.theme == "sombre" else "light")
         super().__init__(fg_color=T["fond"])
-        self.title("ChaosDigits")
+        self.title("ShintMikuji")
         z = self._zoom()
         ecran_l, ecran_h = self.winfo_screenwidth(), self.winfo_screenheight()
         largeur, hauteur = min(980, int((ecran_l - 40) / z)), min(860, int((ecran_h - MARGE_ECRAN) / z))
@@ -256,6 +271,7 @@ class App(ctk.CTk):
         self.after(PERIODE_THEME, self._suivre_systeme)
         if self.var_chaos.get():
             self.after(50, self._activer_chaos)
+        threading.Thread(target=self._reprendre_registre, daemon=True).start()
         if manquante:
             self.after(400, lambda: self._afficher_toast(self._t_en_manque(manquante), T["texte_doux"], 4000))
 
@@ -264,6 +280,12 @@ class App(ctk.CTk):
             self._afficher_toast(self.t("internal_error", name=exc.__name__), T["erreur"])
         except Exception:
             pass
+
+    def _reprendre_registre(self):
+        try:
+            reprendre_ancien_registre(self.lang)
+        except ValueError as e:
+            self.file.put(("registre", str(e), None))
 
     def _suivre_systeme(self):
         if self.choix_theme == "systeme":
@@ -420,8 +442,8 @@ class App(ctk.CTk):
         self.grid_rowconfigure(5, weight=1, minsize=round(150 * self._zoom()))
 
         titre = (self.police_defaut, 22, "bold")
-        self.toile.create_text(0, 0, text="Chaos", anchor="nw", font=titre, tags=("titre", "titre_a"))
-        self.toile.create_text(0, 0, text="Digits", anchor="nw", font=titre, tags=("titre", "titre_b"))
+        self.toile.create_text(0, 0, text="Shint", anchor="nw", font=titre, tags=("titre", "titre_a"))
+        self.toile.create_text(0, 0, text="Mikuji", anchor="nw", font=titre, tags=("titre", "titre_b"))
         self.toile.create_text(0, 0, text="", anchor="nw", font=self.polices["sous_titre"], tags=("titre", "titre_c"))
         self._construire_langue()
 
@@ -555,7 +577,7 @@ class App(ctk.CTk):
                      width=150, height=30).pack(pady=(6, 0))
 
         self.cadre_toast = self._carte(border_color=T["bord"])
-        self.toast = ctk.CTkLabel(self.cadre_toast, text="", height=32, font=self.polices["toast"])
+        self.toast = ctk.CTkLabel(self.cadre_toast, text="", height=32, font=self.polices["toast"], wraplength=780)
         self.toast.pack(padx=8, pady=2)
         self._construire_options()
         self.cartes = [haut, self.bouton, resultats]
@@ -642,7 +664,7 @@ class App(ctk.CTk):
         if self.zone_chaos is not None:
             self.zone_chaos.grid()
             return
-        from chaosdigits import chaos
+        from shintmikuji import chaos
         if not self.vars:
             self.sources = chaos.sources_du_systeme()
             recommande = chaos.profil_recommande()
@@ -685,7 +707,7 @@ class App(ctk.CTk):
         if self.details is not None:
             self._construire_zone_chaos()
         elif not self.vars:
-            from chaosdigits import chaos
+            from shintmikuji import chaos
             self.sources = chaos.sources_du_systeme()
             recommande = chaos.profil_recommande()
             self.vars = {s[0]: tk.BooleanVar(self, value=s[0] in recommande) for s in self.sources}
@@ -1233,7 +1255,8 @@ class App(ctk.CTk):
         if self._toast_id:
             self.after_cancel(self._toast_id)
         self.toast.configure(text=f"  {texte}  ", text_color=couleur)
-        montee = 64 / max(1, self.winfo_height())
+        self.update_idletasks()
+        montee = (self.cadre_toast.winfo_reqheight() + round(28 * self._zoom())) / max(1, self.winfo_height())
         etapes = 1 if self.effets == "aucun" else 5
 
         def pas(i):
@@ -1318,7 +1341,7 @@ class App(ctk.CTk):
             self._ecrire_en_fond(lambda: cd.qr_png(code, chemin, lang=self.lang), chemin)
 
     def _vider_registre(self):
-        if not messagebox.askyesno("ChaosDigits", cd.texte("confirm_clear", self.lang), parent=self):
+        if not messagebox.askyesno("ShintMikuji", cd.texte("confirm_clear", self.lang), parent=self):
             return
         try:
             cd.vider_registre(lang=self.lang)
@@ -1405,7 +1428,7 @@ class App(ctk.CTk):
             return
         cles = [c for c, v in self.vars.items() if v.get()]
         limite = time.perf_counter_ns() - 5_000_000_000
-        from chaosdigits.sensors_common import Contexte
+        from shintmikuji.sensors_common import Contexte
         ctx = Contexte(souris=[e for e in self.hist_souris if e[0] >= limite], pos=self._derniere_pos,
                           molette=[e for e in self.hist_molette if e[0] >= limite],
                           touches=[e for e in self.hist_touches if e[0] >= limite])
@@ -1416,7 +1439,7 @@ class App(ctk.CTk):
 
     def _travail(self, cles, ctx):
         try:
-            from chaosdigits import chaos
+            from shintmikuji import chaos
             graine, resultats = chaos.recolter(cles, ctx, lambda *m: self.file.put(m))
             chaos.ensemencer(graine)
             self.file.put(("tout", graine, resultats))
@@ -1438,6 +1461,8 @@ class App(ctk.CTk):
                         self._appliquer_theme(a)
                 elif quoi == "ecrit":
                     self._afficher_toast(self.t("saved", file=a))
+                elif quoi == "registre":
+                    self._afficher_toast(self._aff(a), T["erreur"], 10000)
                 elif quoi == "echec_ecriture":
                     self._afficher_toast(self.t("save_failed", error=a), T["erreur"])
                 else:

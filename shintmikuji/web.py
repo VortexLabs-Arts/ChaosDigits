@@ -13,13 +13,13 @@ from .details import traduire_detail
 from .export import csv_texte, xlsx_octets
 from .i18n import LANGUES, LANGUES_RTL, NOMS_LANGUES, TEXTES, texte
 from .qr import qr_png, qr_zip
-from .registry import vider_registre
+from .registry import reprendre_ancien_registre, vider_registre
 from .ui.theme import (CHOIX_THEME, EFFETS, GLYPHES_POISSON, MAX_CODES_INTERFACE, POISSONS, PRESET_DEFAUT, PRESETS,
                        THEMES)
 
 PAGE_WEB = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>ChaosDigits</title>
+<meta name="color-scheme" content="light dark"><title>ShintMikuji</title>
 <style>
 /*THEME*/
 *{box-sizing:border-box}
@@ -128,14 +128,21 @@ body.sans-effets *,body.sans-effets *::before,body.sans-effets *::after{animatio
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (max-width:700px){.presets{grid-template-columns:repeat(2,minmax(min-content,1fr))}.ligne{grid-template-columns:minmax(0,1fr)}.zone-codes{flex-direction:column}#billet{width:auto}.resultats-tete{position:relative}.deroulant{position:static}.sous-menu{top:100%;inset-inline:0}.segments{flex-wrap:wrap}h1{font-size:min(30px,8vw)}}
 </style>
-<script id="theme-garde">try { document.documentElement.dataset.theme = localStorage.getItem("chaosdigits.theme"); } catch (e) { }</script></head>
+<script id="theme-garde">try {
+  for (const cle of ["theme", "langue", "effets", "chaos"]) {
+    const ancien = localStorage.getItem("chaosdigits." + cle);
+    if (ancien === null) continue;
+    if (localStorage.getItem("shintmikuji." + cle) === null) localStorage.setItem("shintmikuji." + cle, ancien);
+    localStorage.removeItem("chaosdigits." + cle);
+  }
+  document.documentElement.dataset.theme = localStorage.getItem("shintmikuji.theme"); } catch (e) { }</script></head>
 <body>
 <canvas id="aquarium" aria-hidden="true"></canvas>
 <main id="principal">
 <div class="tete">
 <div class="langue"><button id="btn-langue" type="button" aria-haspopup="true" aria-expanded="false"><span id="globe"></span><span id="code-langue">EN</span></button>
 <div id="menu-langue" role="menu" aria-labelledby="btn-langue"></div></div>
-<div><h1>Chaos<b>Digits</b></h1><p class="sous" data-t="app_sous"></p></div>
+<div><h1>Shint<b>Mikuji</b></h1><p class="sous" data-t="app_sous"></p></div>
 </div>
 <div class="presets" id="presets"></div>
 <section class="carte">
@@ -302,7 +309,7 @@ function traduire() {
 }
 function choisirLangue(l, anime) {
   lang = l;
-  try { localStorage.setItem("chaosdigits.langue", l); } catch (e) { }
+  try { localStorage.setItem("shintmikuji.langue", l); } catch (e) { }
   if (anime && Aquarium.mode() !== "aucun") { const m = $("#principal"); m.classList.add("change"); void m.offsetWidth; requestAnimationFrame(() => m.classList.remove("change")); }
   traduire();
 }
@@ -662,8 +669,8 @@ for (const p of C.presets) {
   b.addEventListener("click", () => appliquerPreset(p));
   $("#presets").appendChild(b);
 }
-segments($("#themes"), THEMES, v => { try { localStorage.setItem("chaosdigits.theme", v); } catch (e) { } appliquerTheme(v); });
-segments($("#effets"), EFFETS, v => { try { localStorage.setItem("chaosdigits.effets", v); } catch (e) { } Aquarium.appliquer(v); });
+segments($("#themes"), THEMES, v => { try { localStorage.setItem("shintmikuji.theme", v); } catch (e) { } appliquerTheme(v); });
+segments($("#effets"), EFFETS, v => { try { localStorage.setItem("shintmikuji.effets", v); } catch (e) { } Aquarium.appliquer(v); });
 $("#nombre").max = $("#curseur").max = C.max;
 for (const id of ["#prefixe", "#motif"]) $(id).addEventListener("input", reglageChange);
 for (const id of ["#separateur", "#longueur", "#mots", "#opt-controle", "#debut"]) $(id).addEventListener("change", reglageChange);
@@ -699,7 +706,7 @@ $("#lien-motif").addEventListener("click", async () => {
   if (personnalise) $("#motif").focus();
 });
 $("#verifier").addEventListener("input", verifier);
-$("#opt-chaos").addEventListener("change", () => { try { localStorage.setItem("chaosdigits.chaos", $("#opt-chaos").checked ? "1" : "0"); } catch (e) { } chargerEtat(); });
+$("#opt-chaos").addEventListener("change", () => { try { localStorage.setItem("shintmikuji.chaos", $("#opt-chaos").checked ? "1" : "0"); } catch (e) { } chargerEtat(); });
 $("#vider").addEventListener("click", async () => {
   if (!confirm(t("confirm_clear"))) return;
   try { await poster("api/vider", {}); toast(t("registry_cleared")); } catch (e) { toast(e.message, true); }
@@ -707,7 +714,7 @@ $("#vider").addEventListener("click", async () => {
 $("#qr-fermer").addEventListener("click", () => $("#fenetre-qr").close());
 $("#fenetre-qr").addEventListener("click", e => { if (e.target === $("#fenetre-qr")) $("#fenetre-qr").close(); });
 let choixLangue = null, choix = null, choixChaos = null, choixTheme = null;
-try { choixLangue = localStorage.getItem("chaosdigits.langue"); choix = localStorage.getItem("chaosdigits.effets"); choixChaos = localStorage.getItem("chaosdigits.chaos"); choixTheme = localStorage.getItem("chaosdigits.theme"); } catch (e) { }
+try { choixLangue = localStorage.getItem("shintmikuji.langue"); choix = localStorage.getItem("shintmikuji.effets"); choixChaos = localStorage.getItem("shintmikuji.chaos"); choixTheme = localStorage.getItem("shintmikuji.theme"); } catch (e) { }
 $("#opt-chaos").checked = !C.distant && (choixChaos === null ? C.chaos : choixChaos === "1");
 $("#opt-chaos").disabled = $("#vider").hidden = C.distant;
 const demande = new URLSearchParams(location.search).get("lang");
@@ -829,7 +836,7 @@ def _gestionnaire(page, etat, jeton=None):
     prefixe = "/" + jeton if jeton else ""
 
     class Gestionnaire(BaseHTTPRequestHandler):
-        server_version = "ChaosDigits"
+        server_version = "ShintMikuji"
         sys_version = ""
         timeout = 10
         lang = "en"
@@ -1034,7 +1041,7 @@ def _ecran_disponible():
 
 def servir_web(hote=HOTE_LOCAL, port=None, navigateur=True, effets=None, sortie=None, lang=None,
                autoriser_distant=False, chaos=False):
-    """Serve the ChaosDigits page on http://127.0.0.1 (another address only with autoriser_distant=True)."""
+    """Serve the ShintMikuji page on http://127.0.0.1 (another address only with autoriser_distant=True)."""
     import socketserver
     from http.server import ThreadingHTTPServer
     sortie = sortie or sys.stdout
@@ -1074,7 +1081,7 @@ def servir_web(hote=HOTE_LOCAL, port=None, navigateur=True, effets=None, sortie=
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
                 self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             socketserver.TCPServer.server_bind(self)
-            self.server_name, self.server_port = "chaosdigits", self.server_address[1]
+            self.server_name, self.server_port = "shintmikuji", self.server_address[1]
 
     etat = EtatWeb(chaos_permis=not distant)
     gestionnaire = _gestionnaire(page_web(effets, chaos, distant), etat, jeton)
@@ -1087,6 +1094,10 @@ def servir_web(hote=HOTE_LOCAL, port=None, navigateur=True, effets=None, sortie=
             erreur = e
     if serveur is None:
         raise ValueError(texte("web_listen", lang, host=hote, port=port, error=erreur.strerror or erreur))
+    try:
+        reprendre_ancien_registre(lang)
+    except ValueError as e:
+        print(e, file=sys.stderr, flush=True)
     if chaos and not distant:
         etat.recolter()
     port_reel = serveur.server_address[1]

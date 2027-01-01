@@ -8,10 +8,10 @@ import sys
 MESURE = r"""
 import json, sys, time
 t = time.perf_counter()
-import chaosdigits as cd
+cd = __import__(sys.argv[2])
 importe = time.perf_counter() - t
 lourds = sorted(m for m in sys.modules if m.split(".")[0] in ("ctypes", "tkinter", "customtkinter",
-                "subprocess", "sqlite3") or m.startswith("chaosdigits."))
+                "subprocess", "sqlite3") or m.startswith(sys.argv[2] + "."))
 mode = sys.argv[1]
 options = {"mode": "chaos"} if mode == "chaos" else {}
 t = time.perf_counter()
@@ -27,15 +27,19 @@ print(json.dumps({"import_ms": importe * 1000, "premier_ms": premier * 1000, "su
 """
 
 
+def paquet(dossier):
+    return next(d for d in os.listdir(dossier) if os.path.isfile(os.path.join(dossier, d, "core.py")))
+
+
 def mesurer(dossier, mode):
-    essais = []
+    essais, nom = [], paquet(dossier)
     for _ in range(5):
-        r = subprocess.run([sys.executable, "-c", MESURE, mode], cwd=dossier, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-c", MESURE, mode, nom], cwd=dossier, capture_output=True, text=True)
         if r.returncode:
             return None
         essais.append(json.loads(r.stdout))
     return {"import_ms": min(e["import_ms"] for e in essais), "premier_ms": min(e["premier_ms"] for e in essais),
-            "suivant_ms": min(e["suivant_ms"] for e in essais), "modules": essais[0]["modules"]}
+            "suivant_ms": min(e["suivant_ms"] for e in essais), "modules": essais[0]["modules"], "paquet": nom}
 
 
 def fichiers(dossier):
@@ -67,7 +71,7 @@ print("| | import | 1000 codes (1er appel) | 1000 codes (appels suivants) | modu
 print("|---|---|---|---|---|")
 for nom, m in resultats.items():
     if m:
-        lourds = [x for x in m["modules"] if not x.startswith("chaosdigits.") or x.split(".")[1] in (
+        lourds = [x for x in m["modules"] if not x.startswith(m["paquet"] + ".") or x.split(".")[1] in (
             "chaos", "sensors_common", "sensors_windows", "sensors_linux", "ui", "web")]
         print(f"| {nom} | {m['import_ms']:.1f} ms | {m['premier_ms']:.1f} ms | {m['suivant_ms']:.1f} ms | "
               f"{', '.join(lourds) or 'aucun'} |")

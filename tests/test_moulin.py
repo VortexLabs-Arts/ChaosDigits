@@ -10,10 +10,10 @@ import time
 
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, RACINE)
-import chaosdigits as cd  # noqa: E402
-from chaosdigits import chaos, sensors_common, sensors_linux, sensors_windows  # noqa: E402
+import shintmikuji as cd  # noqa: E402
+from shintmikuji import chaos, sensors_common, sensors_linux, sensors_windows  # noqa: E402
 
-SCRIPT = os.path.join(RACINE, "chaosdigits.py")
+SCRIPT = os.path.join(RACINE, "shintmikuji.py")
 
 
 def seuil_chi2(ddl, z=3.719):
@@ -201,7 +201,7 @@ def test_cli():
     assert "add more X" in cli("XX", "-n", "1000", "--alphabet", "chiffres").stderr
 
     r = cli("--help")
-    assert r.returncode == 0 and r.stdout.count("chaosdigits \"") >= 3
+    assert r.returncode == 0 and r.stdout.count("shintmikuji \"") >= 3
     assert "Erreur : " in cli("EKL-", "--lang", "fr").stderr
 
 
